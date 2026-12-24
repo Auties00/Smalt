@@ -8,6 +8,7 @@ still:*	gap.psnr	100	15	percent of size	Provisional: twice the size of the refer
 still:*	gap.ssimulacra2	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: 15%, what README.md names for AV1 video at FAST; SSIMULACRA 2 decides where the two metrics disagree, since avifenc and x265 give PSNR away on purpose.	no
 audio:*	gap.nmr	6	1	dB	Provisional: four times the audible noise energy. Proposed: 1 dB, about the smallest difference a listener finds in noise at its masking threshold (map/audio-desktop.md P8).	no
 audio:*	gap.spectrum	6	1	dB	Provisional: the levels of the bands off by a factor of two in amplitude. Proposed: 1 dB, about the smallest change of the level of a band that is heard.	no
+audio:*	gap.echo	10	3	dB	Noise just before an attack is heard as a second attack. Provisional: ten times the energy of the reference. Proposed: twice.	no
 audio:*	gap.disturbed	25	2	percent of the frames	Provisional: audible noise in a quarter of the frames where the reference has none. Proposed: 2% (map/audio-desktop.md P8), one frame in a second, taken at the same size.	no
 audio:*	bandwidth.less	37	21	percent of the bandwidth	The bandwidth is measured in third octaves, each 21% lower than the next. Provisional: two of them, from 16 to 10 kHz. Proposed: one, the finest step measured.	no
 audio:aac/he/*	level	0.75	0.75	dB	1.5 dB is the finest step of an envelope of spectral band replication (ISO/IEC 14496-3, bs_amp_res 0). An encoder that rounds right is off by at most half of it, and in the mean over the rates by less.	no
@@ -29,8 +30,11 @@ video:*	loss.ssim	1	1	percent of size	The encoders are deterministic, so an unch
 video:*	loss.yuv	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 1% is about 0.05 dB: codec developers take or refuse a tool for less, so a larger loss needs a decision, which quality.py record --accept-loss records.	no
 still:*	loss.psnr	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 1% is about 0.05 dB: codec developers take or refuse a tool for less, so a larger loss needs a decision, which quality.py record --accept-loss records.	no
 still:*	loss.ssimulacra2	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 1% is about 0.05 dB: codec developers take or refuse a tool for less, so a larger loss needs a decision, which quality.py record --accept-loss records.	no
+video:*	loss.dip	0.5	0.5	dB	The encoders are deterministic, so an unchanged one gives exactly 0. One frame half a decibel worse is not seen.	no
+bitrate:*	loss.dip	0.5	0.5	dB	The encoders are deterministic, so an unchanged one gives exactly 0. One frame half a decibel worse is not seen.	no
 bitrate:*	loss.size	1	1	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. A rate control that aims elsewhere needs a decision.	no
 bitrate:*	loss.part	0.1	0.1	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.1 dB is less than any difference seen; a loss of one part for the gain of another needs a decision.	no
 audio:*	loss.nmr	0.3	0.3	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.3 dB is a third of the smallest difference heard.	no
+audio:*	loss.echo	0.5	0.5	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.5 dB of noise before an attack is not heard.	no
 audio:*	loss.disturbed	2	2	percent of the frames	The encoders are deterministic, so an unchanged one gives exactly 0. 2% is the gap that is proposed.	no
 audio:*	loss.spectrum	0.3	0.3	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.3 dB is a third of the smallest change of level heard.	no

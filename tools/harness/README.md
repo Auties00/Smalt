@@ -95,7 +95,7 @@ ratio and the band levels of sounds are computed by the test kit from ffmpeg's d
 | `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind what the reference reaches at a constant quality and the same total size, or with its own rate control where that is less; `unspent`: no bits left over while a part is behind; `dip` |
 | `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
 | `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |
-| `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`); `bandwidth.less`; `complete`: no samples lost; `level`: a band the decoder rebuilds from parameters is as loud as in the sound of the reference |
+| `audio` | sounds at four rates | `gap.*` at the same size: levels of the bands (`spectrum`), noise-to-mask ratio (`nmr`) and share of the frames with audible noise (`disturbed`), and for clicks the noise just before them (`echo`); `bandwidth.less`; `complete`: no samples lost; `level`: a band the decoder rebuilds from parameters is as loud as in the sound of the reference |
 | `lossless` | FLAC and ALAC | `exact`: ffmpeg decodes every sample; `larger`: the size against flac and Apple's encoder |
 
 In `video` and `still`, `order` fails where a finer setting gives a larger file that looks worse.

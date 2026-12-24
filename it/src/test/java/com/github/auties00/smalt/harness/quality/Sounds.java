@@ -22,6 +22,9 @@ final class Sounds {
     /** The name of the voices in the middle, whose channels are equal. */
     static final String CENTERED = "centered";
 
+    /** The name of the clicks. */
+    static final String CLICKS = "clicks";
+
     private static final String SPEECH = "edinburgh-clean-testset-subset";
 
     private Sounds() {
@@ -36,12 +39,18 @@ final class Sounds {
         sounds.put(CENTERED, speech("c0"));
         sounds.put("film", excerpt("blender-sintel-m+e-st.flac", 200, ""));
         sounds.put("dense", excerpt("flac-cellar-subset-25.flac", 5, ""));
-        // bursts of noise that die away in a few milliseconds, three times a second, over a soft chord and room noise
-        sounds.put("clicks", generated("aevalsrc='0.7*(random(0)*2-1)*exp(-400*mod(t,0.35))+0.003*(random(2)*2-1)"
+        // bursts of noise that die away in a few milliseconds, three times a second, over a soft chord and room noise;
+        // onset(int, int) knows these times
+        sounds.put(CLICKS, generated("aevalsrc='0.7*(random(0)*2-1)*exp(-400*mod(t,0.35))+0.003*(random(2)*2-1)"
                 + "+0.01*sin(1400*t)+0.01*sin(2100*t)|0.7*(random(1)*2-1)*exp(-400*mod(t+0.02,0.35))"
                 + "+0.003*(random(3)*2-1)+0.01*sin(1400*t)+0.01*sin(2760*t)':c=stereo"));
         sounds.put("quiet", excerpt("blender-sintel-m+e-st.flac", 500, ",volume=-45dB"));
         return sounds;
+    }
+
+    /** Returns the sample a click of a channel starts at, from click 1: every 0.35 s, on the right 20 ms before. */
+    static int onset(int channel, int click) {
+        return click * 35 * RATE / 100 - channel * RATE / 50;
     }
 
     /** {@return a sound rounded to 16 bits, in 32-bit words that hold the 16-bit values} */

@@ -21,7 +21,7 @@ COLUMNS = {
     "video": ["gap.psnr", "gap.ssim", "gap.yuv"],
     "still": ["gap.psnr", "gap.ssimulacra2"],
     "bitrate": ["part", "unspent"],
-    "audio": ["gap.nmr", "gap.spectrum", "gap.disturbed", "level", "level.rate", "bandwidth.less"],
+    "audio": ["gap.nmr", "gap.spectrum", "gap.disturbed", "gap.echo", "level", "level.rate", "bandwidth.less"],
     "lossless": ["larger"],
 }
 
@@ -81,8 +81,9 @@ def record(rows, accept):
         if "points" not in measures or row["verdict"] == "error":
             continue
         gaps = " ".join(f"{measures['gap.' + metric]:+.2f}" for metric in measures["metrics"])
+        dip = f"{max(0, measures['dips'][0]):.4g}" if "dips" in measures else "-"
         points = " ".join(":".join(f"{value:.10g}" for value in point) for point in measures["points"])
-        line = "\t".join([",".join(measures["metrics"]), gaps, points])
+        line = "\t".join([",".join(measures["metrics"]), gaps, points, dip])
         changed += recorded.get(row["input"]) != line
         recorded[row["input"]] = line
     with open(RECORDED, "w", encoding="utf-8", newline="\n") as out:

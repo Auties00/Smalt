@@ -60,22 +60,17 @@ class VideoQualityTest {
 
     /** For each frame the PSNR in dB of the luma and of luma and chroma together, and the SSIM of the luma. */
     private record Frames(List<Double> luma, List<Double> psnr, List<Double> ssim) {
-        /** Returns the mean PSNR of some frames, none of which counts for more than a cap. */
-        double psnr(int from, int to, double cap) {
-            // capped one by one: a frame without an error must not make up for a ruined one
-            return psnr.subList(from, to).stream().mapToDouble(value -> Math.min(value, cap)).average().orElseThrow();
-        }
-
         /** Returns how far the worst of some frames is below their mean, in dB. */
         double dip(int from, int to) {
-            return psnr(from, to, VISIBLE) - psnr.subList(from, to).stream().mapToDouble(value -> value).min()
-                    .orElseThrow();
+            var frames = psnr.subList(from, to).stream().mapToDouble(value -> Math.min(value, VISIBLE))
+                    .summaryStatistics();
+            return frames.getAverage() - frames.getMin();
         }
 
         Curve.Point point(long size) {
             // the luma alone, whose losses the chroma could make up for, and both, so that the chroma counts
             return new Curve.Point(size, List.of(luma.stream().mapToDouble(value -> value).average().orElseThrow(),
-                    structure(), psnr(0, psnr.size(), Clips.LOSSLESS)));
+                    structure(), psnr.stream().mapToDouble(value -> value).average().orElseThrow()));
         }
 
         /** {@return the mean SSIM on a scale of decibels, {@code -10 log10(1 - ssim)}} */
@@ -117,8 +112,8 @@ class VideoQualityTest {
             }
             Rules.rates(run, input.id, new Curve(IntStream.range(0, ours.size()).mapToObj(i -> ours.get(i).point(
                     sizes.get(i))).toList()), new Curve(reference), "psnr", "ssim", "yuv");
-            dips(run, input.id, ours.stream().mapToDouble(frames -> frames.dip(0, clip.size())).max().orElseThrow(),
-                    theirs.stream().mapToDouble(frames -> frames.dip(0, clip.size())).max().orElseThrow());
+            Rules.dips(run, input.id, ours.stream().mapToDouble(frames -> frames.dip(0, clip.size())).max()
+                    .orElseThrow(), theirs.stream().mapToDouble(frames -> frames.dip(0, clip.size())).max().orElseThrow());
         });
     }
 
@@ -182,52 +177,49 @@ class VideoQualityTest {
         var worst = Double.NEGATIVE_INFINITY;
         var starved = Double.NEGATIVE_INFINITY;
         var gaps = new ArrayList<Double>();
-        for (var part = 0; part < parts; part++) {
+        for (var part = 0; part < 2 * parts; part++) {
             var quality = parts(ours, parts).get(part);
             var gap = Math.min(own.get(part), reference.quality(part, size)) - quality;
             gaps.add(rounded(gap));
             worst = Math.max(worst, gap);
             starved = Math.max(starved, Math.min(own.get(part), reference.quality(part, target)) - quality);
         }
-        run.measure("parts", Clips.MIX);
+        var names = Stream.concat(Clips.MIX.stream(), Clips.MIX.stream().map(name -> name + ".yuv")).toList();
+        run.measure("parts", names);
         run.measure("parts.psnr", parts(ours, parts).stream().map(VideoQualityTest::rounded).toList());
         run.measure("parts.reference", own.stream().map(VideoQualityTest::rounded).toList());
         run.measure("parts.gap", gaps);
         Rules.within(run, input.id, "part", worst, "dB behind the reference at the same total size in one part of "
-                + Clips.MIX + ": " + gaps);
+                + names + ": " + gaps);
         run.measure("unspent", rounded(unspent));
         run.measure("starved", rounded(starved));
-        run.expect("unspent", unspent <= limit(input, "unspent") || starved <= limit(input, "starved"),
+        var spare = Rules.limit(run, input.id, "unspent");
+        var hunger = Rules.limit(run, input.id, "starved");
+        run.expect("unspent", unspent <= spare || starved <= hunger,
                 String.format(Locale.ROOT, "%.0f%% of the bits unspent while a part is %.1f dB behind what the"
                         + " reference reaches with them", 100 * unspent, starved));
-        dips(run, input.id, IntStream.range(0, parts).mapToDouble(part -> ours.dip(part * Clips.PART, (part + 1)
-                * Clips.PART)).max().orElseThrow(), IntStream.range(0, parts).mapToDouble(part -> theirs.dip(part
-                * Clips.PART, (part + 1) * Clips.PART)).max().orElseThrow());
-        Rules.unchanged(run, input.id, new Curve.Point(size, parts(ours, parts)), Clips.MIX, gaps);
+        Rules.unchanged(run, input.id, new Curve.Point(size, parts(ours, parts)), names, gaps);
+        Rules.dips(run, input.id, dip(ours, parts), dip(theirs, parts));
     }
 
-    /**
-     * States that no frame is ruined, which a mean over the clip would hide: that the worst is not much farther below
-     * the mean than the worst of the reference encoder.
-     */
-    private static void dips(CaseRun run, String id, double ours, double theirs) throws Exception {
-        run.measure("dip.reference", rounded(theirs));
-        Rules.within(run, id, "dip", ours - theirs, "dB farther below the mean is the worst frame (" + rounded(ours)
-                + " dB) than that of the reference");
+    private static double dip(Frames frames, int parts) {
+        return IntStream.range(0, parts).mapToDouble(part -> frames.dip(part * Clips.PART, (part + 1) * Clips.PART))
+                .max().orElseThrow();
     }
 
     private static double rounded(double value) {
         return Math.round(value * 1000) / 1000.0;
     }
 
-    private static double limit(Rate input, String rule) throws Exception {
-        return Rules.limit(input.id, rule);
-    }
-
+    /** Returns the PSNR of each part, first of the luma and then of luma and chroma together. */
     private static List<Double> parts(Frames frames, int parts) {
         var means = new ArrayList<Double>();
-        for (var part = 0; part < parts; part++) {
-            means.add(frames.psnr(part * Clips.PART, (part + 1) * Clips.PART, VISIBLE));
+        for (var planes : List.of(frames.luma, frames.psnr)) {
+            for (var part = 0; part < parts; part++) {
+                // capped one by one: a frame without an error must not make up for a ruined one
+                means.add(planes.subList(part * Clips.PART, (part + 1) * Clips.PART).stream().mapToDouble(value ->
+                        Math.min(value, VISIBLE)).average().orElseThrow());
+            }
         }
         return means;
     }
@@ -259,7 +251,8 @@ class VideoQualityTest {
         var measured = new Frames(new ArrayList<>(), new ArrayList<>(), new ArrayList<>());
         for (var line : FRAME.matcher(lines).results().toList()) {
             if (line.group(1) != null) {
-                measured.luma.add(Clips.plane(line.group(1)));
+                // without the cap of the planes, which the flat clip reaches at every quality
+                measured.luma.add(line.group(1).equals("inf") ? 100 : Double.parseDouble(line.group(1)));
                 // six parts luma and one of each chroma plane, as the video coding groups weigh them
                 measured.psnr.add((6 * Clips.plane(line.group(1)) + Clips.plane(line.group(2))
                         + Clips.plane(line.group(3))) / 8);

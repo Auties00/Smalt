@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,9 @@ final class Rules {
 
     private static Map<String, Curve> recorded;
 
+    /** The dips of the recorded cases, by their ids. */
+    private static final Map<String, Double> DIPS = new HashMap<>();
+
     private Rules() {
         throw new AssertionError();
     }
@@ -54,9 +58,14 @@ final class Rules {
                 new IllegalStateException("quality-limits.tsv has no row for " + rule + " of " + id));
     }
 
-    /** {@return the limit in force for a rule of a case} */
-    static double limit(String id, String rule) throws IOException {
-        return row(id, rule).limit;
+    /** Returns the limit in force for a rule of a case, and records it. */
+    static double limit(CaseRun run, String id, String rule) throws IOException {
+        var row = row(id, rule);
+        run.measure(rule + ".limit", row.limit);
+        if (!row.approved) {
+            run.measure(rule + ".approved", false);
+        }
+        return row.limit;
     }
 
     private static boolean approved(String[] row) {
@@ -76,13 +85,8 @@ final class Rules {
      * @param what what the value is, with its unit
      */
     static void within(CaseRun run, String id, String rule, double value, String what) throws IOException {
-        var row = row(id, rule);
-        var limit = row.limit;
+        var limit = limit(run, id, rule);
         run.measure(rule, rounded(value));
-        run.measure(rule + ".limit", limit);
-        if (!row.approved) {
-            run.measure(rule + ".approved", false);
-        }
         // a comparison that is false for NaN too
         run.expect(rule, value <= limit, String.format(Locale.ROOT, "%.2f %s, more than %.2f", value, what, limit));
     }
@@ -171,6 +175,25 @@ final class Rules {
         within(run, id, "loss.part", worst, "dB worse than recorded in one part");
     }
 
+    /**
+     * States that no frame is ruined, which a mean hides: that the worst is not much farther below the mean than the
+     * worst of the reference encoder, nor than recorded. Comes after the rules of the curve.
+     *
+     * @param run the run
+     * @param id the id of the case
+     * @param ours how far the worst frame is below the mean, in dB
+     * @param theirs the same of the reference encoder
+     */
+    static void dips(CaseRun run, String id, double ours, double theirs) throws IOException {
+        run.measure("dips", List.of(rounded(ours), rounded(theirs)));
+        within(run, id, "dip", ours - theirs, "dB farther below the mean than the reference's is the worst frame");
+        var before = DIPS.get(id);
+        // a case without a row broke the rule "recorded" already
+        if (before != null) {
+            within(run, id, "loss.dip", ours - before, "dB farther below the mean than recorded is the worst frame");
+        }
+    }
+
     private static void measure(CaseRun run, Curve ours, Curve reference, List<String> metrics) {
         run.measure("metrics", metrics);
         run.measure("points", table(ours));
@@ -195,11 +218,14 @@ final class Rules {
     private static synchronized Curve recorded(CaseRun run, String id, List<String> metrics) throws IOException {
         if (recorded == null) {
             var curves = new LinkedHashMap<String, Curve>();
-            for (var row : rows("quality.tsv", 4)) {
+            for (var row : rows("quality.tsv", 5)) {
                 var points = new ArrayList<Curve.Point>();
                 for (var point : row[3].split(" ")) {
                     var values = Arrays.stream(point.split(":")).map(Double::valueOf).toList();
                     points.add(new Curve.Point(values.getFirst(), values.subList(1, values.size())));
+                }
+                if (!row[4].equals("-")) {
+                    DIPS.put(row[0], Double.parseDouble(row[4]));
                 }
                 if (curves.put(row[0] + " " + row[1], new Curve(points)) != null) {
                     throw new IllegalStateException("quality.tsv has two rows for " + row[0]);

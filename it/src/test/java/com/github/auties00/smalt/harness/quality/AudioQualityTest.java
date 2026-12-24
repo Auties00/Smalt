@@ -70,11 +70,11 @@ class AudioQualityTest {
     }
 
     /** What ffmpeg's decode of one file sounds like next to the original. */
-    private record Heard(double size, int samples, PerceptualDistortion distortion, Spectra spectra) {
+    private record Heard(double size, int samples, PerceptualDistortion distortion, Spectra spectra, double echo) {
         Curve.Point point(AudioCoder coder) {
             return new Curve.Point(size, coder.judged() == AudioCoder.Judged.LEVELS
-                    ? List.of(-spectra.distance())
-                    : List.of(-spectra.distance(), -distortion.nmr(), -100 * distortion.disturbedFrames()));
+                    ? List.of(-spectra.distance()) : List.of(-spectra.distance(), -distortion.nmr(),
+                    -100 * distortion.disturbedFrames(), -echo).subList(0, Double.isNaN(echo) ? 3 : 4));
         }
     }
 
@@ -99,16 +99,17 @@ class AudioQualityTest {
         Skip.unless(!input.id.equals("audio:aac/usac/" + Sounds.CENTERED), "oracle:ffmpeg-usac", "ffmpeg 8.0.1 refuses"
                 + " some USAC packets whose channels are equal: Not yet implemented");
         var original = Sounds.floats(Files.readAllBytes(Corpus.file(input.sound)));
+        var clicks = input.id.endsWith("/" + Sounds.CLICKS);
         var ours = SideBySide.map(coder.settings(), setting -> {
             var file = Scratch.directory("quality").resolve("sound-" + setting + ".mka");
             coder.encode(original, setting, file);
-            return heard(coder, file, original, run);
+            return heard(coder, file, original, clicks, run);
         });
         var references = new ArrayList<Path>();
         for (var setting : coder.settings()) {
             references.add(Corpus.file(coder.reference(input.sound, setting)));
         }
-        var theirs = SideBySide.map(references, file -> heard(coder, file, original, run));
+        var theirs = SideBySide.map(references, file -> heard(coder, file, original, clicks, run));
         run.expect("complete", ours.stream().allMatch(heard -> heard.samples >= Sounds.SAMPLES), "ffmpeg decodes "
                 + ours.stream().map(heard -> heard.samples).toList() + " samples after the delay, fewer than "
                 + Sounds.SAMPLES);
@@ -116,8 +117,9 @@ class AudioQualityTest {
         Rules.qualities(run, input.id, new Curve(ours.stream().map(heard -> heard.point(coder)).toList()),
                 new Curve(theirs.stream().map(heard -> heard.point(coder)).toList()),
                 // a mean ratio hides a few bad moments: the share of the frames with audible noise shows them
-                noise ? List.of("spectrum", "nmr", "disturbed") : List.of("spectrum"),
-                Double.POSITIVE_INFINITY, INAUDIBLE, Double.POSITIVE_INFINITY);
+                noise ? List.of("spectrum", "nmr", "disturbed", "echo").subList(0, clicks ? 4 : 3)
+                        : List.of("spectrum"),
+                Double.POSITIVE_INFINITY, INAUDIBLE, Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY);
 
         // and it rewards leaving out the band that is hard to code
         run.measure("bandwidth", ours.stream().map(heard -> heard.spectra.bandwidth()).toList());
@@ -161,12 +163,38 @@ class AudioQualityTest {
     }
 
     /** Has ffmpeg measure the packets of a file and decode it, and compares the decode with the original. */
-    private static Heard heard(AudioCoder coder, Path file, float[] original, CaseRun run) throws Exception {
+    private static Heard heard(AudioCoder coder, Path file, float[] original, boolean clicks, CaseRun run)
+            throws Exception {
         var decoded = Sounds.floats(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-c:a", coder.decoder(),
                 "-i", file.toString(), "-ac", "2", "-ar", Integer.toString(Sounds.RATE), "-f", "f32le", "-"));
         var lag = lag(original, decoded);
         return new Heard(packets(file, run), decoded.length / 2 - lag, PerceptualDistortion.measureInterleaved(
-                original, decoded, 2, lag, Sounds.RATE), Spectra.compare(original, decoded, lag));
+                original, decoded, 2, lag, Sounds.RATE), Spectra.compare(original, decoded, lag),
+                clicks ? echo(original, decoded, lag) : Double.NaN);
+    }
+
+    /**
+     * Returns the noise in the 2 to 10 ms before each click relative to the sound there, in dB, averaged over the
+     * clicks: the frames of the noise-to-mask ratio are too long to hear it.
+     */
+    private static double echo(float[] original, float[] decoded, int lag) {
+        var sum = 0.0;
+        var clicks = 0;
+        for (var channel = 0; channel < 2; channel++) {
+            for (var click = 1; Sounds.onset(channel, click) < Sounds.SAMPLES; click++, clicks++) {
+                var noise = 0.0;
+                var sound = 0.0;
+                for (var i = Sounds.onset(channel, click) - Sounds.RATE / 100;
+                        i < Sounds.onset(channel, click) - Sounds.RATE / 500; i++) {
+                    var before = original[2 * i + channel];
+                    var difference = decoded[2 * (i + lag) + channel] - before;
+                    noise += difference * difference;
+                    sound += before * before;
+                }
+                sum += 10 * StrictMath.log10((noise + 1e-12) / (sound + 1e-12));
+            }
+        }
+        return sum / clicks;
     }
 
     /** Returns the bytes of the packets of a file. */
