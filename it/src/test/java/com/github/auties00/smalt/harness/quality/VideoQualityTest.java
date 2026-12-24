@@ -145,8 +145,9 @@ class VideoQualityTest {
                 "%d bytes, more than %.0f and the %.0f%% a buffer of %.0f s allows", size, target, 100 * allowed,
                 BUFFER));
         // no rate control reaches that everywhere: where the reference's own falls behind it, too, that is the measure
-        var own = parts(measure(coder, Corpus.file(coder.reference(Clips.mix(), input.aim)), source, clip.size(), run),
-                parts);
+        var rated = Corpus.file(coder.reference(Clips.mix(), input.aim));
+        run.measure("size.reference", coder.size(rated));
+        var own = parts(measure(coder, rated, source, clip.size(), run), parts);
         var unspent = 1 - size / target;
         var worst = Double.NEGATIVE_INFINITY;
         var starved = Double.NEGATIVE_INFINITY;
