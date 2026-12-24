@@ -1,0 +1,190 @@
+package com.github.auties00.smalt.harness.extremes;
+
+import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.Rational;
+import com.github.auties00.smalt.track.TrackKind;
+
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/** Compares the times that were written with those Smalt and ffprobe read; MP4Box decides where they differ. */
+final class Judges {
+    /** The scale of the timestamps of a Matroska file, 1 ms unless a file says otherwise (RFC 9559 section 5.1.2.9). */
+    private static final BigDecimal MATROSKA = BigDecimal.valueOf(1_000_000);
+
+    /** The timestamps of a transport stream begin again after 2^33 ticks of 90 kHz (ISO/IEC 13818-1 section 2.4.3.7). */
+    private static final BigDecimal WRAP = Timing.nanos(1L << 33, new Rational(1, 90_000));
+
+    /** What the digits of {@link Timing#nanos} leave out. */
+    private static final BigDecimal ROUNDED = new BigDecimal("0.002");
+
+    private Judges() {
+        throw new AssertionError();
+    }
+
+    /** Returns the times of packets that were written. */
+    static List<Reader.Time> written(List<Packet> packets, Rational base) {
+        return packets.stream().map(packet -> new Reader.Time(Timing.nanos(packet.pts(), base), Timing.nanos(
+                packet.duration(), base))).toList();
+    }
+
+    /** As {@link #state}, for times in the order the pictures are shown in, whatever order the file has them in. */
+    static void shown(CaseRun run, ContainerFormat container, TrackKind kind, Path file, List<Reader.Time> written,
+                      Rational base) throws Exception {
+        state(run, container, kind, file, written, base, true);
+    }
+
+    /**
+     * States that a file holds the times that were written.
+     *
+     * @param run the run
+     * @param container the format of the file
+     * @param kind the kind of the track
+     * @param file the file
+     * @param written the times, in the order of the file
+     * @param base the time base they were written in
+     */
+    static void state(CaseRun run, ContainerFormat container, TrackKind kind, Path file, List<Reader.Time> written,
+                      Rational base) throws Exception {
+        state(run, container, kind, file, written, base, false);
+    }
+
+    private static void state(CaseRun run, ContainerFormat container, TrackKind kind, Path file,
+                              List<Reader.Time> written, Rational base, boolean sort) throws Exception {
+        var size = Files.exists(file) ? Files.size(file) : -1;
+        run.expect("empty-file", size > 0, "finish() leaves a file of " + size + " bytes");
+        if (size <= 0 || written.isEmpty()) {
+            return;
+        }
+        var tick = Timing.nanos(1, base);
+        var smalt = order(Reader.smalt(file, kind), sort);
+        for (var wrong : wrong(container, written, smalt, tick)) {
+            run.expect("smalt." + wrong.rule(), false, wrong.message());
+        }
+        run.expect("smalt.count", smalt.times().size() == written.size(), smalt.times().size() + " packets, written "
+                + written.size());
+        var ffprobe = order(Reader.ffprobe(run, file, kind), sort);
+        if (ffprobe == null) {
+            run.expect("ffprobe.track", false, "ffprobe finds no " + kind);
+            return;
+        }
+        var disputes = new ArrayList<>(wrong(container, written, ffprobe, tick));
+        if (ffprobe.times().size() != written.size()) {
+            disputes.add(new Wrong("count", ffprobe.times().size() + " packets, written " + written.size()));
+        }
+        if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
+            // a value of 32 bits that ffprobe takes for a signed one is not wrong if another reader finds it
+            var third = wrong(container, written, order(Reader.mp4box(run, file), sort), tick).stream().map(Wrong::rule)
+                    .filter(rule -> !rule.equals("start")).toList();
+            run.measure("mp4box.wrong", third);
+            for (var dispute : List.copyOf(disputes)) {
+                if (!dispute.rule().equals("start") && third.isEmpty()) {
+                    run.measure("ffprobe-alone." + dispute.rule(), dispute.message());
+                    disputes.remove(dispute);
+                }
+            }
+        }
+        for (var dispute : disputes) {
+            run.expect("ffprobe." + dispute.rule(), false, dispute.message());
+        }
+    }
+
+    /** States that Smalt finds the times ffprobe finds in a file another tool made; MP4Box decides for MP4. */
+    static void agree(CaseRun run, ContainerFormat container, TrackKind kind, Path file) throws Exception {
+        var ffprobe = Reader.ffprobe(run, file, kind);
+        run.expect("ffprobe.track", ffprobe != null && !ffprobe.times().isEmpty(), "ffprobe finds no packets");
+        if (ffprobe == null || ffprobe.times().isEmpty()) {
+            return;
+        }
+        Reader.Times smalt;
+        try {
+            smalt = Reader.smalt(file, kind);
+        } catch (MediaException refused) {
+            run.expect("smalt.opens", false, "ffprobe reads " + ffprobe.times().size() + " packets, Smalt gives "
+                    + refused);
+            return;
+        }
+        var disputes = new ArrayList<>(wrong(container, ffprobe.times(), smalt, ffprobe.tick()));
+        if (smalt.times().size() != ffprobe.times().size()) {
+            disputes.add(new Wrong("count", smalt.times().size() + " packets, not " + ffprobe.times().size()));
+        }
+        if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
+            var third = Reader.mp4box(run, file);
+            var alone = wrong(container, third.times(), smalt, third.tick()).stream().map(Wrong::rule).toList();
+            for (var dispute : List.copyOf(disputes)) {
+                if (!dispute.rule().equals("start") && !alone.contains(dispute.rule())) {
+                    run.measure("ffprobe-alone." + dispute.rule(), dispute.message());
+                    disputes.remove(dispute);
+                }
+            }
+        }
+        for (var dispute : disputes) {
+            // the messages of wrong() take the first list for what was written, here what ffprobe finds
+            run.expect("smalt." + dispute.rule(), false, dispute.message().replace("written", "ffprobe says"));
+        }
+    }
+
+    private static Reader.Times order(Reader.Times read, boolean sort) {
+        if (read == null || !sort || read.times().stream().anyMatch(time -> time.at() == null)) {
+            return read;
+        }
+        return new Reader.Times(read.tick(), read.times().stream().sorted(Comparator.comparing(Reader.Time::at))
+                .toList());
+    }
+
+    /** A rule that does not hold, and why. */
+    record Wrong(String rule, String message) {
+    }
+
+    private static List<Wrong> wrong(ContainerFormat container, List<Reader.Time> written, Reader.Times read,
+                                     BigDecimal writtenTick) {
+        // half a tick each way at both ends where the file counts in larger ticks than the caller
+        var tick = container == ContainerFormat.MATROSKA ? MATROSKA.max(read.tick()) : read.tick();
+        var tolerance = tick.compareTo(writtenTick) > 0 ? tick.add(ROUNDED) : ROUNDED;
+        var wrongs = new ArrayList<Wrong>();
+        var count = Math.min(written.size(), read.times().size());
+        if (count == 0) {
+            return wrongs;
+        }
+        var first = read.times().getFirst().at();
+        if (first == null) {
+            wrongs.add(new Wrong("start", "the first packet has no time"));
+            return wrongs;
+        }
+        var shift = first.subtract(written.getFirst().at());
+        if (container == ContainerFormat.MPEG_TS) {
+            shift = shift.remainder(WRAP);
+            shift = shift.abs().min(WRAP.subtract(shift.abs()));
+        }
+        if (shift.abs().compareTo(tolerance) > 0) {
+            wrongs.add(new Wrong("start", "the first packet is at " + first + " ns, written at " + written.getFirst()
+                    .at()));
+        }
+        for (var index = 0; index < count; index++) {
+            var at = read.times().get(index).at();
+            var expected = written.get(index).at().subtract(written.getFirst().at());
+            if (at == null || at.subtract(first).subtract(expected).abs().compareTo(tolerance) > 0) {
+                wrongs.add(new Wrong("pts", "packet " + index + " is " + (at == null ? "at no time" : at.subtract(first)
+                        + " ns after the first") + ", written " + expected + " ns after it"));
+                break;
+            }
+        }
+        for (var index = 0; index < count; index++) {
+            var lasts = read.times().get(index).lasts();
+            var expected = written.get(index).lasts();
+            // not every container has a duration for a packet, and a reader then says so
+            if (lasts != null && lasts.signum() != 0 && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
+                wrongs.add(new Wrong("duration", "packet " + index + " lasts " + lasts + " ns, written " + expected));
+                break;
+            }
+        }
+        return wrongs;
+    }
+}

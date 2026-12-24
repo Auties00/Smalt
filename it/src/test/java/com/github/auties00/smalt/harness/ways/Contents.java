@@ -1,0 +1,209 @@
+package com.github.auties00.smalt.harness.ways;
+
+import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.container.Containers;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.image.AnimationReader;
+import com.github.auties00.smalt.image.DecodedImage;
+import com.github.auties00.smalt.image.Images;
+import com.github.auties00.smalt.image.metadata.ImageMetadata;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.probe.MediaInfo;
+import com.github.auties00.smalt.testkit.Dumps;
+import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.image.PictureDump;
+import com.github.auties00.smalt.track.AudioTrack;
+import com.github.auties00.smalt.track.Track;
+import com.github.auties00.smalt.track.VideoTrack;
+import com.github.auties00.smalt.video.VideoReader;
+
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.zip.CRC32;
+
+/**
+ * What an application learns from a file, part by part, in a form that can be compared: the name of a part, and its
+ * value. Durations are parts of their own, since a source of unknown length may not have them.
+ */
+final class Contents {
+    private Contents() {
+        throw new AssertionError();
+    }
+
+    /** The samples of an audio reader: how many of each channel, and their checksum whatever the blocks. */
+    static final class Sound {
+        private final CRC32 checksum = new CRC32();
+        private ByteBuffer bytes = ByteBuffer.allocate(0);
+        long frames;
+
+        /** Reads blocks up to a number of samples, of the last block only what belongs to it; returns whether all came. */
+        boolean read(AudioReader reader, long limit) throws Exception {
+            while (frames < limit) {
+                var block = reader.read();
+                if (block == null) {
+                    return false;
+                }
+                var count = (int) Math.min(block.frames(), limit - frames);
+                var size = count * block.channels() * Float.BYTES;
+                if (bytes.capacity() < size) {
+                    bytes = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN);
+                }
+                bytes.clear();
+                for (var frame = 0; frame < count; frame++) {
+                    for (var channel = 0; channel < block.channels(); channel++) {
+                        bytes.putFloat(block.plane(channel)[frame]);
+                    }
+                }
+                checksum.update(bytes.flip());
+                frames += count;
+            }
+            return true;
+        }
+
+        @Override
+        public String toString() {
+            return frames + " samples, checksum " + Long.toHexString(checksum.getValue());
+        }
+    }
+
+    private static Track timeless(Track track) {
+        return switch (track) {
+            case AudioTrack audio -> audio.toBuilder().duration(-1).build();
+            case VideoTrack video -> video.toBuilder().duration(-1).build();
+            default -> track;
+        };
+    }
+
+    /** Reads the audio of a source to its end. */
+    static Map<String, Object> audio(MediaSource source) throws Exception {
+        var parts = new LinkedHashMap<String, Object>();
+        try (var reader = AudioReader.open(source)) {
+            parts.put("format", List.of(reader.format(), reader.formatName(), timeless(reader.track()),
+                    reader.sampleRate(), reader.layout(), reader.sampleFormat(), reader.bitsPerSample()));
+            parts.put("duration", reader.durationMicros());
+            var sound = new Sound();
+            sound.read(reader, Long.MAX_VALUE);
+            parts.put("samples", sound.toString());
+        }
+        return parts;
+    }
+
+    /** Reads the first pictures of a source. */
+    static Map<String, Object> video(MediaSource source, int limit) throws Exception {
+        var parts = new LinkedHashMap<String, Object>();
+        try (var reader = VideoReader.open(source)) {
+            parts.put("format", List.of(reader.format(), reader.formatName(), timeless(reader.track())));
+            parts.put("duration", reader.durationMicros());
+            var frames = new ArrayList<String>();
+            for (var frame = reader.read(); frame != null && frames.size() < limit; frame = reader.read()) {
+                frames.add(frame.pts() + "+" + frame.duration() + " " + PictureDump.picture(frame.picture()));
+            }
+            parts.put("samples", frames);
+        }
+        return parts;
+    }
+
+    /** Reads every packet and every description of a source. */
+    static Map<String, Object> packets(MediaSource source) throws Exception {
+        var parts = new LinkedHashMap<String, Object>();
+        try (var demuxer = Containers.openDemuxer(source)) {
+            parts.put("format", List.of(demuxer.format(), demuxer.formatName(), demuxer.tracks().stream()
+                    .map(Contents::timeless).toList()));
+            parts.put("metadata", new TreeMap<>(demuxer.metadata()) + " " + demuxer.chapters() + " "
+                    + demuxer.tracks().stream().map(track -> new TreeMap<>(demuxer.trackMetadata(track.id())) + " "
+                    + demuxer.trackDisposition(track.id())).toList() + " " + demuxer.attachedPictures().stream()
+                    .map(picture -> picture.type() + " " + Dumps.crc32(picture.data())).toList());
+            parts.put("duration", demuxer.durationMicros());
+            var packets = new ArrayList<String>();
+            for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+                packets.add(packet.trackId() + " " + packet.pts() + " " + packet.dts() + " " + packet.duration() + " "
+                        + packet.flags() + " " + packet.sampleIndex() + " " + packet.sideData().discardStart() + " "
+                        + packet.sideData().discardEnd() + " " + Dumps.crc32(packet.data()));
+            }
+            parts.put("samples", packets);
+        }
+        return parts;
+    }
+
+    /** Lists what probing found, without what only the length of the file tells. */
+    static Map<String, Object> probe(MediaInfo info) {
+        var parts = new LinkedHashMap<String, Object>();
+        parts.put("format", List.of(info.container(), info.containerName(), info.imageFormat()));
+        parts.put("streams", info.streams().stream().map(stream -> stream.toString()
+                .replaceAll("(duration\\w*|bitrate)=[^,\\]]*", "")).toList());
+        parts.put("metadata", new TreeMap<>(info.tags()) + " " + info.chapters());
+        parts.put("duration", info.durationMicros().orElse(-1));
+        return parts;
+    }
+
+    /** Reads the frames of an animation from where its reader stands. */
+    static List<String> frames(AnimationReader reader, int limit) throws Exception {
+        var frames = new ArrayList<String>();
+        while (frames.size() < limit) {
+            var frame = reader.read();
+            if (frame == null) {
+                break;
+            }
+            frames.add(frame.timestampMicros() + "+" + frame.durationMicros() + " "
+                    + PictureDump.picture(frame.picture()));
+        }
+        return frames;
+    }
+
+    /** Describes a decoded image with all it carries. */
+    static String image(DecodedImage image) {
+        return PictureDump.image(image) + " " + image.density() + " " + image.xmp().map(Dumps::crc32) + " "
+                + image.exif().map(Dumps::crc32) + " " + image.iccProfile().map(Dumps::crc32);
+    }
+
+    /** Describes the metadata of an image. */
+    static String metadata(ImageMetadata metadata) {
+        return metadata.format() + " " + metadata.exifBytes().map(Dumps::crc32) + " " + metadata.orientation() + " "
+                + metadata.iccProfile().map(Dumps::crc32) + " " + metadata.comments() + " " + metadata.text() + " "
+                + metadata.xmp().isPresent() + " " + metadata.iptc().isPresent() + " " + metadata.jumbf().size();
+    }
+
+    /** Opens a source once more. */
+    @FunctionalInterface
+    interface Opener {
+        MediaSource open() throws Exception;
+    }
+
+    /** Reads a picture, its frames, its pages and its description, each from a source of its own. */
+    static Map<String, Object> picture(Opener opener) throws Exception {
+        var parts = new LinkedHashMap<String, Object>();
+        part(parts, "format", opener, Images::probe);
+        part(parts, "samples", opener, source -> image(Images.decode(source)));
+        part(parts, "metadata", opener, source -> metadata(ImageMetadata.read(source)));
+        part(parts, "frames", opener, source -> {
+            try (var reader = Images.openAnimation(source)) {
+                return reader.frameCount() + " x " + reader.loopCount() + " " + frames(reader, 50);
+            }
+        });
+        part(parts, "pages", opener, source -> {
+            try (var reader = Images.openPages(source)) {
+                var pages = new ArrayList<String>();
+                for (var page = 0; page < reader.pageCount(); page++) {
+                    pages.add(reader.probe(page) + " " + image(reader.read(page)));
+                }
+                return pages;
+            }
+        });
+        return parts;
+    }
+
+    /** Puts what an operation gives, or how it is refused: a format without frames has none in any way. */
+    private static void part(Map<String, Object> parts, String name, Opener opener,
+                             Throwing.Function<MediaSource, Object> operation) throws Exception {
+        try (var source = opener.open()) {
+            parts.put(name, operation.apply(source));
+        } catch (MediaException refused) {
+            parts.put(name, "refused: " + refused.getClass().getSimpleName());
+        }
+    }
+}

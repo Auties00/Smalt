@@ -1,0 +1,275 @@
+package com.github.auties00.smalt.desktop.harness.ways;
+
+import com.github.auties00.smalt.desktop.imageio.SmaltImageReader;
+import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.harness.Albums;
+import com.github.auties00.smalt.testkit.harness.Case;
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+import com.github.auties00.smalt.testkit.harness.Check;
+import com.github.auties00.smalt.testkit.harness.Corpus;
+import com.github.auties00.smalt.testkit.harness.Programs;
+import com.github.auties00.smalt.testkit.harness.Stills;
+import com.github.auties00.smalt.testkit.harness.Ways;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestFactory;
+
+import javax.imageio.IIOException;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.FileCacheImageInputStream;
+import javax.imageio.stream.ImageInputStream;
+import javax.imageio.stream.MemoryCacheImageInputStream;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.stream.Stream;
+import java.util.zip.CRC32;
+
+/**
+ * Every way to open a picture through {@link ImageIO} gives what the {@code File} gives, and one reader asked for
+ * pictures, parts, thumbnails and metadata in any order answers as a fresh one does.
+ */
+@Tag("harness")
+@Tag("harness-ways")
+@DisplayName("Every way to open a file agrees: ImageIO")
+class ImageWaysTest {
+    /** Programs of a case, and the operations of each. */
+    private static final int PROGRAMS = 6;
+    private static final int OPERATIONS = 10;
+
+    private static List<Case<Stills.Image>> images() {
+        return Stream.concat(Stills.cases().stream(), Albums.cases().stream()).toList();
+    }
+
+    @TestFactory
+    @DisplayName("a picture is the same however it is opened")
+    Stream<DynamicTest> ways() throws Exception {
+        return Check.of(ImageWaysTest.class).cases("imageio", images(), ImageWaysTest::agree);
+    }
+
+    @TestFactory
+    @DisplayName("a reader that was used answers as a fresh one")
+    Stream<DynamicTest> sequences() throws Exception {
+        return Check.of(ImageWaysTest.class).cases("imageio-sequence", images(), ImageWaysTest::sequence);
+    }
+
+    private static void agree(Stills.Image image, CaseRun run) throws Exception {
+        var path = Corpus.file(image.width(Stills.SMALL));
+        var file = path.toFile();
+        try (var ways = new Ways(path)) {
+            var plain = whole(() -> ImageIO.createImageInputStream(file));
+            var simple = describe(ImageIO.read(file));
+            run.measure("plain", plain.toString());
+            var streams = new LinkedHashMap<String, Throwing.Supplier<ImageInputStream>>();
+            streams.put("buffered-stream", () -> ImageIO.createImageInputStream(ways.buffered()));
+            streams.put("reluctant-stream", () -> ImageIO.createImageInputStream(ways.reluctant()));
+            streams.put("memory-cache", () -> new MemoryCacheImageInputStream(ways.reluctant()));
+            streams.put("file-cache", () -> new FileCacheImageInputStream(ways.reluctant(), null));
+            for (var stream : streams.entrySet()) {
+                compare(run, stream.getKey(), plain, () -> whole(stream.getValue()));
+            }
+            var pictures = new LinkedHashMap<String, Throwing.Supplier<BufferedImage>>();
+            pictures.put("file-url", () -> ImageIO.read(file.toURI().toURL()));
+            for (var way : Ways.Way.values()) {
+                if (way.http()) {
+                    pictures.put(way.id(), () -> ImageIO.read(ways.uri(way).toURL()));
+                }
+            }
+            pictures.put("read-stream", () -> ImageIO.read(ways.reluctant()));
+            for (var picture : pictures.entrySet()) {
+                compare(run, picture.getKey(), Map.of("picture", simple), () -> Map.of("picture", describe(
+                        picture.getValue().get())));
+            }
+        }
+    }
+
+    private static void compare(CaseRun run, String way, Map<String, String> plain,
+                                Throwing.Supplier<Map<String, String>> read) throws Exception {
+        try {
+            var parts = read.get();
+            for (var part : plain.entrySet()) {
+                run.expect(way + "." + part.getKey(), part.getValue().equals(parts.get(part.getKey())), "gives "
+                        + brief(parts.get(part.getKey())) + ", the file " + brief(part.getValue()));
+            }
+        } catch (IOException refused) {
+            run.expect(way + ".opens", false, "the file opens, this way gives " + refused);
+        }
+    }
+
+    /** Reads everything a reader gives of an input. */
+    private static Map<String, String> whole(Throwing.Supplier<ImageInputStream> open) throws Exception {
+        try (var input = open.get()) {
+            var reader = reader(input);
+            try {
+                reader.setInput(input);
+                var parts = new LinkedHashMap<String, String>();
+                var count = reader.getNumImages(true);
+                parts.put("format", reader.getFormatName() + " of " + count);
+                var pictures = new ArrayList<String>();
+                for (var index = 0; index < count; index++) {
+                    pictures.add(describe(reader.read(index)));
+                    parts.put("metadata-" + index, metadata(reader, index));
+                }
+                parts.put("pictures", pictures.toString());
+                return parts;
+            } finally {
+                reader.dispose();
+            }
+        }
+    }
+
+    /** Returns Smalt's reader of an input where it has one: the JDK reads some formats too. */
+    private static ImageReader reader(ImageInputStream input) throws IOException {
+        var readers = ImageIO.getImageReaders(input);
+        ImageReader first = null;
+        while (readers.hasNext()) {
+            var reader = readers.next();
+            if (reader instanceof SmaltImageReader) {
+                return reader;
+            }
+            first = first == null ? reader : first;
+        }
+        if (first == null) {
+            throw new IIOException("no reader takes the input");
+        }
+        return first;
+    }
+
+    private static String metadata(ImageReader reader, int index) throws IOException {
+        var metadata = reader.getImageMetadata(index);
+        return metadata == null ? "none" : text(metadata.getAsTree(metadata.getNativeMetadataFormatName()));
+    }
+
+    private static String text(org.w3c.dom.Node node) {
+        var text = new StringBuilder("<").append(node.getNodeName());
+        var attributes = node.getAttributes();
+        for (var index = 0; attributes != null && index < attributes.getLength(); index++) {
+            text.append(' ').append(attributes.item(index).getNodeName()).append('=')
+                    .append(attributes.item(index).getNodeValue());
+        }
+        if (node instanceof javax.imageio.metadata.IIOMetadataNode own && own.getUserObject() instanceof byte[] data) {
+            text.append(' ').append(java.util.Arrays.hashCode(data));
+        }
+        for (var child = node.getFirstChild(); child != null; child = child.getNextSibling()) {
+            text.append(text(child));
+        }
+        return text.append('>').toString();
+    }
+
+    private static String describe(BufferedImage image) {
+        if (image == null) {
+            return "null";
+        }
+        var checksum = new CRC32();
+        var raster = image.getRaster();
+        var samples = raster.getPixels(raster.getMinX(), raster.getMinY(), raster.getWidth(), raster.getHeight(),
+                (int[]) null);
+        var bytes = ByteBuffer.allocate(samples.length * Integer.BYTES);
+        bytes.asIntBuffer().put(samples);
+        checksum.update(bytes);
+        return image.getWidth() + "x" + image.getHeight() + " type " + image.getType() + " "
+                + image.getColorModel().getPixelSize() + " bits " + Long.toHexString(checksum.getValue());
+    }
+
+    private static String brief(String text) {
+        return text == null || text.length() < 300 ? text : text.substring(0, 300) + "...";
+    }
+
+    /** One call of a reader; the numbers are turned into what the picture allows. */
+    private record Operation(String name, int index, int first, int second) {
+        static Operation draw(Random random) {
+            var names = List.of("read", "read", "subsample", "region", "thumbnail", "metadata", "size", "tile",
+                    "rewind");
+            return new Operation(names.get(random.nextInt(names.size())), random.nextInt(Albums.PICTURES),
+                    1 + random.nextInt(7), 1 + random.nextInt(7));
+        }
+    }
+
+    private static void sequence(Stills.Image image, CaseRun run) throws Exception {
+        var path = Corpus.file(image.width(Stills.SMALL));
+        try (var ways = new Ways(path)) {
+            for (var opener : List.<Map.Entry<String, Throwing.Supplier<ImageInputStream>>>of(
+                    Map.entry("file", () -> ImageIO.createImageInputStream(path.toFile())),
+                    Map.entry("stream", () -> new MemoryCacheImageInputStream(ways.reluctant())))) {
+                Programs.check(run, opener.getKey(), PROGRAMS, OPERATIONS, Operation::draw,
+                        program -> execute(opener.getValue(), path, program));
+            }
+        }
+    }
+
+    private static String execute(Throwing.Supplier<ImageInputStream> open, Path path, List<Operation> program)
+            throws Exception {
+        var input = open.get();
+        var reader = reader(input);
+        try {
+            reader.setInput(input);
+            for (var operation : program) {
+                if (operation.name().equals("rewind")) {
+                    reader.reset();
+                    input.close();
+                    input = open.get();
+                    reader.setInput(input);
+                    continue;
+                }
+                var actual = apply(reader, operation);
+                try (var other = ImageIO.createImageInputStream(path.toFile())) {
+                    var fresh = reader(other);
+                    try {
+                        fresh.setInput(other);
+                        var expected = apply(fresh, operation);
+                        if (!expected.equals(actual)) {
+                            return operation + " gives " + brief(actual) + ", a fresh reader " + brief(expected);
+                        }
+                    } finally {
+                        fresh.dispose();
+                    }
+                }
+            }
+            return null;
+        } finally {
+            reader.dispose();
+            input.close();
+        }
+    }
+
+    private static String apply(ImageReader reader, Operation operation) throws IOException {
+        try {
+            var index = operation.index() % reader.getNumImages(true);
+            var width = reader.getWidth(index);
+            var height = reader.getHeight(index);
+            return switch (operation.name()) {
+                case "read" -> describe(reader.read(index));
+                case "subsample" -> {
+                    var param = new ImageReadParam();
+                    param.setSourceSubsampling(operation.first(), operation.second(), 0, 0);
+                    yield describe(reader.read(index, param));
+                }
+                case "region" -> {
+                    var param = new ImageReadParam();
+                    param.setSourceRegion(new Rectangle(width / (operation.first() + 1), height / (operation.second()
+                            + 1), 1 + width / 8, 1 + height / 8));
+                    yield describe(reader.read(index, param));
+                }
+                case "thumbnail" -> {
+                    var count = reader.readerSupportsThumbnails() ? reader.getNumThumbnails(index) : 0;
+                    yield count == 0 ? "none" : describe(reader.readThumbnail(index, 0));
+                }
+                case "metadata" -> metadata(reader, index);
+                case "tile" -> describe(reader.readTile(index, 0, 0));
+                default -> width + "x" + height + " " + reader.isImageTiled(index);
+            };
+        } catch (IIOException refused) {
+            return "refused: " + refused.getClass().getSimpleName();
+        }
+    }
+}

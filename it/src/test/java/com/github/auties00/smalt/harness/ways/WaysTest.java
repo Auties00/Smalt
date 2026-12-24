@@ -1,0 +1,261 @@
+package com.github.auties00.smalt.harness.ways;
+
+import com.github.auties00.smalt.Media;
+import com.github.auties00.smalt.audio.AudioReader;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Throwing;
+import com.github.auties00.smalt.testkit.harness.Albums;
+import com.github.auties00.smalt.testkit.harness.Case;
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+import com.github.auties00.smalt.testkit.harness.Check;
+import com.github.auties00.smalt.testkit.harness.Corpus;
+import com.github.auties00.smalt.testkit.harness.Openings;
+import com.github.auties00.smalt.testkit.harness.PlainSound;
+import com.github.auties00.smalt.testkit.harness.Samples;
+import com.github.auties00.smalt.testkit.harness.Stills;
+import com.github.auties00.smalt.testkit.harness.Ways;
+import com.github.auties00.smalt.testkit.io.SimulatedStream;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestFactory;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.SequenceInputStream;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+/**
+ * Every way to open a file gives what the path gives: the same samples, pictures, packets and descriptions. ffmpeg
+ * judges the path itself, and a stream without an end plays as the file it begins with.
+ */
+@Tag("harness")
+@Tag("harness-ways")
+@DisplayName("Every way to open a file agrees")
+class WaysTest {
+    /** The pictures compared: a second of them reaches past the first group of the fragmented files. */
+    private static final int FRAMES = 25;
+
+    /** The end of a file, in seconds, which a stream that goes on after it may play otherwise: its padding is trimmed. */
+    private static final int UNTRIMMED = 2;
+
+    /** What a reader may read past the file before it plays it: more than any buffer or index holds. */
+    private static final long TAIL = 64L << 20;
+
+    private static List<Case<Samples.Sample>> audio() {
+        return Samples.cases(Stream.concat(Samples.audio().stream(), Openings.audio().stream()).toList());
+    }
+
+    private static List<Case<Samples.Sample>> video() {
+        return Samples.cases(Stream.concat(Samples.video().stream(), Openings.video().stream()).toList());
+    }
+
+    @TestFactory
+    @DisplayName("audio sounds the same however it is opened")
+    Stream<DynamicTest> sounds() throws Exception {
+        return Check.of(WaysTest.class).cases("audio", audio(), (sample, run) -> {
+            var file = Corpus.file(sample.seconds(Samples.SHORT));
+            try (var reader = AudioReader.open(MediaSource.of(file))) {
+                PlainSound.judge(run, file, PlainSound.of(reader));
+            }
+            agree(run, sample, Contents::audio);
+        });
+    }
+
+    @TestFactory
+    @DisplayName("video shows the same pictures however it is opened")
+    Stream<DynamicTest> pictures() throws Exception {
+        return Check.of(WaysTest.class).cases("video", video(), (sample, run) ->
+                agree(run, sample, source -> Contents.video(source, FRAMES)));
+    }
+
+    @TestFactory
+    @DisplayName("the packets and the descriptions are the same however a file is opened")
+    Stream<DynamicTest> packets() throws Exception {
+        return Check.of(WaysTest.class).cases("packets", Stream.concat(audio().stream(), video().stream()).toList(),
+                (sample, run) -> agree(run, sample, Contents::packets));
+    }
+
+    @TestFactory
+    @DisplayName("probing finds the same however a file is opened")
+    Stream<DynamicTest> probe() throws Exception {
+        return Check.of(WaysTest.class).cases("probe", Stream.concat(audio().stream(), video().stream()).toList(),
+                (sample, run) -> agree(run, sample, source -> Contents.probe(Media.probe(source))));
+    }
+
+    @TestFactory
+    @DisplayName("a picture is the same however it is opened")
+    Stream<DynamicTest> stills() throws Exception {
+        return Check.of(WaysTest.class).cases("image", Stream.concat(Stills.cases().stream(), Albums.cases().stream())
+                .toList(), (image, run) -> {
+            try (var ways = new Ways(Corpus.file(image.width(Stills.SMALL)))) {
+                var plain = Contents.picture(() -> ways.open(Ways.Way.FILE));
+                for (var way : others()) {
+                    compare(run, way, plain, () -> Contents.picture(() -> ways.open(way)));
+                }
+            }
+        });
+    }
+
+    @TestFactory
+    @DisplayName("a stream that never ends plays as the file it begins with")
+    Stream<DynamicTest> endless() throws Exception {
+        return Check.of(WaysTest.class).cases("endless", Openings.endless(), WaysTest::endless);
+    }
+
+    private static List<Ways.Way> others() {
+        return Arrays.stream(Ways.Way.values()).filter(way -> way != Ways.Way.FILE).toList();
+    }
+
+    private static void agree(CaseRun run, Samples.Sample sample,
+                              Throwing.Function<MediaSource, Map<String, Object>> read) throws Exception {
+        try (var ways = new Ways(Corpus.file(sample.seconds(Samples.SHORT)))) {
+            Map<String, Object> plain;
+            try (var source = ways.open(Ways.Way.FILE)) {
+                plain = read.apply(source);
+            } catch (MediaException refused) {
+                // these are files other tools read, so nothing is left to compare
+                run.expect("file.opens", false, "the file itself is refused: " + refused);
+                return;
+            }
+            run.measure("plain", plain.entrySet().stream().map(part -> part.getKey() + "=" + brief(part.getValue()))
+                    .toList());
+            for (var way : others()) {
+                compare(run, way, plain, () -> {
+                    try (var source = ways.open(way)) {
+                        return read.apply(source);
+                    }
+                });
+            }
+        }
+    }
+
+    private static void compare(CaseRun run, Ways.Way way, Map<String, Object> plain,
+                                Throwing.Supplier<Map<String, Object>> read) throws Exception {
+        Map<String, Object> parts;
+        try {
+            parts = read.get();
+        } catch (MediaException | IOException refused) {
+            run.expect(way.id() + ".opens", false, "the path opens, this way gives " + refused);
+            return;
+        }
+        for (var part : plain.entrySet()) {
+            var value = parts.get(part.getKey());
+            var same = part.getValue().equals(value);
+            if (part.getKey().equals("duration") && !way.sized()) {
+                // what is measured rather than declared takes the end of the file, which is not known here
+                same |= value.equals(-1L) || value.equals(-1);
+            }
+            run.expect(way.id() + "." + part.getKey(), same, difference(part.getValue(), value));
+        }
+    }
+
+    private static String difference(Object expected, Object actual) {
+        if (expected instanceof List<?> all && actual instanceof List<?> some) {
+            for (var index = 0; index < Math.min(all.size(), some.size()); index++) {
+                if (!all.get(index).equals(some.get(index))) {
+                    return "entry " + index + " of " + all.size() + " is " + brief(some.get(index)) + ", not "
+                            + brief(all.get(index));
+                }
+            }
+            return some.size() + " entries, not " + all.size();
+        }
+        return brief(actual) + ", not " + brief(expected);
+    }
+
+    private static String brief(Object value) {
+        if (value instanceof List<?> list && list.size() > 8) {
+            return list.size() + " entries of checksum " + Integer.toHexString(list.toString().hashCode());
+        }
+        var text = String.valueOf(value);
+        return text.length() > 600 ? text.substring(0, 600) + "..." : text;
+    }
+
+    private static void endless(Openings.Endless endless, CaseRun run) throws Exception {
+        try (var ways = new Ways(Corpus.file(endless.sample().seconds(Samples.SHORT)))) {
+            var plain = new Contents.Sound();
+            long limit;
+            int rate;
+            try (var reader = AudioReader.open(ways.open(Ways.Way.FILE))) {
+                plain.read(reader, Long.MAX_VALUE);
+                rate = reader.sampleRate();
+                limit = plain.frames - (long) UNTRIMMED * rate;
+            }
+            run.measure("compared", limit);
+            // the file has to be long enough for the comparison to mean something
+            run.expect("input", limit > 30L * rate, plain.frames + " samples in the file");
+            plain = new Contents.Sound();
+            try (var reader = AudioReader.open(ways.open(Ways.Way.FILE))) {
+                plain.read(reader, limit);
+            }
+            var tail = endless.tail().apply(ways.data());
+            var uri = ways.endless(tail, TAIL);
+            // ffmpeg plays the same address, so the stream is a fair one
+            var seconds = Long.toString(limit / rate);
+            var played = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", uri.toString(), "-t", seconds, "-f",
+                    "framecrc", "-").length;
+            run.expect("ffmpeg", played > 0, "ffmpeg plays nothing");
+            var before = ways.exhausted();
+            play(run, "http", plain, limit, () -> MediaSource.of(uri));
+            run.expect("http.leaves", ways.exhausted() == before, "the client read " + (TAIL >> 20)
+                    + " MB past the file without playing it");
+            var stream = new Tail(tail, TAIL);
+            play(run, "stream", plain, limit, () -> MediaSource.of(new SequenceInputStream(SimulatedStream.of(
+                    ways.data()), stream), -1));
+            run.expect("stream.leaves", stream.left > 0, "the reader took " + (TAIL >> 20)
+                    + " MB past the file without playing it");
+        }
+    }
+
+    private static void play(CaseRun run, String way, Contents.Sound plain, long limit,
+                             Contents.Opener opener) throws Exception {
+        var sound = new Contents.Sound();
+        try (var source = opener.open(); var reader = AudioReader.open(source)) {
+            sound.read(reader, limit);
+        } catch (MediaException | IOException refused) {
+            run.expect(way + ".plays", false, "after " + sound + ": " + refused);
+            return;
+        }
+        run.expect(way + ".samples", sound.toString().equals(plain.toString()), sound + ", not " + plain);
+    }
+
+    /** What follows a file, over and over up to a limit that a reader never needs. */
+    private static final class Tail extends InputStream {
+        private final byte[] data;
+        long left;
+        private ByteArrayInputStream current = new ByteArrayInputStream(new byte[0]);
+
+        Tail(byte[] data, long limit) {
+            this.data = data;
+            this.left = limit;
+        }
+
+        @Override
+        public int read() {
+            var one = new byte[1];
+            return read(one, 0, 1) < 0 ? -1 : one[0] & 0xFF;
+        }
+
+        @Override
+        public int read(byte[] buffer, int offset, int length) {
+            if (length == 0) {
+                return 0;
+            }
+            if (left <= 0) {
+                return -1;
+            }
+            if (current.available() == 0) {
+                current = new ByteArrayInputStream(data);
+            }
+            var count = current.read(buffer, offset, length);
+            left -= count;
+            return count;
+        }
+    }
+}
