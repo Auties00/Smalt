@@ -1,0 +1,4 @@
+# The sizes and qualities every case of the quality check had at the last accepted change of an encoder, written by
+# quality.py record. The rules loss.* hold a run to them. They are no measure of what is good enough: the gap to the
+# reference encoder is judged by quality-limits.tsv.
+# Columns, separated by tabs: case, metrics, gap to the reference then, points (size and a value for each metric)

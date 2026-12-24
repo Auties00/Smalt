@@ -83,6 +83,39 @@ class DurationTest {
 - **Count, do not time**: `Meter` (packets decoded, bytes allocated, file I/O), `CountingSource` (bytes read),
   `testkit.io.FixtureServer` (bytes sent over HTTP).
 
+## The quality check
+
+`--check quality` compares every encoder with the reference encoder of its format, on the same material, at the speed of
+the same class. The same outside decoder decodes both, and outside tools measure video and pictures; the noise-to-mask
+ratio and the band levels of sounds are computed by the test kit from ffmpeg's decodes.
+
+| Operation | What is compared | Rules |
+|---|---|---|
+| `video` | clips of one kind of content at four constant qualities | `gap.*`: the size needed for the same PSNR and SSIM (BD-rate) |
+| `bitrate` | a clip of six kinds of content at a bitrate, in one pass and two | `bitrate`: not over the target; `part`: no part far behind the reference at the same total size; `unspent`: no bits left over while a part is behind |
+| `still` | pictures at four qualities | `gap.*`: BD-rate for PSNR and SSIMULACRA 2 |
+| `same` | JPEG and WebP | `identical`: the bytes of cjpeg and cwebp |
+| `audio` | sounds at three or four rates | `gap.*`: noise-to-mask ratio and band levels at the same size; `disturbed.more`, `bandwidth.less`; `level` for spectral band replication |
+| `lossless` | FLAC and ALAC | `larger`: the size against flac and Apple's encoder |
+
+Two tables hold what the rules compare with:
+
+- **`quality-limits.tsv`: the gap that is allowed.** The owner decides it. Until a row says `yes` its provisional limit is
+  in force, which is wide and fails on clear defects only.
+- **`quality.tsv`: what every case measured at the last accepted change.** The encoders are deterministic, so the rules
+  `loss.*` find a small loss that the wide limits let through. They say nothing about whether the quality is good enough.
+  A case without a row breaks the rule `recorded`.
+
+```
+python tools/harness/quality.py table     # the gaps of the last run, for reading
+python tools/harness/quality.py record    # record the last run, after a change of an encoder that was measured
+```
+
+`record` refuses curves that got worse; `--accept-loss` is for a loss that was decided.
+
+The tools it needs beside ffmpeg are avifenc, heif-enc, cjxl, djxl, ssimulacra2, avifdec, heif-dec, cjpeg, cwebp, flac and
+smalt-alacenc. The reference of HE-AAC is the encoder of Windows, through ffmpeg's `aac_mf`.
+
 ## What is stable
 
 Other checks build on the package `testkit.harness` in core's tests.

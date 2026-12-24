@@ -1,0 +1,190 @@
+package com.github.auties00.smalt.harness.quality;
+
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * What an encoder is held to. Two tables of {@code tools/harness} state it:
+ * <ul>
+ *   <li>{@code quality-limits.tsv}, the gap to the reference encoder that is allowed. The owner decides it: until a row
+ *       is approved its wide provisional limit is in force, which only a clear defect breaks;</li>
+ *   <li>{@code quality.tsv}, the sizes and qualities of every case at the last accepted change. Encoders are
+ *       deterministic, so any loss against it is a change of the code. It says nothing about whether the quality is
+ *       good enough.</li>
+ * </ul>
+ */
+final class Rules {
+    /**
+     * A row of the limits.
+     *
+     * @param pattern the case ids it applies to, with {@code *} for any text
+     * @param rule the rule
+     * @param limit the limit in force
+     */
+    private record Limit(String pattern, String rule, double limit) {
+    }
+
+    private static List<Limit> limits;
+
+    private static Map<String, Curve> recorded;
+
+    private Rules() {
+        throw new AssertionError();
+    }
+
+    /**
+     * Returns the limit in force for a rule of a case.
+     *
+     * @param id the id of the case
+     * @param rule the rule
+     * @return the limit, of the first row that applies
+     * @throws IllegalStateException if no row applies
+     */
+    static synchronized double limit(String id, String rule) throws IOException {
+        if (limits == null) {
+            limits = rows("quality-limits.tsv", 7).stream().map(row -> new Limit(row[0], row[1], Double.parseDouble(
+                    approved(row) ? row[3] : row[2]))).toList();
+        }
+        return limits.stream().filter(limit -> limit.rule.equals(rule) && Pattern.matches(
+                Pattern.quote(limit.pattern).replace("*", "\\E.*\\Q"), id)).findFirst().orElseThrow(() ->
+                new IllegalStateException("quality-limits.tsv has no row for " + rule + " of " + id)).limit;
+    }
+
+    private static boolean approved(String[] row) {
+        if (!row[6].matches("yes|no") || row[5].isBlank()) {
+            throw new IllegalStateException("a limit needs a reason and yes or no: " + String.join("\t", row));
+        }
+        return row[6].equals("yes");
+    }
+
+    /**
+     * States that a measured value is within its limit, and records both.
+     *
+     * @param run the run
+     * @param id the id of the case
+     * @param rule the rule
+     * @param value the value, larger for worse
+     * @param what what the value is, with its unit
+     */
+    static void within(CaseRun run, String id, String rule, double value, String what) throws IOException {
+        var limit = limit(id, rule);
+        run.measure(rule, rounded(value));
+        run.measure(rule + ".limit", limit);
+        // a comparison that is false for NaN too
+        run.expect(rule, value <= limit, String.format(Locale.ROOT, "%.2f %s, more than %.2f", value, what, limit));
+    }
+
+    /**
+     * States the rules of a curve against the reference encoder and against the recorded curve, by the size needed for
+     * the same quality.
+     *
+     * @param run the run
+     * @param id the id of the case
+     * @param ours the curve of Smalt's encoder
+     * @param reference the curve of the reference encoder
+     * @param metrics the names of the metrics
+     */
+    static void rates(CaseRun run, String id, Curve ours, Curve reference, String... metrics) throws IOException {
+        measure(run, ours, reference, metrics);
+        for (var metric = 0; metric < metrics.length; metric++) {
+            within(run, id, "gap." + metrics[metric], ours.bdRate(reference, metric),
+                    "% larger than the reference at equal " + metrics[metric]);
+        }
+        var before = recorded(run, id);
+        for (var metric = 0; before != null && metric < metrics.length; metric++) {
+            within(run, id, "loss." + metrics[metric], ours.bdRate(before, metric),
+                    "% larger than recorded at equal " + metrics[metric]);
+        }
+    }
+
+    /**
+     * States the same rules by the quality reached at the same size, for metrics in decibels whose curves are too flat
+     * to be read the other way.
+     */
+    static void qualities(CaseRun run, String id, Curve ours, Curve reference, String... metrics) throws IOException {
+        measure(run, ours, reference, metrics);
+        for (var metric = 0; metric < metrics.length; metric++) {
+            within(run, id, "gap." + metrics[metric], -ours.bdQuality(reference, metric),
+                    "worse than the reference in " + metrics[metric] + " at equal size");
+        }
+        var before = recorded(run, id);
+        for (var metric = 0; before != null && metric < metrics.length; metric++) {
+            within(run, id, "loss." + metrics[metric], -ours.bdQuality(before, metric),
+                    "worse than recorded in " + metrics[metric] + " at equal size");
+        }
+    }
+
+    private static void measure(CaseRun run, Curve ours, Curve reference, String... metrics) {
+        run.measure("metrics", List.of(metrics));
+        run.measure("points", table(ours));
+        run.measure("reference", table(reference));
+    }
+
+    private static List<List<Double>> table(Curve curve) {
+        return curve.points().stream().map(point -> {
+            var row = new ArrayList<Double>();
+            row.add(point.size());
+            point.quality().forEach(value -> row.add(rounded(value)));
+            return List.copyOf(row);
+        }).toList();
+    }
+
+    private static double rounded(double value) {
+        // the report has no form for an infinite value
+        return Double.isFinite(value) ? Math.round(value * 1e4) / 1e4 : Math.copySign(1e9, value);
+    }
+
+    /** Returns the recorded curve of a case; a case without one breaks the rule {@code recorded}. */
+    private static synchronized Curve recorded(CaseRun run, String id) throws IOException {
+        if (recorded == null) {
+            var curves = new LinkedHashMap<String, Curve>();
+            for (var row : rows("quality.tsv", 4)) {
+                var points = new ArrayList<Curve.Point>();
+                for (var point : row[3].split(" ")) {
+                    var values = java.util.Arrays.stream(point.split(":")).map(Double::valueOf).toList();
+                    points.add(new Curve.Point(values.getFirst(), values.subList(1, values.size())));
+                }
+                if (curves.put(row[0], new Curve(points)) != null) {
+                    throw new IllegalStateException("quality.tsv has two rows for " + row[0]);
+                }
+            }
+            recorded = curves;
+        }
+        run.expect("recorded", recorded.containsKey(id), "quality.tsv has no row for the case: see README.md");
+        return recorded.get(id);
+    }
+
+    private static List<String[]> rows(String name, int columns) throws IOException {
+        var rows = new ArrayList<String[]>();
+        for (var line : Files.readAllLines(directory().resolve(name))) {
+            if (line.isBlank() || line.startsWith("#")) {
+                continue;
+            }
+            var fields = line.split("\t", -1);
+            if (fields.length != columns) {
+                throw new IllegalStateException(name + ": expected " + columns + " columns: " + line);
+            }
+            rows.add(fields);
+        }
+        return rows;
+    }
+
+    private static Path directory() {
+        for (var root = Path.of("").toAbsolutePath(); root != null; root = root.getParent()) {
+            var directory = root.resolve("tools").resolve("harness");
+            if (Files.isRegularFile(directory.resolve("quality-limits.tsv"))) {
+                return directory;
+            }
+        }
+        throw new IllegalStateException("tools/harness not found above " + Path.of("").toAbsolutePath());
+    }
+}

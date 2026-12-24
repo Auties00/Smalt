@@ -1,0 +1,22 @@
+# What each encoder may fall behind the reference encoder of its format: see README.md. The owner alone sets approved to
+# yes; until then the provisional limit is in force, and the proposed one after. The first row that applies counts.
+# Columns, separated by tabs: case (* for any text), rule, provisional limit, proposed limit, unit, reason, approved
+video:*	gap.psnr	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
+video:*	gap.ssim	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
+still:*	gap.psnr	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
+still:*	gap.ssimulacra2	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
+audio:*	gap.nmr	3	1	dB	x	no
+audio:*	gap.spectrum	3	1	dB	x	no
+audio:*	disturbed.more	10	2	percent of the frames	x	no
+audio:*	bandwidth.less	25	10	percent of the bandwidth	x	no
+audio:*	level	3	1.5	dB	x	no
+lossless:*	larger	0.1	0.1	percent of size	x	no
+bitrate:*	part	6	3	dB	x	no
+bitrate:*	unspent	0.15	0.15	share of the bits	x	no
+bitrate:*	starved	1	1	dB	x	no
+video:*	loss.psnr	2	2	percent of size	x	no
+video:*	loss.ssim	2	2	percent of size	x	no
+still:*	loss.psnr	2	2	percent of size	x	no
+still:*	loss.ssimulacra2	2	2	percent of size	x	no
+audio:*	loss.nmr	0.3	0.3	dB	x	no
+audio:*	loss.spectrum	0.3	0.3	dB	x	no
