@@ -20,6 +20,9 @@ final class Judges {
     /** The scale of the timestamps of a Matroska file, 1 ms unless a file says otherwise (RFC 9559 section 5.1.2.9). */
     private static final BigDecimal MATROSKA = BigDecimal.valueOf(1_000_000);
 
+    /** The clock of the time stamps of a transport stream (ISO/IEC 13818-1 section 2.4.3.7). */
+    private static final BigDecimal CLOCK = Timing.nanos(1, new Rational(1, 90_000));
+
     /**
      * How far the whole track may lie from where it was written, in nanoseconds: the priming of a sound is placed in its
      * own way by each format, and MP4 counts the start in the time scale of the movie. The second reader check holds the
@@ -161,8 +164,13 @@ final class Judges {
     private static List<Wrong> wrong(ContainerFormat container, List<Reader.Time> written, Reader.Times read,
                                      BigDecimal writtenTick) {
         // half a tick each way at both ends where the file counts in larger ticks than the caller
-        var tick = container == ContainerFormat.MATROSKA ? MATROSKA.max(read.tick()) : read.tick();
-        // the frames of a sound that share the time stamp of a transport stream are counted from it
+        // and, of a transport stream, one of the 90 kHz clock and one of the unit the frames of a sound are counted in that
+        // share a time stamp
+        var tick = switch (container) {
+            case MATROSKA -> MATROSKA.max(read.tick());
+            case MPEG_TS -> read.tick().add(CLOCK);
+            default -> read.tick();
+        };
         var tolerance = tick.compareTo(writtenTick) > 0 || container == ContainerFormat.MPEG_TS ? tick.add(ROUNDED) : ROUNDED;
         var wrongs = new ArrayList<Wrong>();
         var count = Math.min(written.size(), read.times().size());
