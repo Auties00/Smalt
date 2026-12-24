@@ -285,7 +285,8 @@ class SeekJoinTest {
                 }
             }
             var chain = new ArrayList<Long>();
-            for (var i = 0; i < targets.size(); i += Math.max(1, targets.size() / 4)) {
+            // the first target is the start, which lies behind what is read before the seek
+            for (var i = 1; i < targets.size(); i += Math.max(1, targets.size() / 4)) {
                 chain.add(targets.get(i));
             }
             for (var target : chain) {
