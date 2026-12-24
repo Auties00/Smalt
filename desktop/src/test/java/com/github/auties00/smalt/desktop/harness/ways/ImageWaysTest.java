@@ -123,7 +123,10 @@ class ImageWaysTest {
         try (var ways = new Ways(path)) {
             var plain = whole(() -> ImageIO.createImageInputStream(file));
             var simple = describe(ImageIO.read(file));
-            PlainPictures.judge(run, path, image, shown(file));
+            if (plain.get("format").startsWith(SmaltImageReader.class.getSimpleName())) {
+                // the JDK's reader of GIF gives the parts of a frame that changed, not the picture
+                PlainPictures.judge(run, path, image, shown(file));
+            }
             run.measure("plain", plain.toString());
             if (image.options().startsWith("six-")) {
                 run.expect("file.count", plain.get("format").endsWith(" of " + Albums.PICTURES), plain.get("format")
