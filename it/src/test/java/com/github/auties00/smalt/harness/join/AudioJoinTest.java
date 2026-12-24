@@ -289,8 +289,6 @@ class AudioJoinTest {
         var theirs = error(joined, Math.max(0, joined[0].length - back), reference,
                 Math.max(0, reference[0].length - back), window);
         var length = Math.min(back, joined[0].length);
-        var apart = error(AudioFaults.tail(output, first), back - length, joined, joined[0].length - length,
-                Math.min(window, length));
         // which packets were heard, or that one was lost, is all the same for both decoders unless one of them concealed
         // a packet the other never got, or each made its own of a damaged one
         if (same && (stream.sound.settled() + 1) * window <= length) {
@@ -299,7 +297,8 @@ class AudioJoinTest {
                     joined[0].length - length + skipped, window);
             var most = MARGIN * stream.difference + FLOOR * FLOOR;
             tally.expect("recovered.alike", apart <= most, () -> ("%s: an RMS difference of %.2e from an outside "
-                    + "decoder after the same fault, %.2e allowed").formatted(name, Math.sqrt(apart), Math.sqrt(most)));
+                    + "decoder after the same fault, %.2e allowed").formatted(name, Math.sqrt(apart),
+                    Math.sqrt(most)));
         }
         var measure = Math.max(theirs, stream.difference);
         var sums = tally.sums(name.substring(0, name.indexOf(' ')));
