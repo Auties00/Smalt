@@ -71,14 +71,19 @@ record Timing(String name, long start, long longest, int place) {
      *
      * @param packets the packets of one track, in decoding order
      * @param ticks how long a frame lasts that is not the long one
+     * @param together whether the times of decoding and presenting jump at the same packet, as a transport stream asks,
+     *        in which a packet is shown at most a second after it is decoded (ISO/IEC 13818-1 section 2.4.2.6)
      * @param gaps whether the long frame is a gap after a frame of usual length: a coded sound lasts what it lasts
      * @return the packets
      */
-    List<Packet> apply(List<Packet> packets, long ticks, boolean gaps) {
+    List<Packet> apply(List<Packet> packets, long ticks, boolean gaps, boolean together) {
         var shown = packets.stream().sorted(Comparator.comparingLong(Packet::pts)).toList();
         var delay = 0;
         for (var index = 0; index < packets.size(); index++) {
             delay = Math.max(delay, index - shown.indexOf(packets.get(index)));
+        }
+        if (together && longest > ticks) {
+            return jump(packets, shown, delay, ticks);
         }
         var timed = new ArrayList<Packet>();
         for (var index = 0; index < packets.size(); index++) {
@@ -87,6 +92,25 @@ record Timing(String name, long start, long longest, int place) {
             timed.add(packets.get(index).withTiming(at(rank, ticks), dts, gaps ? ticks : lasts(rank, ticks)));
         }
         return timed;
+    }
+
+    /** Gives usual times, and puts the jump before a packet that all later ones are shown after or with. */
+    private List<Packet> jump(List<Packet> packets, List<Packet> shown, int delay, long ticks) {
+        var from = place;
+        while (!later(packets, shown, from)) {
+            from++;
+        }
+        var timed = new ArrayList<Packet>();
+        for (var index = 0; index < packets.size(); index++) {
+            var origin = start + (index >= from ? longest - ticks : 0);
+            timed.add(packets.get(index).withTiming(origin + shown.indexOf(packets.get(index)) * ticks, origin
+                    + (index - delay) * ticks, ticks));
+        }
+        return timed;
+    }
+
+    private static boolean later(List<Packet> packets, List<Packet> shown, int from) {
+        return packets.subList(from, packets.size()).stream().allMatch(packet -> shown.indexOf(packet) >= from);
     }
 
     /**

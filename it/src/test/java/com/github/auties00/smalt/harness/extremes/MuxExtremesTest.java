@@ -104,7 +104,8 @@ class MuxExtremesTest {
                 : input.base().denominator() / 30;
         var count = Timing.FRAMES;
         var packets = input.timing().apply(stream.packets().subList(0, count).stream().map(packet -> packet
-                .withTrackId(track.id())).toList(), ticks, audio);
+                .withTrackId(track.id())).toList(), ticks, audio,
+                input.container() == OutputContainer.MPEG_TS);
         var file = Scratch.directory("extremes").resolve("mux-" + input.hashCode() + "." + input.container()
                 .extension());
         Files.deleteIfExists(file);
@@ -128,6 +129,11 @@ class MuxExtremesTest {
                     break;
                 }
                 written.add(packet);
+            }
+            if (input.container() == OutputContainer.MPEG_TS) {
+                run.expect("accepted", refusal || input.timing().storable(input.container().format(), input.base(),
+                        ticks, false), "the muxer takes a jump past half of the clock, which no reader can"
+                        + " tell from one back");
             }
             muxer.finish();
             sink.finish();

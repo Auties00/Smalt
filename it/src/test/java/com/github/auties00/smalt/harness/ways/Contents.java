@@ -167,10 +167,16 @@ final class Contents {
                 + image.exif().map(Dumps::crc32) + " " + image.iccProfile().map(Dumps::crc32);
     }
 
-    /** Returns the pictures of a file as an application shows them: its frames, or its only one or first page. */
-    static List<PlainPictures.Shown> shown(Path file, boolean animated) throws Exception {
+    /** Returns the pictures of a file as an application shows them: its frames, its pages or its only one. */
+    static List<PlainPictures.Shown> shown(Path file, String options) throws Exception {
         var shown = new ArrayList<PlainPictures.Shown>();
-        if (animated) {
+        if (options.equals("six-pages")) {
+            try (var reader = Images.openPages(MediaSource.of(file))) {
+                for (var page = 0; page < reader.pageCount(); page++) {
+                    shown.add(shown(reader.read(page).picture()));
+                }
+            }
+        } else if (options.startsWith("six-")) {
             try (var reader = Images.openAnimation(MediaSource.of(file))) {
                 for (var frame = reader.read(); frame != null; frame = reader.read()) {
                     shown.add(shown(frame.picture()));

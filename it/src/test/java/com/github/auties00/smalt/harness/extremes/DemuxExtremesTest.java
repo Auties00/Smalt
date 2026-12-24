@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.Recipe;
+import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
@@ -52,6 +53,11 @@ class DemuxExtremesTest {
                         // the filter that sets the times does not know which packet is the last
                         continue;
                     }
+                    if (format == ContainerFormat.MPEG_TS && !timing.storable(format, new Rational(1, 90_000), 0,
+                            false)) {
+                        // a jump past half of the clock is as well one back
+                        continue;
+                    }
                     if (timing.start() < 0 && (format == ContainerFormat.MATROSKA || format == ContainerFormat.OGG)) {
                         // these have no time before zero: ffmpeg writes a file that says something else
                         continue;
@@ -76,6 +82,10 @@ class DemuxExtremesTest {
                 : "sine=r=48000", video ? "-frames:v" : "-frames:a", "12"));
         arguments.addAll(video ? List.of("-c:v", webm ? "libvpx-vp9" : "libx264", "-pix_fmt", "yuv420p")
                 : List.of("-c:a", webm || container.equals("ogg") ? "libopus" : "aac"));
+        if (video && container.equals("mpegts")) {
+            // the filter moves each packet by its own time, and here both times have to jump at the same one
+            arguments.addAll(List.of("-bf", "0"));
+        }
         if (video) {
             // the filter counts in the ticks of the encoder; those of a sound are its samples
             arguments.addAll(List.of("-enc_time_base", "1:90000"));

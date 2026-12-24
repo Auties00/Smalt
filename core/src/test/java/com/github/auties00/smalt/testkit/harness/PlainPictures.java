@@ -1,10 +1,10 @@
 package com.github.auties00.smalt.testkit.harness;
 
 import com.github.auties00.smalt.testkit.Oracle;
-import com.github.auties00.smalt.testkit.Scratch;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
-import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 /** The pictures of an image file as ffmpeg decodes them. */
@@ -20,12 +20,19 @@ public final class PlainPictures {
     }
 
     /**
-     * How well a picture coded with loss has to agree, in decibels. Two decoders give the same samples or nearly so,
-     * and then turn half as many of color as of brightness into pixels, each with its own filter, which the noise in
-     * these pictures makes the most of. A picture turned, moved by a pixel or taken for the one beside it is below 20
-     * dB.
+     * How well a picture coded with loss has to agree, in decibels: every sample off by one, as the rounding of a
+     * transform and of a color conversion leaves it, is 48 dB, and some are off by two.
      */
-    private static final double AGREES = 24;
+    private static final double AGREES = 45;
+
+    /**
+     * How well a frame agrees with the picture it was coded from, in decibels, where ffmpeg cannot read the file. The
+     * noise in the pictures is another in each, which keeps two of them below 20 dB.
+     */
+    private static final double RESEMBLES = 20;
+
+    /** Makes ffmpeg interpolate color as the other decoders do, and round what it computes. */
+    private static final String EXACT = "bilinear+accurate_rnd+full_chroma_int+full_chroma_inp";
 
     private PlainPictures() {
         throw new AssertionError();
@@ -40,41 +47,57 @@ public final class PlainPictures {
      * @param shown the pictures Smalt shows
      */
     public static void judge(CaseRun run, Path file, Stills.Image image, List<Shown> shown) throws Exception {
-        var input = file;
-        var count = switch (image.format()) {
-            // ffmpeg reads the first page
-            case "tiff", "ico" -> 1;
-            default -> image.options().startsWith("six-") ? Albums.PICTURES : 1;
-        };
-        // the first stream of these is the picture a reader of stills shows
-        var stream = image.options().startsWith("six-") && List.of("avif", "heic").contains(image.format()) ? "0:v:1"
-                : "0:v:0";
-        if (image.format().equals("webp") && count > 1) {
-            // it reads no animated WebP: the first frame, which covers the canvas, is taken out
-            input = Scratch.directory("ways").resolve(file.getFileName() + ".first.webp");
-            run.judge(Oracle.Tool.WEBPMUX, "-info", file.toString());
-            Oracle.run(Oracle.Tool.WEBPMUX, Duration.ofMinutes(1), List.of("-get", "frame", "1",
-                    file.toString(), "-o", input.toString()));
-            count = 1;
-        }
+        var album = image.options().startsWith("six-");
+        var webp = album && image.format().equals("webp");
         var first = shown.getFirst();
-        var size = first.width() * first.height() * 4;
-        var theirs = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", input.toString(), "-map", stream,
-                "-frames:v", Integer.toString(count), "-fps_mode", "passthrough", "-f", "rawvideo", "-pix_fmt", "rgba",
-                "-");
-        run.expect("plain.count", theirs.length == (long) size * count, theirs.length / (double) size + " pictures of "
-                + first.width() + "x" + first.height());
+        var count = album ? Albums.PICTURES : 1;
+        var theirs = new ByteArrayOutputStream();
+        if (webp) {
+            // ffmpeg reads no animated WebP: its frames are held to what they were coded from
+            theirs.writeBytes(decode(run, Corpus.file(Albums.original(first.width())), count));
+        } else if (album && image.format().equals("tiff")) {
+            for (var page = 1; page <= count; page++) {
+                theirs.writeBytes(decode(run, file, 1, "-page", Integer.toString(page)));
+            }
+        } else {
+            theirs.writeBytes(decode(run, file, count));
+        }
+        // the pages of an album differ in size
+        var offsets = new int[count + 1];
+        for (var index = 0; index < count; index++) {
+            var picture = shown.get(Math.min(index, shown.size() - 1));
+            offsets[index + 1] = offsets[index] + picture.width() * picture.height() * 4;
+        }
         run.expect("plain.shown", shown.size() >= count, "Smalt shows " + shown.size() + " pictures of " + count);
+        run.expect("plain.size", theirs.size() == offsets[count], "ffmpeg shows " + theirs.size() / 4 + " pixels, not "
+                + offsets[count] / 4);
+        if (theirs.size() != offsets[count]) {
+            return;
+        }
+        var pixels = theirs.toByteArray();
         var exact = List.of("png", "apng", "gif", "bmp", "tiff").contains(image.format()) || image.options()
                 .equals("lossless");
         var worst = Double.POSITIVE_INFINITY;
-        for (var index = 0; index < Math.min(Math.min(count, shown.size()), theirs.length / size); index++) {
-            var ratio = ratio(shown.get(index).pixels(), theirs, index * size);
+        for (var index = 0; index < Math.min(count, shown.size()); index++) {
+            var ratio = ratio(shown.get(index).pixels(), pixels, offsets[index]);
             worst = Math.min(worst, ratio);
-            run.expect("plain.pictures", exact ? ratio == Double.POSITIVE_INFINITY : ratio >= AGREES, "picture " + index
-                    + " agrees with ffmpeg's by " + ratio + " dB");
+            var enough = exact ? Double.POSITIVE_INFINITY : webp ? RESEMBLES : AGREES;
+            run.expect("plain.pictures", ratio >= enough, "picture " + index + " agrees with ffmpeg's by " + ratio
+                    + " dB");
         }
         run.measure("plain.decibels", worst == Double.POSITIVE_INFINITY ? 999 : worst);
+    }
+
+    private static byte[] decode(CaseRun run, Path file, int count, String... options) throws Exception {
+        var name = file.getFileName().toString();
+        var animation = count > 1 && (name.endsWith(".avif") || name.endsWith(".heic"));
+        var arguments = new ArrayList<>(List.of("-v", "error"));
+        arguments.addAll(List.of(options));
+        // the first stream of these is the picture a reader of stills shows
+        arguments.addAll(List.of("-i", file.toString(), "-map", animation ? "0:v:1" : "0:v:0", "-frames:v",
+                Integer.toString(count), "-fps_mode", "passthrough", "-sws_flags", EXACT, "-f", "rawvideo", "-pix_fmt",
+                "rgba", "-"));
+        return run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new));
     }
 
     private static double ratio(int[] ours, byte[] theirs, int offset) {

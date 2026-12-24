@@ -17,6 +17,9 @@ public final class PlainSound {
     /** The stretch the shift is found by, in samples: several frames of any codec. */
     private static final int STRETCH = 8192;
 
+    /** The samples of a packet of AAC and of USAC. */
+    private static final int PACKET = 1024;
+
     /** Containers and decoders trim the ends in their own ways, by a few frames of the longest codec, in seconds. */
     private static final double TRIMMED = 0.2;
 
@@ -84,9 +87,9 @@ public final class PlainSound {
      *
      * @param run the run
      * @param file the file
-     * @param codec the codec, as the rows of {@link Samples} name it
+     * @param format the container and the codec, as the rows of {@link Samples} name them
      */
-    public void judge(CaseRun run, Path file, String codec) throws IOException {
+    public void judge(CaseRun run, Path file, String format) throws IOException {
         var wav = ByteBuffer.wrap(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", file.toString(), "-vn", "-sn",
                 "-c:a", "pcm_f32le", "-f", "wav", "-")).order(ByteOrder.LITTLE_ENDIAN);
         var position = 12;
@@ -113,30 +116,42 @@ public final class PlainSound {
         wav.position(start).slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(theirs);
         var shift = shift(theirs);
         run.measure("plain.shift", shift);
+        // ffmpeg applies the priming of every format here but that of a CAF file, where it plays the first packet too
+        run.expect("plain.shift", shift == 0 || format.equals("caf/aac") && shift == PACKET, "ffmpeg plays the sound "
+                + shift + " samples later");
         // one shift for all of it: a sample left out or put in anywhere makes everything after it differ
-        var limit = codec.endsWith("ac3") ? DITHER : ROUNDING;
+        var limit = format.endsWith("ac3") ? DITHER : ROUNDING;
+        var ends = Math.min(frames, theirFrames - shift);
+        var first = Math.max(0, -shift);
+        if (format.endsWith("/usac")) {
+            // the first access unit apart: what it overlaps with is in the AudioPreRoll of the stream
+            run.expect("plain.start", noise(theirs, shift, first, PACKET) <= limit, "the first packet differs from"
+                    + " ffmpeg's");
+            first = PACKET;
+        }
         var most = 0.0;
-        var ends = (int) (Math.min(frames, theirFrames - shift) - TRIMMED * rate);
-        for (var second = 0; second * rate < ends; second++) {
-            var signal = 1e-9;
-            var noise = 0.0;
-            for (var index = Math.max(second * rate, -shift) * channels; index < Math.min((second + 1) * rate, ends)
-                    * channels; index++) {
-                var difference = samples[index] - theirs[index + shift * channels];
-                signal += samples[index] * samples[index];
-                noise += difference * difference;
-            }
-            most = Math.max(most, noise / signal);
-            if (noise > limit * signal) {
-                run.expect(second == 0 ? "plain.start" : "plain.samples", false, "second " + second
-                        + " differs from ffmpeg's by " + 10 * Math.log10(signal / noise) + " dB, shifted by " + shift
-                        + " samples");
-                if (second > 0) {
-                    break;
-                }
+        for (var from = first; from < ends; from += rate) {
+            var noise = noise(theirs, shift, from, Math.min(from + rate, ends));
+            most = Math.max(most, noise);
+            if (noise > limit) {
+                run.expect("plain.samples", false, "the second from sample " + from + " differs from ffmpeg's by "
+                        + -10 * Math.log10(noise) + " dB, shifted by " + shift + " samples");
+                break;
             }
         }
         run.measure("plain.decibels", most == 0 ? 999 : -10 * Math.log10(most));
+    }
+
+    /** Returns the energy of the difference as a share of that of the sound, between two samples. */
+    private double noise(float[] theirs, int shift, int from, int to) {
+        var signal = 1e-9;
+        var noise = 0.0;
+        for (var index = from * channels; index < to * channels; index++) {
+            var difference = samples[index] - theirs[index + shift * channels];
+            signal += samples[index] * samples[index];
+            noise += difference * difference;
+        }
+        return noise / signal;
     }
 
     /** Returns how many samples later ffmpeg plays what Smalt plays, by the best match near the start. */

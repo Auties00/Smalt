@@ -54,6 +54,16 @@ public final class Albums {
         return new Case<>(format, name, new Stills.Image(format, name, size));
     }
 
+    /**
+     * Returns the pictures an animation is made of, coded without loss.
+     *
+     * @param width their width
+     * @return the recipe
+     */
+    static Recipe original(int width) {
+        return animation("apng", width, "rgba", "apng");
+    }
+
     private static Recipe jpeg(int width) {
         return Recipe.ffmpeg("jpg", "-f", "lavfi", "-i", source(width), "-frames:v", "1");
     }

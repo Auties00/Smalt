@@ -38,6 +38,9 @@ final class Judges {
     private static final BigDecimal SPLICE = BigDecimal.valueOf(10_000_000_000L);
     private static final BigDecimal CLOSED = BigDecimal.valueOf(120_000_000);
 
+    /** Half of the 33 bits of the clock of a transport stream. */
+    private static final BigDecimal HALF = Timing.nanos(1L << 32, new Rational(1, 90_000));
+
     /** What the digits of {@link Timing#nanos} leave out. */
     private static final BigDecimal ROUNDED = new BigDecimal("0.002");
 
@@ -90,7 +93,8 @@ final class Judges {
         }
         var tick = Timing.nanos(1, base);
         var smalt = order(Reader.smalt(file, kind), sort);
-        if (container == ContainerFormat.MPEG_TS) {
+        if (container == ContainerFormat.MPEG_TS && !sort) {
+            // the pictures of VideoWriter come in the order they are shown in, not that of the file
             splice(run, written, smalt.times(), tick);
         }
         for (var wrong : wrong(container, kind, written, smalt, tick)) {
@@ -183,7 +187,9 @@ final class Judges {
                 jump = ordered.get(index);
             }
         }
-        if (jump == null || read.size() != written.size()) {
+        // past half of the clock a reader cannot tell a jump ahead from one back
+        if (jump == null || read.size() != written.size()
+                || ordered.getLast().subtract(ordered.getFirst()).compareTo(HALF) >= 0) {
             return;
         }
         BigDecimal before = null;
@@ -202,6 +208,14 @@ final class Judges {
                 "the first packet after the jump comes " + gap + " ns after the last one before it");
         for (var index = 0; index < read.size(); index++) {
             if (written.get(index).at().compareTo(jump) >= 0) {
+                var early = early(read.get(index));
+                var asked = early(written.get(index));
+                if (early != null && asked != null && early.subtract(asked).abs().compareTo(tick.multiply(
+                        BigDecimal.valueOf(3))) > 0) {
+                    run.expect("smalt.after-splice", false, "packet " + index + " is decoded " + early
+                            + " ns before it is shown, written " + asked);
+                    return;
+                }
                 var distance = read.get(index).at().subtract(after);
                 var expected = written.get(index).at().subtract(jump);
                 if (distance.subtract(expected).abs().compareTo(tick.multiply(BigDecimal.valueOf(3))) > 0) {
@@ -211,6 +225,11 @@ final class Judges {
                 }
             }
         }
+    }
+
+    /** Returns how long before it is shown a packet is decoded, or {@code null} where that is not known. */
+    private static BigDecimal early(Reader.Time time) {
+        return time.decoded() == null ? null : time.at().subtract(time.decoded());
     }
 
     /** A rule that does not hold, and why. */
