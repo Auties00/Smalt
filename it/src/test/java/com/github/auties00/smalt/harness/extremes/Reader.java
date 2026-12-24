@@ -19,9 +19,10 @@ import java.util.regex.Pattern;
 /** The times of the packets of a file as three readers find them: Smalt, ffprobe and, for MP4, MP4Box. */
 final class Reader {
     /**
-     * When a packet is presented and how long it lasts, in nanoseconds; {@code null} where the reader has no value.
+     * When a packet is presented, how long it lasts and when it is decoded, in nanoseconds; {@code null} where the
+     * reader has no value.
      */
-    record Time(BigDecimal at, BigDecimal lasts) {
+    record Time(BigDecimal at, BigDecimal lasts, BigDecimal decoded) {
     }
 
     /**
@@ -51,7 +52,8 @@ final class Reader {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
                 if (packet.trackId() == track.id()) {
                     times.add(new Time(packet.pts() == Packet.NO_TIMESTAMP ? null : Timing.nanos(packet.pts(), base),
-                            packet.duration() < 0 ? null : Timing.nanos(packet.duration(), base)));
+                            packet.duration() < 0 ? null : Timing.nanos(packet.duration(), base),
+                            packet.dts() == Packet.NO_TIMESTAMP ? null : Timing.nanos(packet.dts(), base)));
                 }
             }
             return new Times(Timing.nanos(1, base), times);
@@ -70,8 +72,9 @@ final class Reader {
      * @param entry {@code packet} or {@code frame}
      */
     static Times ffprobe(CaseRun run, Path file, String letter, String entry) throws Exception {
+        var fields = entry.equals("packet") ? "stream_index,pts,duration,dts" : "stream_index,pts,duration";
         var answer = run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-select_streams", letter,
-                "-show_entries", "stream=index,time_base:" + entry + "=stream_index,pts,duration", file.toString());
+                "-show_entries", "stream=index,time_base:" + entry + "=" + fields, file.toString());
         Times longest = null;
         for (var stream : Json.list(answer, "streams")) {
             var fraction = Json.at(stream, "time_base").toString().split("/");
@@ -79,7 +82,8 @@ final class Reader {
             var times = new ArrayList<Time>();
             for (var packet : Json.list(answer, entry + "s")) {
                 if (Json.at(packet, "stream_index").equals(Json.at(stream, "index"))) {
-                    times.add(new Time(time(Json.at(packet, "pts"), base), time(Json.at(packet, "duration"), base)));
+                    times.add(new Time(time(Json.at(packet, "pts"), base), time(Json.at(packet, "duration"), base),
+                            time(Json.at(packet, "dts"), base)));
                 }
             }
             if (longest == null || times.size() > longest.times().size()) {
@@ -143,7 +147,7 @@ final class Reader {
         var times = new ArrayList<Time>();
         for (var index = 0; index < decodings.size(); index++) {
             times.add(new Time(Timing.nanos(decodings.get(index) + (offsets.isEmpty() ? 0 : offsets.get(index)), base),
-                    Timing.nanos(durations.get(index), base)));
+                    Timing.nanos(durations.get(index), base), Timing.nanos(decodings.get(index), base)));
         }
         return new Times(Timing.nanos(1, base), times);
     }

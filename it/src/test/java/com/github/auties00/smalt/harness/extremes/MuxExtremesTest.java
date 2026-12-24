@@ -92,6 +92,21 @@ class MuxExtremesTest {
         };
     }
 
+    /** Returns whether the fields of a container hold the times of a stream. */
+    private static boolean storable(Input input, List<Packet> packets) {
+        var longest = input.timing().longest();
+        return switch (input.container().format()) {
+            // 32 bits for the distance of two samples, 31 for that of decoding and presenting one, and 64 for a start
+            // (ISO/IEC 14496-12, 8.6.1 and 8.6.6)
+            case MP4 -> longest < 1L << 32 && input.timing().start() >= 0 && packets.stream().allMatch(packet ->
+                    packet.pts() - packet.dts() <= Integer.MAX_VALUE);
+            // half of the 33 bits of the clock tell before from after (ISO/IEC 13818-1 section 2.4.3.7)
+            case MPEG_TS -> input.base().rescale(longest, new Rational(1, 90_000)) < 1L << 32;
+            // 64 bits of milliseconds
+            default -> true;
+        };
+    }
+
     private static void mux(Input input, CaseRun run) throws Exception {
         var stream = Catalog.stream(input.container(), input.codec());
         var track = timed(stream.track(), input.base());
@@ -119,6 +134,8 @@ class MuxExtremesTest {
                     run.expect("refused.call", written.size() == extreme, "packet " + written.size() + " is refused, "
                             + (extreme > packets.size() ? "and none is extreme" : "packet " + extreme
                             + " is the first with an extreme value") + ": " + refused);
+                    run.expect("refused.value", !storable(input, packets), "the container stores every one of these"
+                            + " times: " + refused);
                     refusal = true;
                     break;
                 }

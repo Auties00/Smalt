@@ -53,6 +53,13 @@ public final class Openings {
                     "-f", "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*500*t)|0.2*sin(2*PI*700*t):s=44100:d=" + seconds,
                     "-map", "0", "-map", "1", "-c:a", "aac", "-disposition:a:0", "0", "-disposition:a:1", "default")));
         }
+        for (var row : List.of(List.of("wav/pcm", "wav", "pcm_s16le"), List.of("flac/flac", "flac", "flac"),
+                List.of("mp4/aac", "m4a", "aac"), List.of("ogg/opus", "ogg", "libopus"))) {
+            // the other rows have the same sound in every channel
+            rows.add(new Samples.Sample(row.get(0), "channels-differ", seconds -> Recipe.ffmpeg(row.get(1), "-f",
+                    "lavfi", "-i", "aevalsrc=0.3*sin(2*PI*500*t)|0.2*sin(2*PI*700*t):s=48000:d=" + seconds, "-c:a",
+                    row.get(2))));
+        }
         rows.add(new Samples.Sample("mp3/mp3", "large-tag", seconds -> edited("ID3v2 tag of 65 MiB", "mp3",
                 sample("mp3/mp3", "defaults").seconds(seconds), Openings::withLargeTag)));
         rows.add(new Samples.Sample("flac/flac", "large-picture", seconds -> Recipe.tool(Oracle.Tool.FFMPEG, "flac",
@@ -63,6 +70,19 @@ public final class Openings {
         rows.add(new Samples.Sample("wav/pcm", "unknown-size", seconds -> edited("sizes of a pipe", "wav",
                 sample("wav/pcm", "defaults").seconds(seconds), Openings::withoutSizes)));
         return List.copyOf(rows);
+    }
+
+    /**
+     * Returns whether a file does not say how long it is, so that a reader finds out at its end, and does not know
+     * before that end is there: frames one after the other, pages and fragments with a time each, and sizes left open.
+     *
+     * @param sample the file
+     * @return {@code true} if its length has to be measured
+     */
+    public static boolean measured(Samples.Sample sample) {
+        return sample.format().startsWith("adts/") || sample.format().startsWith("ogg/")
+                || sample.format().startsWith("mpegts/") || List.of("fragmented", "live", "unknown-size").contains(
+                        sample.options());
     }
 
     /** {@return the rows with pictures to play, those of {@link Samples} included} */

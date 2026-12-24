@@ -55,6 +55,8 @@ class SequenceTest {
     private static final List<Ways.Way> WAYS = List.of(Ways.Way.FILE, Ways.Way.CHANNEL, Ways.Way.HTTP_RANGES,
             Ways.Way.HTTP_SHORT_PARTS, Ways.Way.SHORT_READS);
 
+    private static final String REFUSED = "refused";
+
     /** One step: what to do, and two numbers from 0 to 1 that say where and how much. */
     private record Operation(String name, double place, int amount) {
         @Override
@@ -109,7 +111,7 @@ class SequenceTest {
                         reader.close();
                     }
                 };
-            }));
+            }), false);
         });
     }
 
@@ -142,7 +144,7 @@ class SequenceTest {
                         reader.close();
                     }
                 };
-            }));
+            }), true);
         });
     }
 
@@ -153,7 +155,7 @@ class SequenceTest {
                 Samples.cases(Openings.audio()).stream(), movies().stream()).toList(),
                 (sample, run) -> {
                     var file = Corpus.file(sample.seconds(Samples.SHORT));
-                    timed(run, new Timed(file, source -> packets(Containers.openDemuxer(source))));
+                    timed(run, new Timed(file, source -> packets(Containers.openDemuxer(source))), false);
                 });
     }
 
@@ -193,7 +195,7 @@ class SequenceTest {
         }
     }
 
-    private static void timed(CaseRun run, Timed timed) throws Exception {
+    private static void timed(CaseRun run, Timed timed, boolean pictures) throws Exception {
         long duration;
         try (var demuxer = Containers.openDemuxer(MediaSource.of(timed.file()))) {
             duration = demuxer.durationMicros();
@@ -206,7 +208,7 @@ class SequenceTest {
         var length = duration;
         try (var ways = new Ways(timed.file())) {
             Programs.check(run, "fresh", PROGRAMS, OPERATIONS, random -> draw(random, List.of("read", "read", "read",
-                            "seek", "seek", "seek", "seek", "probe", "tags", "thumbnail")),
+                            "seek", "seek", "seek", "seek", "probe", "tags", pictures ? "thumbnail" : "read")),
                     program -> execute(ways, timed, length, program));
         }
     }
@@ -254,6 +256,10 @@ class SequenceTest {
                             actual = attempt(() -> PictureDump.picture(Thumbnails.at(source, micros).picture()));
                         }
                     }
+                    if (expected.startsWith(REFUSED)) {
+                        // each of these can be done to each of these files
+                        return "step " + index + " " + operation + " is " + expected + " by a fresh reader of the file";
+                    }
                     if (!expected.equals(actual)) {
                         return "over " + way.id() + ", step " + index + " " + operation + " gives " + brief(actual)
                                 + ", a fresh reader " + brief(expected);
@@ -272,7 +278,7 @@ class SequenceTest {
         try {
             return operation.get();
         } catch (MediaException | IOException | UnsupportedOperationException refused) {
-            return refused.getClass().getSimpleName();
+            return REFUSED + " with " + refused;
         }
     }
 
@@ -322,6 +328,10 @@ class SequenceTest {
                     }
                     expected = operation.name().equals("frame-seek") ? "" : fresh.apply(operation.name(), 0,
                             operation.amount());
+                }
+                if (expected.startsWith(REFUSED) && !operation.name().startsWith("frame")
+                        && !operation.name().equals("page")) {
+                    return "step " + index + " " + operation + " is " + expected + " by a fresh reader of the file";
                 }
                 var actual = album.apply(operation.name(), Math.max(0, micros), operation.amount());
                 if (!operation.name().equals("frame-seek") && !expected.equals(actual)) {

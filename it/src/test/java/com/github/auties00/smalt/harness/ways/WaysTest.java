@@ -64,7 +64,7 @@ class WaysTest {
         return Check.of(WaysTest.class).cases("audio", audio(), (sample, run) -> {
             var file = Corpus.file(sample.seconds(Samples.SHORT));
             try (var reader = AudioReader.open(MediaSource.of(file))) {
-                PlainSound.judge(run, file, PlainSound.of(reader));
+                PlainSound.of(reader).judge(run, file);
             } catch (MediaException refused) {
                 // stated below
                 run.measure("refused", refused.toString());
@@ -76,8 +76,10 @@ class WaysTest {
     @TestFactory
     @DisplayName("video shows the same pictures however it is opened")
     Stream<DynamicTest> pictures() throws Exception {
-        return Check.of(WaysTest.class).cases("video", video(), (sample, run) ->
-                agree(run, sample, source -> Contents.video(source, FRAMES)));
+        return Check.of(WaysTest.class).cases("video", video(), (sample, run) -> {
+            PlainPictures.judge(run, Corpus.file(sample.seconds(Samples.SHORT)), FRAMES);
+            agree(run, sample, source -> Contents.video(source, FRAMES));
+        });
     }
 
     @TestFactory
@@ -101,6 +103,13 @@ class WaysTest {
                 .toList(), (image, run) -> {
             try (var ways = new Ways(Corpus.file(image.width(Stills.SMALL)))) {
                 var plain = Contents.picture(() -> ways.open(Ways.Way.FILE));
+                for (var part : plain.entrySet()) {
+                    // a format without frames or pages has none in any way
+                    var needed = !List.of("frames", "pages").contains(part.getKey()) || image.options().startsWith(
+                            "six-" + part.getKey());
+                    run.expect("file." + part.getKey(), !needed || !part.getValue().toString().startsWith("refused"),
+                            "the file itself: " + part.getValue());
+                }
                 for (var way : others()) {
                     compare(run, way, false, plain, () -> Contents.picture(() -> ways.open(way)));
                 }
@@ -112,16 +121,6 @@ class WaysTest {
     @DisplayName("a stream that never ends plays as the file it begins with")
     Stream<DynamicTest> endless() throws Exception {
         return Check.of(WaysTest.class).cases("endless", Openings.endless(), WaysTest::endless);
-    }
-
-    /**
-     * Returns whether a file does not say how long it is, so that a reader finds out at its end, and does not know
-     * before that end is there: frames one after the other, pages and fragments with a time each, and sizes left open.
-     */
-    private static boolean measured(Samples.Sample sample) {
-        return sample.format().startsWith("adts/") || sample.format().startsWith("ogg/")
-                || sample.format().startsWith("mpegts/") || List.of("fragmented", "live", "unknown-size").contains(
-                        sample.options());
     }
 
     private static List<Ways.Way> others() {
@@ -142,7 +141,7 @@ class WaysTest {
             run.measure("plain", plain.entrySet().stream().map(part -> part.getKey() + "=" + brief(part.getValue()))
                     .toList());
             for (var way : others()) {
-                compare(run, way, measured(sample), plain, () -> {
+                compare(run, way, Openings.measured(sample), plain, () -> {
                     try (var source = ways.open(way)) {
                         return read.apply(source);
                     }

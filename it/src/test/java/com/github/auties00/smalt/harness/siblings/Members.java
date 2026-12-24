@@ -23,22 +23,27 @@ final class Members<T> {
     }
 
     /** Puts a question to every sibling; an exception is an answer, named by its class. */
-    private Map<String, String> ask(Throwing.Function<T, String> question) throws Exception {
+    private Map<String, String> ask(String name, Throwing.Function<T, String> question) throws Exception {
         var answers = new LinkedHashMap<String, String>();
         for (var member : members) {
-            answers.put(member.toString(), answer(question, member));
+            answers.put(member.toString(), answer(name, question, member));
         }
         return answers;
     }
 
-    private static <T> String answer(Throwing.Function<T, String> question, T member) throws Exception {
+    private String answer(String name, Throwing.Function<T, String> question, T member) throws Exception {
         try {
             return question.apply(member);
         } catch (InterruptedException interrupted) {
             throw interrupted;
         } catch (Exception refused) {
-            var name = refused.getClass().getName();
-            return name.substring(name.lastIndexOf('.') + 1).replace("MediaException$", "").replace('$', '.');
+            // what a caller did wrong has these three; anything else unchecked is a fault of the codec
+            var meant = !(refused instanceof RuntimeException) || refused.getClass() == IllegalArgumentException.class
+                    || refused.getClass() == IllegalStateException.class || refused.getClass()
+                    == NullPointerException.class && name.startsWith("null-");
+            run.expect(name + ".fault", meant, member + " gives " + refused);
+            var type = refused.getClass().getName();
+            return type.substring(type.lastIndexOf('.') + 1).replace("MediaException$", "").replace('$', '.');
         }
     }
 
@@ -51,7 +56,7 @@ final class Members<T> {
      * @param question the question
      */
     void require(String rule, List<String> expected, Throwing.Function<T, String> question) throws Exception {
-        var answers = ask(question);
+        var answers = ask(rule, question);
         measure(rule, answers);
         var wrong = answers.entrySet().stream().filter(answer -> !expected.contains(answer.getValue())).toList();
         run.expect(rule, wrong.isEmpty(), wrong + ", documented: " + expected);
@@ -59,14 +64,14 @@ final class Members<T> {
 
     /** States that every sibling gives the same answer, whatever it is. */
     void same(String rule, Throwing.Function<T, String> question) throws Exception {
-        var answers = ask(question);
+        var answers = ask(rule, question);
         run.measure(rule, answers);
         run.expect(rule, new TreeSet<>(answers.values()).size() == 1, "siblings differ: " + answers);
     }
 
     /** Puts an answer into the report where the siblings differ: whether that is right is for the owner to say. */
     void report(String name, Throwing.Function<T, String> question) throws Exception {
-        measure(name, ask(question));
+        measure(name, ask(name, question));
     }
 
     private void measure(String name, Map<String, String> answers) {

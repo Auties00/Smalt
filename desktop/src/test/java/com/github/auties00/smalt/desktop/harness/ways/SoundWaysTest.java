@@ -124,7 +124,7 @@ class SoundWaysTest {
                 plain = describe(opener);
                 var sound = new PlainSound[1];
                 plain.putAll(play(opener, Long.MAX_VALUE, sound));
-                PlainSound.judge(run, path, sound[0]);
+                sound[0].judge(run, path);
             } catch (UnsupportedAudioFileException | IOException refused) {
                 // ffmpeg made and plays every one of these files
                 run.expect("file.opens", false, "the file itself is refused: " + refused);
@@ -144,7 +144,8 @@ class SoundWaysTest {
                 for (var part : plain.entrySet()) {
                     var value = parts.get(part.getKey());
                     // the reader's contract: only what the container declares, unless it is a file
-                    var unknown = part.getKey().equals("duration") && value == null && !other.name().equals("file-url");
+                    var unknown = part.getKey().equals("duration") && value == null && !other.name().equals("file-url")
+                            && Openings.measured(sample);
                     run.expect(other.name() + "." + part.getKey(), unknown || String.valueOf(part.getValue()).equals(
                             String.valueOf(value)), value + ", not " + part.getValue());
                 }
@@ -182,8 +183,7 @@ class SoundWaysTest {
             var format = pcm.getFormat();
             parts.put("decoded", format.toString());
             var checksum = new CRC32();
-            var window = new float[PlainSound.LENGTH];
-            var start = (long) PlainSound.AT * (int) format.getSampleRate() * format.getFrameSize();
+            var played = new PlainSound((int) format.getSampleRate(), format.getChannels());
             var bytes = 0L;
             while (bytes < limit) {
                 var block = pcm.readNBytes((int) Math.min(BLOCK / format.getFrameSize() * format.getFrameSize(),
@@ -193,34 +193,29 @@ class SoundWaysTest {
                 }
                 checksum.update(block);
                 if (sound != null) {
-                    gather(format, block, bytes - start, window);
+                    gather(format, block, bytes / format.getFrameSize(), played);
                 }
                 bytes += block.length;
             }
             parts.put("samples", bytes + " bytes, checksum " + Long.toHexString(checksum.getValue()));
             if (sound != null) {
-                sound[0] = new PlainSound((int) format.getSampleRate(), format.getChannels(), bytes
-                        / format.getFrameSize(), window);
+                sound[0] = played;
             }
         }
         return parts;
     }
 
-    /** Adds the channels of a block of PCM, which begins at a byte of the window, to the window. */
-    private static void gather(AudioFormat format, byte[] block, long offset, float[] window) {
+    /** Hands the samples of a block of PCM on, whose first frame has a place in the file. */
+    private static void gather(AudioFormat format, byte[] block, long first, PlainSound played) {
         var width = format.getFrameSize() / format.getChannels();
         var buffer = ByteBuffer.wrap(block).order(format.isBigEndian() ? ByteOrder.BIG_ENDIAN
                 : ByteOrder.LITTLE_ENDIAN);
-        for (var position = (int) Math.max(0, -offset); position + width <= block.length; position += width) {
-            var index = (offset + position) / format.getFrameSize();
-            if (index >= window.length) {
-                return;
-            }
-            window[(int) index] += switch (width) {
-                case 2 -> buffer.getShort(position) / 32_768f;
-                case 4 -> buffer.getInt(position) / 0x1p31f;
+        for (var index = 0; index < block.length / width; index++) {
+            played.add(first + index / format.getChannels(), index % format.getChannels(), switch (width) {
+                case 2 -> buffer.getShort(index * width) / 32_768f;
+                case 4 -> buffer.getInt(index * width) / 0x1p31f;
                 default -> throw new IllegalStateException("samples of " + width + " bytes");
-            };
+            });
         }
     }
 

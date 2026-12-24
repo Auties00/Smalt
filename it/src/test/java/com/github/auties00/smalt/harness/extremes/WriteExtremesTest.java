@@ -161,7 +161,7 @@ class WriteExtremesTest {
                     refusal = true;
                     break;
                 }
-                accepted.add(new Packet(0, new byte[0], at, at, lasts, false));
+                accepted.add(new Packet(0, new byte[0], at, Packet.NO_TIMESTAMP, lasts, false));
             }
             if (accepted.isEmpty()) {
                 // nothing was written: whether an empty file can be finished is another question

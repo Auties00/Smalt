@@ -47,6 +47,15 @@ class LengthExtremesTest {
     private static final List<OutputContainer> PADDED = List.of(OutputContainer.ADTS, OutputContainer.AMR,
             OutputContainer.MPEG_TS);
 
+    /** The containers whose header names the rate of a sound, which ffprobe reads without a packet. */
+    private static final List<OutputContainer> HEADED = List.of(OutputContainer.MP4, OutputContainer.MOV,
+            OutputContainer.M4A, OutputContainer.FRAGMENTED_MP4, OutputContainer.WAV, OutputContainer.AIFF,
+            OutputContainer.FLAC, OutputContainer.AMR);
+
+    /** The containers that are only frames: without one, nothing says what the file is. */
+    private static final List<OutputContainer> BARE = List.of(OutputContainer.ADTS, OutputContainer.MP3,
+            OutputContainer.MPEG_TS);
+
     private record Input(OutputContainer container, Codec codec, int frames) {
     }
 
@@ -138,8 +147,23 @@ class LengthExtremesTest {
             run.measure("refused", refused.toString());
             return;
         }
-        run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "finish() returns and the file is empty");
+        var size = Files.exists(file) ? Files.size(file) : 0;
+        run.expect("empty-file", size > 0, "finish() returns and the file is empty");
+        if (size > 0) {
+            try (var demuxer = Containers.openDemuxer(MediaSource.of(file))) {
+                run.expect("smalt.opens", demuxer.read() == null, "a file nothing was written to has a packet");
+            } catch (MediaException refused) {
+                run.expect("smalt.opens", false, "Smalt does not open a file it wrote: " + refused);
+            }
+        }
         Files.deleteIfExists(file);
+    }
+
+    /** The level of the signal: 0.5 of a wave. */
+    private static final double LEVEL = 0.5 / Math.sqrt(2);
+
+    private static float signal(int frame, int channel) {
+        return (float) (0.5 * Math.cos(frame * 0.05 * (channel + 1)));
     }
 
     private static void length(Input input, CaseRun run) throws Exception {
@@ -155,7 +179,7 @@ class LengthExtremesTest {
             var buffer = new AudioBuffer(layout, rate, Math.max(1, input.frames()));
             for (var channel = 0; channel < buffer.channels(); channel++) {
                 for (var frame = 0; frame < input.frames(); frame++) {
-                    buffer.plane(channel)[frame] = (float) (0.5 * Math.sin(frame * 0.05 * (channel + 1)));
+                    buffer.plane(channel)[frame] = signal(frame, channel);
                 }
             }
             buffer.setFrames(input.frames());
@@ -184,24 +208,40 @@ class LengthExtremesTest {
                     "-show_entries", "stream=sample_rate", "-of", "csv=p=0", file.toString()));
             var found = new String(answer.stdout(), StandardCharsets.UTF_8).strip();
             run.measure("ffprobe.rate", found);
-            run.expect("smalt.opens", !found.equals(Integer.toString(rate)) || opens(file), "ffprobe opens the file,"
-                    + " Smalt does not");
+            run.expect("ffprobe.opens", !HEADED.contains(input.container()) || found.equals(Integer.toString(rate)),
+                    "ffprobe finds a rate of '" + found + "' in the header, written " + rate);
+            run.expect("smalt.opens", BARE.contains(input.container()) || opens(file), "Smalt does not open a file it"
+                    + " wrote");
             Files.delete(file);
             return;
         }
         long read;
+        var energy = 0.0;
+        var error = 0.0;
         try (var reader = AudioReader.open(MediaSource.of(file))) {
             read = 0;
             for (var block = reader.read(); block != null; block = reader.read()) {
+                for (var frame = 0; frame < block.frames(); frame++) {
+                    var sample = block.plane(0)[frame];
+                    var written = read + frame < input.frames() ? signal((int) (read + frame), 0) : 0;
+                    energy += sample * sample;
+                    error = Math.max(error, Math.abs(sample - written));
+                }
                 read += block.frames();
             }
         } catch (MediaException refused) {
             run.expect("smalt.opens", false, "Smalt does not read its own file: " + refused);
             return;
         }
+        var lossless = input.codec().isPcm() || input.codec() == Codec.FLAC || input.codec() == Codec.ALAC;
         var padded = PADDED.contains(input.container());
         run.expect("smalt.length", padded ? read >= input.frames() && read <= input.frames() + packet
                 : read == input.frames(), read + " samples, written " + input.frames());
+        // the depth of the lossless ones is 16 bits; a frame of the others has at least half of the level it was given,
+        // and one sample is less than their transforms resolve
+        var level = Math.sqrt(energy / input.frames());
+        run.expect("smalt.content", lossless ? error <= 1.0 / 32_768 : input.frames() == 1 || level > LEVEL / 2
+                && level < LEVEL * 2, "samples off by up to " + error + ", at a level of " + level);
         if (input.container() == OutputContainer.MP3 && input.frames() == 1) {
             run.measure("ffmpeg", "it takes no MP3 file of a single frame");
             Files.delete(file);
@@ -222,7 +262,6 @@ class LengthExtremesTest {
         // the header ffmpeg writes to a pipe is 44 bytes, and 78 with the LIST chunk that names the encoder
         var header = new String(pcm, StandardCharsets.ISO_8859_1).indexOf("data") + 8;
         var played = (pcm.length - header) / (2L * layout.channels());
-        var lossless = input.codec().isPcm() || input.codec() == Codec.FLAC || input.codec() == Codec.ALAC;
         // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in
         // milliseconds. Of an Ogg file of Vorbis it leaves out the first 128 samples, also of one that libvorbis made
         var missing = input.container() == OutputContainer.OGG && input.codec() == Codec.VORBIS ? 128 : rate / 1000;

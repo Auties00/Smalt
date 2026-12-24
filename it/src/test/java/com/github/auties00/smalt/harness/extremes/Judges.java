@@ -24,11 +24,13 @@ final class Judges {
     private static final BigDecimal CLOCK = Timing.nanos(1, new Rational(1, 90_000));
 
     /**
-     * How far the whole track may lie from where it was written, in nanoseconds: the priming of a sound is placed in
-     * its own way by each format, and MP4 counts the start in the time scale of the movie. The second reader check
-     * holds the start to the sample; here a start is wrong by far more, or right.
+     * How far a track may lie from where it was written, in nanoseconds: MP4 counts its start in the time scale of the
+     * movie, a millisecond.
      */
-    private static final BigDecimal PLACED = BigDecimal.valueOf(1_000_000_000);
+    private static final BigDecimal START = BigDecimal.valueOf(1_000_000);
+
+    /** The same for a sound, whose priming every format places in its own way: up to 5 packets of 1024 at 48 kHz. */
+    private static final BigDecimal PRIMING = BigDecimal.valueOf(107_000_000);
 
     /** What the digits of {@link Timing#nanos} leave out. */
     private static final BigDecimal ROUNDED = new BigDecimal("0.002");
@@ -48,7 +50,8 @@ final class Judges {
      */
     static List<Reader.Time> written(List<Packet> packets, Rational base, boolean lasting) {
         return packets.stream().map(packet -> new Reader.Time(Timing.nanos(packet.pts(), base),
-                lasting ? Timing.nanos(packet.duration(), base) : null)).toList();
+                lasting ? Timing.nanos(packet.duration(), base) : null, packet.dts() == Packet.NO_TIMESTAMP ? null
+                : Timing.nanos(packet.dts(), base))).toList();
     }
 
     /** As {@link #state}, for times in the order the pictures are shown in, whatever order the file has them in. */
@@ -120,7 +123,7 @@ final class Judges {
                 "ffprobe has no time for some packets");
         // the last packet of a sound has its padding in it for ffprobe, and not for Smalt
         var theirs = kind == TrackKind.VIDEO ? ffprobe.times() : ffprobe.times().stream().map(time -> new Reader.Time(
-                time.at(), null)).toList();
+                time.at(), null, time.decoded())).toList();
         Reader.Times smalt;
         try {
             smalt = Reader.smalt(file, kind);
@@ -185,9 +188,10 @@ final class Judges {
         }
         var shift = first.subtract(written.getFirst().at());
         // neither Matroska nor MP4 has a time before zero, so such a track is moved to zero as a whole
-        var moved = written.getFirst().at().signum() < 0 && first.abs().compareTo(PLACED) <= 0;
+        var placed = kind == TrackKind.AUDIO ? PRIMING : START;
+        var moved = written.getFirst().at().signum() < 0 && first.abs().compareTo(PRIMING) <= 0;
         // the clock of a transport stream has no zero, and TsMuxer documents that it starts it itself
-        if (container != ContainerFormat.MPEG_TS && !moved && shift.abs().compareTo(PLACED) > 0) {
+        if (container != ContainerFormat.MPEG_TS && !moved && shift.abs().compareTo(placed.add(tolerance)) > 0) {
             wrongs.add(new Wrong("start", "the first packet is at " + first + " ns, written at " + written.getFirst()
                     .at()));
         }
@@ -200,14 +204,28 @@ final class Judges {
                 break;
             }
         }
+        for (var index = 0; index < count && container != ContainerFormat.MATROSKA; index++) {
+            // Matroska has no decoding times
+            if (written.get(index).decoded() == null) {
+                continue;
+            }
+            var decoded = read.times().get(index).decoded();
+            var expected = written.get(index).decoded().subtract(written.getFirst().at());
+            if (decoded == null || decoded.subtract(first).subtract(expected).abs().compareTo(tolerance) > 0) {
+                wrongs.add(new Wrong("dts", "packet " + index + " is decoded " + (decoded == null ? "at no time"
+                        : decoded.subtract(first) + " ns after the first is shown") + ", written " + expected));
+                break;
+            }
+        }
         for (var index = 0; index < count; index++) {
             var lasts = read.times().get(index).lasts();
             var expected = written.get(index).lasts();
-            // a transport stream has no durations, and not every other container has one for a packet, and a reader
-            // then says so or, for one shorter than the unit of the container, goes by the frame rate
-            var stored = container != ContainerFormat.MPEG_TS && lasts != null && lasts.signum() != 0;
-            if (stored && expected != null && expected.compareTo(tick) >= 0
-                    && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
+            // a transport stream has no durations, and not every packet of Matroska has one: a reader then says so or,
+            // for one shorter than the unit of the container, goes by the frame rate
+            var stored = container == ContainerFormat.MP4 || container != ContainerFormat.MPEG_TS && lasts != null
+                    && lasts.signum() != 0;
+            if (stored && expected != null && expected.compareTo(tick) >= 0 && (lasts == null
+                    || lasts.subtract(expected).abs().compareTo(tolerance) > 0)) {
                 wrongs.add(new Wrong("duration", "packet " + index + " lasts " + lasts + " ns, written " + expected));
                 break;
             }

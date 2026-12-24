@@ -126,6 +126,8 @@ class ImageWaysTest {
             if (image.options().startsWith("six-")) {
                 run.expect("file.count", plain.get("format").endsWith(" of " + Albums.PICTURES), plain.get("format")
                         + ", written " + Albums.PICTURES);
+                run.expect("file.different", plain.get("format").endsWith(" of " + plain.get("different")),
+                        plain.get("different") + " different pictures: " + plain.get("format"));
             }
             var streams = new LinkedHashMap<String, Throwing.Supplier<ImageInputStream>>();
             streams.put("buffered-stream", () -> ImageIO.createImageInputStream(ways.buffered()));
@@ -179,6 +181,7 @@ class ImageWaysTest {
                     parts.put("metadata-" + index, metadata(reader, index));
                 }
                 parts.put("pictures", pictures.toString());
+                parts.put("different", Long.toString(pictures.stream().distinct().count()));
                 return parts;
             } finally {
                 reader.dispose();
