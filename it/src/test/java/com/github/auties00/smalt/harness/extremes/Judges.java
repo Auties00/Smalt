@@ -24,9 +24,9 @@ final class Judges {
     private static final BigDecimal CLOCK = Timing.nanos(1, new Rational(1, 90_000));
 
     /**
-     * How far the whole track may lie from where it was written, in nanoseconds: the priming of a sound is placed in its
-     * own way by each format, and MP4 counts the start in the time scale of the movie. The second reader check holds the
-     * start to the sample; here a start is wrong by far more, or right.
+     * How far the whole track may lie from where it was written, in nanoseconds: the priming of a sound is placed in
+     * its own way by each format, and MP4 counts the start in the time scale of the movie. The second reader check
+     * holds the start to the sample; here a start is wrong by far more, or right.
      */
     private static final BigDecimal PLACED = BigDecimal.valueOf(1_000_000_000);
 
@@ -42,9 +42,9 @@ final class Judges {
      *
      * @param packets the packets
      * @param base their time base
-     * @param lasting whether a file can say how long each lasts. A coded sound lasts what it lasts, whatever gap follows.
-     *        Of pictures out of order, MP4 stores the distances between their decoding times, which are others than
-     *        those between the times they are shown at
+     * @param lasting whether a file can say how long each lasts. A coded sound lasts what it lasts, whatever gap
+     *        follows. Of pictures out of order, MP4 stores the distances between their decoding times, which are others
+     *        than those between the times they are shown at
      */
     static List<Reader.Time> written(List<Packet> packets, Rational base, boolean lasting) {
         return packets.stream().map(packet -> new Reader.Time(Timing.nanos(packet.pts(), base),
@@ -116,8 +116,8 @@ final class Judges {
     static void agree(CaseRun run, ContainerFormat container, TrackKind kind, Path file) throws Exception {
         var ffprobe = Reader.ffprobe(run, file, kind);
         Skip.when(ffprobe == null || ffprobe.times().isEmpty(), "input:no-judge", "ffprobe finds no packets");
-        Skip.when(ffprobe.times().stream().anyMatch(time -> time.at() == null), "input:no-judge", "ffprobe has no time for"
-                + " some packets");
+        Skip.when(ffprobe.times().stream().anyMatch(time -> time.at() == null), "input:no-judge",
+                "ffprobe has no time for some packets");
         // the last packet of a sound has its padding in it for ffprobe, and not for Smalt
         var theirs = kind == TrackKind.VIDEO ? ffprobe.times() : ffprobe.times().stream().map(time -> new Reader.Time(
                 time.at(), null)).toList();
@@ -163,14 +163,15 @@ final class Judges {
     private static List<Wrong> wrong(ContainerFormat container, List<Reader.Time> written, Reader.Times read,
                                      BigDecimal writtenTick) {
         // half a tick each way at both ends where the file counts in larger ticks than the caller
-        // and, of a transport stream, one of the 90 kHz clock and one of the unit the frames of a sound are counted in that
-        // share a time stamp
+        // and, of a transport stream, one of the 90 kHz clock and one of the unit the frames of a sound are counted in
+        // that share a time stamp
         var tick = switch (container) {
             case MATROSKA -> MATROSKA.max(read.tick());
             case MPEG_TS -> read.tick().add(CLOCK);
             default -> read.tick();
         };
-        var tolerance = tick.compareTo(writtenTick) > 0 || container == ContainerFormat.MPEG_TS ? tick.add(ROUNDED) : ROUNDED;
+        var coarser = tick.compareTo(writtenTick) > 0 || container == ContainerFormat.MPEG_TS;
+        var tolerance = coarser ? tick.add(ROUNDED) : ROUNDED;
         var wrongs = new ArrayList<Wrong>();
         var count = Math.min(written.size(), read.times().size());
         if (count == 0) {
@@ -201,9 +202,11 @@ final class Judges {
         for (var index = 0; index < count; index++) {
             var lasts = read.times().get(index).lasts();
             var expected = written.get(index).lasts();
-            // a transport stream has no durations, and not every other container has one for a packet, and a reader then says so or, for one shorter than the unit
-            // of the container, goes by the frame rate
-            if (container != ContainerFormat.MPEG_TS && lasts != null && expected != null && lasts.signum() != 0 && expected.compareTo(tick) >= 0 && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
+            // a transport stream has no durations, and not every other container has one for a packet, and a reader
+            // then says so or, for one shorter than the unit of the container, goes by the frame rate
+            var stored = container != ContainerFormat.MPEG_TS && lasts != null && lasts.signum() != 0;
+            if (stored && expected != null && expected.compareTo(tick) >= 0
+                    && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
                 wrongs.add(new Wrong("duration", "packet " + index + " lasts " + lasts + " ns, written " + expected));
                 break;
             }

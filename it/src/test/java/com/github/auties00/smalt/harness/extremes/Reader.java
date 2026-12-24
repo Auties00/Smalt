@@ -94,8 +94,8 @@ final class Reader {
     }
 
     /**
-     * Reads the first track of an MP4 file with MP4Box: the sample tables or the runs of the fragments, without the edit
-     * list, so only the distances between its times count.
+     * Reads the first track of an MP4 file with MP4Box: the sample tables or the runs of the fragments, without the
+     * edit list, so only the distances between its times count.
      */
     static Times mp4box(CaseRun run, Path file) throws Exception {
         var text = new String(run.judge(Oracle.Tool.MP4BOX, "-diso", file.toString(), "-std"),
@@ -128,13 +128,13 @@ final class Reader {
                         offsets.add(field(fields, "CompositionOffset"));
                     }
                 }
-                case "TrackFragmentHeaderBox" -> usual = fields.contains("SampleDuration=") ? field(fields,
+                case "TrackFragmentHeaderBox" -> usual = has(fields, "SampleDuration") ? field(fields,
                         "SampleDuration") : usual;
                 case "TrackFragmentBaseMediaDecodeTimeBox" -> decoded = field(fields, "baseMediaDecodeTime");
                 default -> {
                     decodings.add(decoded);
-                    durations.add(fields.contains(" Duration=") || fields.startsWith("Duration=") ? field(fields, "Duration") : usual);
-                    offsets.add(fields.contains("CTSOffset=") ? field(fields, "CTSOffset") : 0);
+                    durations.add(has(fields, "Duration") ? field(fields, "Duration") : usual);
+                    offsets.add(has(fields, "CTSOffset") ? field(fields, "CTSOffset") : 0);
                     decoded += durations.getLast();
                 }
             }
@@ -146,6 +146,10 @@ final class Reader {
                     Timing.nanos(durations.get(index), base)));
         }
         return new Times(Timing.nanos(1, base), times);
+    }
+
+    private static boolean has(String fields, String name) {
+        return (" " + fields).contains(" " + name + "=");
     }
 
     private static long field(String fields, String name) {

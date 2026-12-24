@@ -99,7 +99,7 @@ class ImageWaysTest {
         var largest = 0;
         for (var y = 0; y < part.getHeight(); y++) {
             for (var x = 0; x < part.getWidth(); x++) {
-                var outer = Math.min(Math.min(x, y), Math.min(part.getWidth() - 1 - x, part.getHeight() - 1 - y)) < EDGE;
+                var outer = Math.min(x, part.getWidth() - 1 - x) < EDGE || Math.min(y, part.getHeight() - 1 - y) < EDGE;
                 var differs = part.getRGB(x, y) != whole.getRGB(region.x + x, region.y + y) ? 1 : 0;
                 inside += outer ? 0 : differs;
                 for (var shift = 0; !outer && shift < 24; shift += 8) {

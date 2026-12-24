@@ -180,8 +180,8 @@ class VideoSiblingsTest {
                 return keys.equals(List.of(0L, 3L)) ? "a key frame at 3" : "key frames at " + keys;
             }));
             members.require("bitrate-change" + suffix, List.of("follows"), codec -> {
-                // the interface leaves open how fast an encoder follows: in the second second after it, it has to have half of what
-                // the same encoder codes that had the second rate from the start
+                // the interface leaves open how fast an encoder follows: in the second second after it, it has to have
+                // half of what the same encoder codes that had the second rate from the start
                 var whole = lastSecond(codec, realtime, 600_000, 600_000);
                 var changed = lastSecond(codec, realtime, 64_000, 600_000);
                 return changed >= whole / 2 ? "follows" : changed + " bits in the last second, " + whole
@@ -204,14 +204,16 @@ class VideoSiblingsTest {
         }
         // the picture an application resizes to
         members.report("odd-size", codec -> use(codec, builder -> builder.size(63, 49), (encoder, packets) -> {
-            Codecs.encode(encoder, new VideoFrame(ImageOps.crop(Streams.picture(64, 50, 0, 7), 0, 0, 63, 49), 0, 1, false),
-                    packets::add);
+            var picture = ImageOps.crop(Streams.picture(64, 50, 0, 7), 0, 0, 63, 49);
+            Codecs.encode(encoder, new VideoFrame(picture, 0, 1, false), packets::add);
             Codecs.finish(encoder, packets::add);
             return packets.size() + " packet";
         }));
     }
 
-    /** Codes three seconds of noise, the first at a rate and the others at another, and returns the bits of the last. */
+    /**
+     * Codes three seconds of noise, the first at a rate and the others at another, and returns the bits of the last.
+     */
     private static long lastSecond(Codec codec, boolean realtime, long before, long after) throws Exception {
         var bits = new long[1];
         // at this size every level of H.264 and HEVC allows both rates: an encoder keeps to the level it began with
@@ -225,7 +227,8 @@ class VideoSiblingsTest {
                     }
                     Codecs.finish(encoder, packets::add);
                     var start = new Rational(1, 25).rescale(50, encoder.timeBase());
-                    bits[0] = 8L * packets.stream().filter(packet -> packet.pts() >= start).mapToInt(Packet::size).sum();
+                    bits[0] = 8L * packets.stream().filter(packet -> packet.pts() >= start)
+                            .mapToInt(Packet::size).sum();
                     return "";
                 });
         return bits[0];
@@ -255,7 +258,8 @@ class VideoSiblingsTest {
         if (codecs.equals(NUMBERED)) {
             members.same("empty-packet", empty);
         } else {
-            // the reference decoder of VP8 takes an empty packet for a frame that was dropped, those of VP9 and AV1 do not
+            // the reference decoder of VP8 takes an empty packet for a frame that was dropped, those of VP9 and AV1 do
+            // not
             members.report("empty-packet", empty);
         }
         for (var kind : List.of("lost", "cut", "changed")) {

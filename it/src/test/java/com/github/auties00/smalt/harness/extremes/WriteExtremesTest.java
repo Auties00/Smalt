@@ -29,8 +29,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * Pictures with extreme times through every video encoder and the video writer: each packet has the times of its picture,
- * and what the writer accepts is in the file.
+ * Pictures with extreme times through every video encoder and the video writer: each packet has the times of its
+ * picture, and what the writer accepts is in the file.
  */
 @Tag("harness")
 @Tag("harness-extremes")
@@ -175,7 +175,8 @@ class WriteExtremesTest {
             run.expect("bounded", false, "after " + accepted.size() + " packets: " + overflow);
             return;
         } catch (MediaException | RuntimeException failed) {
-            run.expect(refusal ? "usable" : "finish", false, "after " + accepted.size() + " accepted pictures: " + failed);
+            run.expect(refusal ? "usable" : "finish", false, "after " + accepted.size() + " accepted pictures: "
+                    + failed);
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }

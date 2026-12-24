@@ -42,7 +42,9 @@ class WaysTest {
     /** The pictures compared: a second of them reaches past the first group of the fragmented files. */
     private static final int FRAMES = 25;
 
-    /** The end of a file, in seconds, which a stream that goes on after it may play otherwise: its padding is trimmed. */
+    /**
+     * The end of a file, in seconds, which a stream that goes on after it may play otherwise: its padding is trimmed.
+     */
     private static final int UNTRIMMED = 2;
 
     /** What a reader may read past the file before it plays it: more than any buffer or index holds. */
@@ -113,8 +115,8 @@ class WaysTest {
     }
 
     /**
-     * Returns whether a file does not say how long it is, so that a reader finds out at its end, and does not know before
-     * that end is there: frames one after the other, pages and fragments with a time each, and sizes left open.
+     * Returns whether a file does not say how long it is, so that a reader finds out at its end, and does not know
+     * before that end is there: frames one after the other, pages and fragments with a time each, and sizes left open.
      */
     private static boolean measured(Samples.Sample sample) {
         return sample.format().startsWith("adts/") || sample.format().startsWith("ogg/")

@@ -41,7 +41,9 @@ final class Contents {
         private ByteBuffer bytes = ByteBuffer.allocate(0);
         long frames;
 
-        /** Reads blocks up to a number of samples, of the last block only what belongs to it; returns whether all came. */
+        /**
+         * Reads blocks up to a number of samples, of the last block only what belongs to it; returns whether all came.
+         */
         boolean read(AudioReader reader, long limit) throws Exception {
             while (frames < limit) {
                 var block = reader.read();

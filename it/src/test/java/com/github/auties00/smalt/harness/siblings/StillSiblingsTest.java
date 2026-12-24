@@ -38,8 +38,8 @@ import java.util.TreeSet;
 import java.util.stream.Stream;
 
 /**
- * The still encoders behind {@link Images}, and HEIC over its two codecs: every size a format allows can be written, and
- * what one of them keeps, takes or does by itself and another does not goes into the report.
+ * The still encoders behind {@link Images}, and HEIC over its two codecs: every size a format allows can be written,
+ * and what one of them keeps, takes or does by itself and another does not goes into the report.
  */
 @Tag("harness")
 @Tag("harness-siblings")

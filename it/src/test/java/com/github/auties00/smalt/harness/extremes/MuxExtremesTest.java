@@ -27,8 +27,8 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * Coded packets with extreme times through every muxer whose container stores times: each value is in the file as it was
- * written, or the call that passes it refuses it and what was written before makes a file.
+ * Coded packets with extreme times through every muxer whose container stores times: each value is in the file as it
+ * was written, or the call that passes it refuses it and what was written before makes a file.
  */
 @Tag("harness")
 @Tag("harness-extremes")
@@ -59,8 +59,9 @@ class MuxExtremesTest {
                             // the packets of a sound would overlap
                             continue;
                         }
-                        if (container == OutputContainer.MPEG_TS && base.denominator() == 90_000 && timing.longest() > 1L
-                                << 30 && (codec != Codec.H264 || timing.name().matches(".*[+-]1|.*min"))) {
+                        if (container == OutputContainer.MPEG_TS && base.denominator() == 90_000
+                                && timing.longest() > 1L << 30 && (codec != Codec.H264
+                                || timing.name().matches(".*[+-]1|.*min"))) {
                             // hours of clock packets, a file of up to 450 MB each: once is enough
                             continue;
                         }
@@ -129,12 +130,14 @@ class MuxExtremesTest {
             run.expect("bounded", false, "after " + written.size() + " packets: " + overflow);
             return;
         } catch (MediaException | RuntimeException failed) {
-            run.expect(refusal ? "usable" : "finish", false, "after " + written.size() + " accepted packets: " + failed);
+            run.expect(refusal ? "usable" : "finish", false, "after " + written.size() + " accepted packets: "
+                    + failed);
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }
-        Judges.state(run, input.container().format(), track.kind(), file, Judges.written(written, input.base(), !audio && packets.stream()
-                        .allMatch(packet -> packet.pts() == packet.dts())),
+        var lasting = !audio && packets.stream().allMatch(packet -> packet.pts() == packet.dts());
+        Judges.state(run, input.container().format(), track.kind(), file, Judges.written(written, input.base(),
+                lasting),
                 input.base());
         Files.delete(file);
     }

@@ -149,7 +149,8 @@ class SequenceTest {
     @TestFactory
     @DisplayName("packets: reads and seeks of every container")
     Stream<DynamicTest> packets() throws Exception {
-        return Check.of(SequenceTest.class).cases("packet-sequence", Stream.concat(Samples.cases(Openings.audio()).stream(), movies().stream()).toList(),
+        return Check.of(SequenceTest.class).cases("packet-sequence", Stream.concat(
+                Samples.cases(Openings.audio()).stream(), movies().stream()).toList(),
                 (sample, run) -> {
                     var file = Corpus.file(sample.seconds(Samples.SHORT));
                     timed(run, new Timed(file, source -> packets(Containers.openDemuxer(source))));
@@ -287,7 +288,8 @@ class SequenceTest {
             var file = Corpus.file(image.width(Stills.SMALL));
             try (var ways = new Ways(file)) {
                 Programs.check(run, "fresh", PROGRAMS, OPERATIONS, random -> draw(random, List.of("decode", "small",
-                                "region", "probe", "metadata", "frame", "frame", "frame", "frame-seek", "page", "page")),
+                                "region", "probe", "metadata", "frame", "frame", "frame", "frame-seek", "page",
+                                "page")),
                         program -> execute(ways, file, program));
             }
         });

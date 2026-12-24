@@ -138,7 +138,8 @@ class AudioSiblingsTest {
                     encoder.setTargetBitrate(0);
                     return "taken";
                 }));
-        members.require("bitrate-change", List.of("follows", "Unsupported.Feature"), codec -> use(codec, 48_000, ChannelLayout.STEREO, options -> {
+        members.require("bitrate-change", List.of("follows", "Unsupported.Feature"), codec -> use(codec, 48_000,
+                ChannelLayout.STEREO, options -> {
             if (codec != Codec.FLAC && codec != Codec.ALAC) {
                 options.bitrate(96_000);
             }
@@ -151,8 +152,8 @@ class AudioSiblingsTest {
             // twice the rate for noise: less than half of the step is no answer to the call
             return after > 1.5 * before ? "follows" : "does not follow";
         }));
-        members.require("samples-that-are-no-number", List.of("packets", "IllegalArgumentException"), codec -> use(codec,
-                (encoder, packets) -> {
+        members.require("samples-that-are-no-number", List.of("packets", "IllegalArgumentException"), codec ->
+                use(codec, (encoder, packets) -> {
                     var buffer = noise(ChannelLayout.STEREO, 48_000, 5000);
                     buffer.plane(0)[2000] = Float.NaN;
                     buffer.plane(1)[2500] = Float.POSITIVE_INFINITY;

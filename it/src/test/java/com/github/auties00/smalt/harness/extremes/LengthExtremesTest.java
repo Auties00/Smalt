@@ -223,8 +223,8 @@ class LengthExtremesTest {
         var header = new String(pcm, StandardCharsets.ISO_8859_1).indexOf("data") + 8;
         var played = (pcm.length - header) / (2L * layout.channels());
         var lossless = input.codec().isPcm() || input.codec() == Codec.FLAC || input.codec() == Codec.ALAC;
-        // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in milliseconds.
-        // Of an Ogg file of Vorbis it leaves out the first 128 samples, also of one that libvorbis made
+        // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in
+        // milliseconds. Of an Ogg file of Vorbis it leaves out the first 128 samples, also of one that libvorbis made
         var missing = input.container() == OutputContainer.OGG && input.codec() == Codec.VORBIS ? 128 : rate / 1000;
         run.expect("ffmpeg.length", lossless ? played == input.frames() : played >= input.frames() - missing
                 && played <= input.frames() + packet, played + " samples, written " + input.frames());

@@ -35,8 +35,8 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * Animations whose frames last from a microsecond to thousands of years: every duration the writer takes is in the file,
- * to the unit the format counts in, and what it does not take it refuses at the call that passes it.
+ * Animations whose frames last from a microsecond to thousands of years: every duration the writer takes is in the
+ * file, to the unit the format counts in, and what it does not take it refuses at the call that passes it.
  */
 @Tag("harness")
 @Tag("harness-extremes")
@@ -102,8 +102,8 @@ class AnimationExtremesTest {
                 new Format("webp", ImageFormat.WEBP, null, 1000, 0, 16_777_215 * 1000L),
                 // 32 bits of ticks, which Smalt makes milliseconds (ISO/IEC 18181-1, frame header)
                 new Format("jxl", ImageFormat.JXL, null, 1000, 0, 4_294_967_295L * 1000),
-                // 32 bits of the time scale (ISO/IEC 14496-12, 8.6.1.2), which Smalt makes microseconds; the times of its
-                // samples increase strictly
+                // 32 bits of the time scale (ISO/IEC 14496-12, 8.6.1.2), which Smalt makes microseconds; the times of
+                // its samples increase strictly
                 new Format("avif", ImageFormat.AVIF, null, 1, 1, UNSIGNED),
                 new Format("heic-hevc", ImageFormat.HEIC, HeicCodec.HEVC, 1, 1, UNSIGNED),
                 new Format("heic-avc", ImageFormat.HEIC, HeicCodec.AVC, 1, 1, UNSIGNED));
@@ -112,7 +112,8 @@ class AnimationExtremesTest {
     private static List<Case<Input>> inputs() {
         var cases = new ArrayList<Case<Input>>();
         for (var format : formats()) {
-            for (var lasts : new long[]{0, 1, 16_667, 10 * MINUTE, 36 * MINUTE, 71 * MINUTE, 72 * MINUTE, (1L << 31) - 1,
+            for (var lasts : new long[]{0, 1, 16_667, 10 * MINUTE, 36 * MINUTE, 71 * MINUTE, 72 * MINUTE,
+                    (1L << 31) - 1,
                     1L << 31, (1L << 32) - 1, 1L << 32, 1L << 33, 1L << 53, format.longest(), format.longest()
                     + 2 * format.tick()}) {
                 for (var all : List.of(false, true)) {
@@ -162,7 +163,8 @@ class AnimationExtremesTest {
             writer.finish();
             sink.finish();
         } catch (MediaException | RuntimeException failed) {
-            run.expect(refusal ? "usable" : "finish", false, "after " + accepted.size() + " accepted frames: " + failed);
+            run.expect(refusal ? "usable" : "finish", false, "after " + accepted.size() + " accepted frames: "
+                    + failed);
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }

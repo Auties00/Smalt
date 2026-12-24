@@ -14,8 +14,9 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * The files opened in every way: those of {@link Samples}, and some whose layout decides how they can be opened: an index in front, none at all, a
- * lot of metadata before the media, two tracks to choose from, sizes nobody filled in; and streams that never end.
+ * The files opened in every way: those of {@link Samples}, and some whose layout decides how they can be opened: an
+ * index in front, none at all, a lot of metadata before the media, two tracks to choose from, sizes nobody filled in;
+ * and streams that never end.
  */
 public final class Openings {
     /** More than the 64 MiB some readers skip, and far below the 256 MiB an ID3v2 tag may take. */
@@ -35,8 +36,8 @@ public final class Openings {
     }
 
     /**
-     * {@return the rows with audio to play, those of {@link Samples} included, but for MP2, which Smalt carries and does
-     * not decode}
+     * {@return the rows with audio to play, those of {@link Samples} included, but for MP2, which Smalt carries and
+     * does not decode}
      */
     public static List<Samples.Sample> audio() {
         var rows = new ArrayList<>(Samples.audio().stream().filter(row -> !row.format().endsWith("/mp2")).toList());

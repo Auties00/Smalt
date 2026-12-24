@@ -69,7 +69,8 @@ import java.util.stream.Stream;
 @Tag("harness-siblings")
 @DisplayName("Siblings match: options and methods")
 class OptionSiblingsTest {
-    private static final Pattern CODEC = Pattern.compile("H264|Hevc|Vp8|Vp9|Av1|Aac|Eac3|Ac3|Mp3|Opus|Vorbis|Flac|Alac");
+    private static final Pattern CODEC =
+            Pattern.compile("H264|Hevc|Vp8|Vp9|Av1|Aac|Eac3|Ac3|Mp3|Opus|Vorbis|Flac|Alac");
 
     /**
      * Classes that stand for the same thing.
