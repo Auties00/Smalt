@@ -52,6 +52,10 @@ class DemuxExtremesTest {
                         // these have no time before zero: ffmpeg writes a file that says something else
                         continue;
                     }
+                    if (timing.longest() >= Integer.MAX_VALUE && format == ContainerFormat.MP4 && kind == TrackKind.VIDEO) {
+                        // ffmpeg's muxer refuses a distance that takes more than 31 bits
+                        continue;
+                    }
                     cases.add(new Case<>(container + "/" + kind.name().toLowerCase(Locale.ROOT), timing.name(),
                             new Input(format, kind, recipe(container, kind, timing))));
                 }
