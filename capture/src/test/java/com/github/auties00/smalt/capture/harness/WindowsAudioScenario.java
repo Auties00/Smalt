@@ -78,7 +78,8 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
     private void record(boolean loopback, Runnable change) throws CaptureException, InterruptedException {
         try (var session = loopback ? backend.openLoopback(backend.defaultOutput().orElseThrow(), STEREO)
                 : backend.openCapture(backend.defaultInput().orElseThrow(), STEREO)) {
-            var recorder = new SimRecorder(session, SimWindows::sample);
+            var recorder = new SimRecorder(session, SimWindows::sample,
+                    (loopback ? speakers : microphone)::timeOf);
             VirtualTime.advance(Duration.ofSeconds(2));
             result.put("before", recorder.right());
             change.run();

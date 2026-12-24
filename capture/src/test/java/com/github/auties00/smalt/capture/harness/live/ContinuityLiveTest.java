@@ -49,9 +49,10 @@ class ContinuityLiveTest {
     /** The runs of a case, of which only starved ones are followed by another. */
     private static final int RUNS = 3;
 
-    /** A way to open a session that hears what the player with the process id plays. */
+    /** A way to open a session that hears what the player plays; the other process plays nothing. */
     private interface Opening {
-        AudioCaptureSession open(LiveAudio cable, ProcessHandle player) throws CaptureException, InterruptedException;
+        AudioCaptureSession open(LiveAudio cable, ProcessHandle player, ProcessHandle other)
+                throws CaptureException, InterruptedException;
     }
 
     private record Path(Opening opening, int rate, int channels) {
@@ -63,18 +64,18 @@ class ContinuityLiveTest {
 
     private static List<Case<Path>> paths() {
         return List.of(
-                new Case<>("input", "shared", new Path((cable, _) -> AudioDevices.openCapture(cable.input(), options().build()),
+                new Case<>("input", "shared", new Path((cable, _, _) -> AudioDevices.openCapture(cable.input(), options().build()),
                         LiveAudio.RATE, 2)),
-                new Case<>("input", "voice-format", new Path((cable, _) -> AudioDevices.openCapture(cable.input(),
+                new Case<>("input", "voice-format", new Path((cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         AudioStreamOptions.builder().sampleRate(16_000).channels(1).build()), 16_000, 1)),
-                new Case<>("input", "exclusive", new Path((cable, _) -> AudioDevices.openCapture(cable.input(),
+                new Case<>("input", "exclusive", new Path((cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2)),
-                new Case<>("loopback", "device", new Path((cable, _) -> AudioDevices.openLoopback(cable.output(),
+                new Case<>("loopback", "device", new Path((cable, _, _) -> AudioDevices.openLoopback(cable.output(),
                         options().build()), LiveAudio.RATE, 2)),
-                new Case<>("process-loopback", "include", new Path((_, player) -> AudioDevices.openProcessLoopback(player,
+                new Case<>("process-loopback", "include", new Path((_, player, _) -> AudioDevices.openProcessLoopback(player,
                         ProcessLoopbackMode.INCLUDE_TREE, options().build()), LiveAudio.RATE, 2)),
-                new Case<>("process-loopback", "exclude", new Path((_, _) -> AudioDevices.openProcessLoopback(
-                        ProcessHandle.current(), ProcessLoopbackMode.EXCLUDE_TREE, options().build()), LiveAudio.RATE, 2)));
+                new Case<>("process-loopback", "exclude", new Path((_, _, other) -> AudioDevices.openProcessLoopback(
+                        other, ProcessLoopbackMode.EXCLUDE_TREE, options().build()), LiveAudio.RATE, 2)));
     }
 
     @TestFactory
@@ -114,7 +115,7 @@ class ContinuityLiveTest {
         var seed = 100 + attempt;
         var sound = LiveAudio.sound(seed, SECONDS + 5);
         try (var player = cable.player(sound); var second = cable.recorder(); var starvation = new Starvation();
-             var recording = new Recording(path.opening.open(cable, player.handle()))) {
+             var recording = new Recording(path.opening.open(cable, player.handle(), second.handle()))) {
             second.go();
             player.go();
             Thread.sleep(SECONDS * 1_000 + 500);
@@ -156,9 +157,8 @@ class ContinuityLiveTest {
             // the second channel stays its own, so that a recording of one channel only is told apart
             mixed[1][frame] = sound[1][frame];
         }
-        // both are cut well below half of the lower rate, where the filters of two resamplers differ
-        var cut = 0.3 * rate / LiveAudio.RATE;
-        var reference = Noise.resample(Noise.lowPass(mixed, cut), LiveAudio.RATE, rate);
+        // both are cut well below half of the lower rate, near which the filters of two resamplers differ
+        var reference = Noise.lowPass(Noise.resample(Noise.lowPass(mixed, 0.45 * rate / LiveAudio.RATE), LiveAudio.RATE, rate), 0.3);
         var filtered = Noise.lowPass(recording, 0.3);
         return new ContinuityMeter(reference, rate, MATCH, DECIBELS).aligned(filtered).judge(filtered);
     }

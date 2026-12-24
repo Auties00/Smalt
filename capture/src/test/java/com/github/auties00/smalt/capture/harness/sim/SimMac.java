@@ -295,7 +295,7 @@ public final class SimMac {
     }
 
     /** Returns when a device reaches a frame, never before it. */
-    private static long timeOf(Device device, long frame) {
+    public static long timeOf(Device device, long frame) {
         return VirtualTime.nanoTime() - VirtualTime.elapsed() + (frame * 1_000_000_000L + device.rate - 1) / device.rate;
     }
 

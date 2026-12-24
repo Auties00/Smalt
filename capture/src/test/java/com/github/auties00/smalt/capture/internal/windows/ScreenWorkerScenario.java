@@ -113,12 +113,14 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
                         continue;
                     }
                     var number = frame.picture().y()[0] & 0xFF | (frame.picture().u()[0] & 0xFF) << 8;
+                    // a picture that comes again is old by right
+                    var fresh = numbers.isEmpty() || numbers.getLast() != number;
                     numbers.add(number);
                     if (frame.timestampMicros() <= stamp) {
                         failures.add("time stood still");
                     }
                     stamp = frame.timestampMicros();
-                    if (number < painted.size() && ends[0] == 0) {
+                    if (fresh && number < painted.size() && ends[0] == 0) {
                         latest[0] = Math.max(latest[0], VirtualTime.elapsed() / 1_000 - painted.get(number));
                         result.putIfAbsent("firstStamp", Math.abs(painted.get(number) - opened - stamp));
                     }

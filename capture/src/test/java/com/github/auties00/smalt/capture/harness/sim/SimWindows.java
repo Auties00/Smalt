@@ -68,12 +68,18 @@ public final class SimWindows {
             return clients.stream().flatMap(client -> client.played.stream()).toList();
         }
 
+        /** Returns when its first running stream records a frame. */
+        public long timeOf(long frame) {
+            return clients.stream().filter(client -> client.starts > 0).findFirst().orElseThrow().startedNanos
+                   + frame * 1_000_000_000L / RATE;
+        }
+
         /** {@return the times its clients were started} */
         public int starts() {
             return clients.stream().mapToInt(client -> client.starts).sum();
         }
 
-        /** Loses frames below the application: the next packet does not follow the last one. */
+        /** Loses the packets of the next frames, a multiple of 480: the first one after them does not follow the last. */
         public void lose(int frames) {
             clients.forEach(client -> client.lost += frames);
         }
@@ -88,6 +94,7 @@ public final class SimWindows {
         private int starts;
         private int failure;
         private int lost;
+        private boolean glitch;
         private long position;
         private long startedNanos;
         private final ArrayDeque<Packet> packets = new ArrayDeque<>();
@@ -404,8 +411,14 @@ public final class SimWindows {
             if (!client.running || client.failure != 0) {
                 return;
             }
+            if (client.lost > 0) {
+                client.lost -= PACKET;
+                client.position += PACKET;
+                client.glitch = true;
+                cycle(client);
+                return;
+            }
             // a loopback client of a render endpoint records what it plays, here the same known sound
-            client.position += client.lost;
             var samples = MEMORY.allocate(JAVA_FLOAT, (long) PACKET * client.channels);
             for (var i = 0; i < PACKET; i++) {
                 for (var channel = 0; channel < client.channels; channel++) {
@@ -413,10 +426,10 @@ public final class SimWindows {
                 }
             }
             synchronized (client) {
-                client.packets.add(new Packet(samples, client.lost > 0 ? DATA_DISCONTINUITY : 0, client.position,
+                client.packets.add(new Packet(samples, client.glitch ? DATA_DISCONTINUITY : 0, client.position,
                         (VirtualTime.nanoTime() - PACKET * 1_000_000_000L / RATE) / 100));
             }
-            client.lost = 0;
+            client.glitch = false;
             client.position += PACKET;
             signal(client.event);
             cycle(client);

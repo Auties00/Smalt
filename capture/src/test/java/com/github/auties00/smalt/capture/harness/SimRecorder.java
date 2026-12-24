@@ -20,6 +20,12 @@ final class SimRecorder {
         float sample(long frame, int channel);
     }
 
+    /** Tells when the device recorded a frame, on the clock of the world. */
+    @FunctionalInterface
+    interface Clock {
+        long nanos(long frame);
+    }
+
     /** How far ahead of the last frame a frame is looked for, in frames: ten seconds. */
     private static final int SEARCH = 480_000;
 
@@ -45,6 +51,9 @@ final class SimRecorder {
 
     private long wrong;
 
+    /** The searches in a row that found nothing. */
+    private int misses;
+
     /** The frames that are not silent, whatever they are, and when the last one came. */
     private long heard;
 
@@ -61,11 +70,24 @@ final class SimRecorder {
 
     private double stampError;
 
+    private final Clock clock;
+
+    /** The largest difference between the age the session gives a frame and the true one, in microseconds. */
+    private long delayError;
+
     private long firstFrame = -1;
 
     private long overruns;
 
-    SimRecorder(AudioCaptureSession session, Sound sound) {
+    /**
+     * Starts reading.
+     *
+     * @param session the session
+     * @param sound the sound of the world
+     * @param clock when the device recorded it, or {@code null} to leave the delay unjudged
+     */
+    SimRecorder(AudioCaptureSession session, Sound sound, Clock clock) {
+        this.clock = clock;
         this.session = session;
         this.sound = sound;
         Thread.ofPlatform().daemon().name("recorder").start(this::read);
@@ -82,7 +104,7 @@ final class SimRecorder {
                     ended = true;
                     return;
                 }
-                take(part, count, channels, session.timestampMicros());
+                take(part, count, channels, session.timestampMicros(), session.delayMicros());
             } catch (CaptureException failure) {
                 failures.add(failure.getClass().getSimpleName());
             } catch (InterruptedException impossible) {
@@ -91,7 +113,7 @@ final class SimRecorder {
         }
     }
 
-    private synchronized void take(float[] part, int count, int channels, long stamp) {
+    private synchronized void take(float[] part, int count, int channels, long stamp, long delay) {
         frames += count;
         var before = next;
         for (var frame = 0; frame < count; frame++) {
@@ -115,10 +137,14 @@ final class SimRecorder {
             }
             var found = search();
             if (found < 0) {
-                if (pending.removeFirst()[0] == 0) {
+                if (pending.getFirst()[0] == 0) {
+                    pending.removeFirst();
                     silent++;
                 } else {
-                    wrong++;
+                    // a sound that is not the world's, such as one at another rate, is not searched frame by frame
+                    var dropped = Math.min(pending.size(), ++misses < 20 ? 1 : 4_800);
+                    pending.subList(0, dropped).clear();
+                    wrong += dropped;
                 }
                 continue;
             }
@@ -129,8 +155,13 @@ final class SimRecorder {
                 firstFrame = found;
             }
             next = found;
+            misses = 0;
         }
         if (before >= 0 && firstFrame >= 0 && pending.isEmpty()) {
+            if (clock != null) {
+                var age = (VirtualTime.nanoTime() - clock.nanos(next - count)) / 1_000;
+                delayError = Math.max(delayError, Math.abs(delay - age));
+            }
             // the time of the first frame read, against its place in the sound
             var expected = (next - count) * 1_000_000.0 / session.sampleRate();
             if (Double.isNaN(offset)) {
@@ -194,6 +225,7 @@ final class SimRecorder {
         result.put("lost", lost);
         result.put("overruns", overruns);
         result.put("stampErrorMicros", (long) stampError);
+        result.put("delayErrorMicros", delayError);
         result.put("quietMillis", heardNanos < 0 ? -1L : (VirtualTime.nanoTime() - heardNanos) / 1_000_000);
         result.put("failures", List.copyOf(failures));
         result.put("ended", ended);

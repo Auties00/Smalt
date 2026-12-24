@@ -111,23 +111,25 @@ public final class ContinuityMeter {
         if (lag == Long.MIN_VALUE) {
             return this;
         }
-        var best = this;
-        var most = correlation(recording[0], at, sound[0], at + lag, length);
-        for (var step = -7; step <= 7; step++) {
-            if (step == 0) {
-                continue;
-            }
-            var from = (int) Math.max(0, at + lag - 64);
-            var part = Arrays.copyOfRange(sound[0], from, Math.min(sound[0].length, (int) (at + lag + length + 64)));
-            var found = correlation(recording[0], at, Noise.delayed(part, step / 8.0), at + lag - from, length);
-            if (found > most) {
-                most = found;
-                var fraction = step / 8.0;
-                var moved = Arrays.stream(sound).map(channel -> Noise.delayed(channel, fraction)).toArray(float[][]::new);
-                best = new ContinuityMeter(moved, block * 100, match, tolerance);
+        var from = (int) Math.max(0, at + lag - 64);
+        var part = Arrays.copyOfRange(sound[0], from, (int) Math.min(sound[0].length, at + lag + length + 64));
+        // to an eighth of a frame first, then to a sixty-fourth of the best
+        var fraction = 0.0;
+        for (var step : new double[]{1 / 8.0, 1 / 64.0}) {
+            var middle = fraction;
+            var most = -1.0;
+            for (var index = -8; index <= 8; index++) {
+                var tried = middle + index * step;
+                var found = correlation(recording[0], at, Noise.delayed(part, tried), at + lag - from, length);
+                if (found > most) {
+                    most = found;
+                    fraction = tried;
+                }
             }
         }
-        return best;
+        var shift = fraction;
+        return new ContinuityMeter(Arrays.stream(sound).map(channel -> Noise.delayed(channel, shift)).toArray(float[][]::new),
+                block * 100, match, tolerance);
     }
 
     /**

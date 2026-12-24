@@ -110,7 +110,7 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
         player.gate = frame -> (frame + numbers[3]) % period < on || frame / 48_000 % 8 == 0;
         player.playing = true;
         try (var session = backend.openLoopback(backend.defaultOutput().orElseThrow(), options)) {
-            var recorder = new SimRecorder(session, this::tapped);
+            var recorder = new SimRecorder(session, this::tapped, null);
             VirtualTime.advance(Duration.ofSeconds(60));
             recorder.report(result);
             result.put("rebuilds", SimMac.tapsCreated - 1);
@@ -137,14 +137,14 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
         // what is left out is a process that plays nothing
         var process = mode == ProcessLoopbackMode.INCLUDE_TREE ? PLAYER : PLAYER + 1;
         try (var session = backend.openProcessLoopback(process, mode, STEREO)) {
-            changed(new SimRecorder(session, this::tapped), change);
+            changed(new SimRecorder(session, this::tapped, null), change);
         }
     }
 
     private void late() throws CaptureException, InterruptedException {
         try (var session = backend.openProcessLoopback(PLAYER + 2, ProcessLoopbackMode.INCLUDE_TREE, STEREO)) {
             changed(new SimRecorder(session, (frame, channel) -> channel == 0 ? started.sample(frame)
-                    : -started.sample(frame) / 2), () -> {
+                    : -started.sample(frame) / 2, null), () -> {
                 started = SimMac.addApp(PLAYER + 2, 0.3);
                 started.playing = true;
             });
@@ -156,13 +156,14 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
     private void loopback(Runnable change) throws CaptureException, InterruptedException {
         player.playing = true;
         try (var session = backend.openLoopback(backend.defaultOutput().orElseThrow(), STEREO)) {
-            changed(new SimRecorder(session, this::tapped), change);
+            changed(new SimRecorder(session, this::tapped, frame -> SimMac.timeOf(speakers, frame)), change);
         }
     }
 
     private void capture(Runnable change) throws CaptureException, InterruptedException {
         try (var session = backend.openCapture(backend.defaultInput().orElseThrow(), STEREO)) {
-            changed(new SimRecorder(session, (frame, channel) -> recorded(microphone, frame, channel)), change);
+            changed(new SimRecorder(session, (frame, channel) -> recorded(microphone, frame, channel),
+                    frame -> SimMac.timeOf(microphone, frame)), change);
         }
     }
 
@@ -187,7 +188,7 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
         SimMac.permission = 2;
         player.playing = true;
         try (var session = backend.openLoopback(backend.defaultOutput().orElseThrow(), STEREO)) {
-            var recorder = new SimRecorder(session, this::tapped);
+            var recorder = new SimRecorder(session, this::tapped, null);
             VirtualTime.advance(Duration.ofSeconds(60));
             result.put("waited", !recorder.over());
             SimMac.permission = 1;
@@ -294,7 +295,7 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
             });
             var sound = (SimRecorder.Sound) (frame, channel) -> channel == 0 ? (frame + 1) / 1_048_576f
                     : -(frame + 1) / 1_048_576f / 2;
-            var recorder = new SimRecorder(session, sound);
+            var recorder = new SimRecorder(session, sound, null);
             VirtualTime.advance(Duration.ofSeconds(3));
             result.put("before", recorder.right());
             // cut short without a jump of the time, so that only the loopback can notice

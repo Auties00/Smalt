@@ -200,7 +200,7 @@ class PictureLiveTest {
         });
     }
 
-    private record Region(Way way, int x, int y, int width, int height) {
+    private record Region(Way way, boolean screen, int x, int y, int width, int height) {
     }
 
     @TestFactory
@@ -210,18 +210,18 @@ class PictureLiveTest {
         for (var way : ways()) {
             for (var region : new int[][]{{0, 0, 64, 48}, {13, 7, 64, 48}, {130, 45, 66, 50}}) {
                 cases.add(new Case<>(way.format(), way.name() + "-" + region[0] + "-" + region[1],
-                        new Region(way.input(), region[0], region[1], region[2], region[3])));
+                        new Region(way.input(), way.format().equals("screen"), region[0], region[1], region[2], region[3])));
             }
         }
         return Check.of(PictureLiveTest.class).cases("region", cases, (region, run) -> {
             try (var fixture = window()) {
                 var window = fixture.find();
-                // the window as a part of it: the way of a screen adds the window's place
+                // a screen is asked for a part of itself, at the place of the part of the window
                 var part = new CaptureDevice.Window(window.id(), window.name(), window.application(), window.x() + region.x,
                         window.y() + ClockWindow.FIELD_Y + region.y, region.width, region.height);
                 var options = ScreenCaptureOptions.builder().frameRate(RATE).cursor(false)
                         .region(region.x, ClockWindow.FIELD_Y + region.y, region.width, region.height);
-                try (var session = region.way.open(part, options)) {
+                try (var session = region.way.open(region.screen ? part : window, options)) {
                     session.read();
                     var frame = session.read();
                     var place = ClockWindow.place(ClockWindow.luma(frame.picture()), region.width, region.x, region.y);
