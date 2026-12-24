@@ -263,7 +263,8 @@ final class VideoRules {
             tally.expect("times.marked", false, () -> message);
             return;
         }
-        var first = fault.late() && honest ? video.packets.get(video.frames.get(ours.getFirst()).packet()).unit() : null;
+        var first = fault.late() && honest
+                ? video.packets.get(video.frames.get(ours.getFirst()).packet()).unit() : null;
         if (first != null && first.intra() && first.start() == AccessUnits.Start.NONE) {
             // Smalt starts at an I picture the stream promises nothing about, and marks what goes wrong after it
             tally.expect("times.intra-start", false, () -> message);
