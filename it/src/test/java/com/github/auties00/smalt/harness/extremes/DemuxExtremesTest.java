@@ -48,6 +48,10 @@ class DemuxExtremesTest {
                     continue;
                 }
                 for (var timing : Timing.all()) {
+                    if (timing.start() < 0 && (format == ContainerFormat.MATROSKA || format == ContainerFormat.OGG)) {
+                        // these have no time before zero: ffmpeg writes a file that says something else
+                        continue;
+                    }
                     cases.add(new Case<>(container + "/" + kind.name().toLowerCase(Locale.ROOT), timing.name(),
                             new Input(format, kind, recipe(container, kind, timing))));
                 }

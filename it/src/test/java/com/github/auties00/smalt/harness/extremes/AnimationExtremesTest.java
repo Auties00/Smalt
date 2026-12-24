@@ -53,7 +53,7 @@ class AnimationExtremesTest {
 
     private static final long UNSIGNED = 4_294_967_295L;
 
-    /** The shortest duration ffmpeg's APNG reader takes as it is: it plays none at 15 frames a second. */
+    /** Far more than what the APNG writer rounds to zero, in microseconds. */
     private static final long MILLISECOND = 1000;
 
     /** The duration from which ffmpeg's APNG reader, which counts in 10 us, overflows 32 bits. */
@@ -168,8 +168,11 @@ class AnimationExtremesTest {
         }
         run.expect("empty-file", Files.size(file) > 0, "finish() leaves an empty file");
         compare(run, "smalt", format, accepted, smalt(file));
-        if (format.format() != ImageFormat.PNG || (Collections.max(accepted) < OVERFLOW
-                && Collections.min(accepted) >= MILLISECOND)) {
+        // a delay of zero is no duration for ffmpeg's readers of GIF and APNG, which put the usual one there
+        var shortest = format.format() == ImageFormat.GIF ? format.tick() : format.format() == ImageFormat.PNG
+                ? MILLISECOND : 0;
+        if (Collections.min(accepted) >= shortest && (format.format() != ImageFormat.PNG || Collections.max(accepted)
+                < OVERFLOW)) {
             compare(run, "judge", format, accepted, judge(run, format, Collections.max(accepted), file));
         } else {
             run.measure("judge", "ffmpeg makes up a duration for this value");
@@ -194,11 +197,8 @@ class AnimationExtremesTest {
             var text = new String(run.judge(Oracle.Tool.WEBPMUX, "-info", file.toString()), StandardCharsets.UTF_8);
             return WEBP_FRAME.matcher(text).results().map(line -> Long.parseLong(line.group(1)) * 1000).toList();
         }
-        // the packets of JPEG XL are not its frames, and the GIF reader otherwise plays short delays slower, as browsers do
-        var gif = format.format() == ImageFormat.GIF ? List.of("-min_delay", "0",
-                "-default_delay", "0") : List.<String>of();
-        var durations = micros(Reader.ffprobe(run, file, "v", format.format() == ImageFormat.JXL ? "frame" : "packet",
-                gif));
+        // the packets of JPEG XL are not its frames
+        var durations = micros(Reader.ffprobe(run, file, "v", format.format() == ImageFormat.JXL ? "frame" : "packet"));
         if (format.longest() == UNSIGNED && longest > Integer.MAX_VALUE) {
             // ffprobe takes a duration above 2^31 for a negative one and makes it 1; MP4Box does not
             durations = micros(Reader.mp4box(run, file));

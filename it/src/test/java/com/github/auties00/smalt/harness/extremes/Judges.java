@@ -130,9 +130,8 @@ final class Judges {
             return;
         }
         var disputes = new ArrayList<>(wrong(container, theirs, smalt, ffprobe.tick()));
-        if (smalt.times().size() != ffprobe.times().size()) {
-            disputes.add(new Wrong("count", smalt.times().size() + " packets, not " + ffprobe.times().size()));
-        }
+        run.expect("smalt.count", smalt.times().size() == ffprobe.times().size(), smalt.times().size()
+                + " packets, not " + ffprobe.times().size());
         if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
             var third = Reader.mp4box(run, file);
             var alone = wrong(container, third.times(), smalt, third.tick()).stream().map(Wrong::rule).toList();

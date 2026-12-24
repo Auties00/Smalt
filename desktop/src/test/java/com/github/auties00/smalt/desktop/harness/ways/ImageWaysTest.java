@@ -96,17 +96,23 @@ class ImageWaysTest {
         var inside = 0L;
         var edge = 0L;
         var edges = 0L;
+        var largest = 0;
         for (var y = 0; y < part.getHeight(); y++) {
             for (var x = 0; x < part.getWidth(); x++) {
                 var outer = Math.min(Math.min(x, y), Math.min(part.getWidth() - 1 - x, part.getHeight() - 1 - y)) < EDGE;
                 var differs = part.getRGB(x, y) != whole.getRGB(region.x + x, region.y + y) ? 1 : 0;
                 inside += outer ? 0 : differs;
+                for (var shift = 0; !outer && shift < 24; shift += 8) {
+                    largest = Math.max(largest, Math.abs((part.getRGB(x, y) >> shift & 0xFF)
+                            - (whole.getRGB(region.x + x, region.y + y) >> shift & 0xFF)));
+                }
                 edge += outer ? differs : 0;
                 edges += outer ? 1 : 0;
             }
         }
         run.measure("edge.pixels", edges);
-        run.expect("inside", inside == 0, inside + " pixels away from the edge differ from the whole picture");
+        run.expect("inside", inside == 0, inside + " pixels away from the edge differ from the whole picture, by"
+                + " up to " + largest + " of 255");
         run.atMost("edge", edge, 0, "a region is a part of the picture");
     }
 

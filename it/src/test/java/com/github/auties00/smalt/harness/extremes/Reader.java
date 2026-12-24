@@ -60,7 +60,7 @@ final class Reader {
 
     /** Reads the stream of a kind with the most packets with ffprobe; {@code null} when it finds none. */
     static Times ffprobe(CaseRun run, Path file, TrackKind kind) throws Exception {
-        return ffprobe(run, file, kind == TrackKind.VIDEO ? "v" : "a", "packet", List.of());
+        return ffprobe(run, file, kind == TrackKind.VIDEO ? "v" : "a", "packet");
     }
 
     /**
@@ -68,13 +68,10 @@ final class Reader {
      *
      * @param letter {@code v} or {@code a}
      * @param entry {@code packet} or {@code frame}
-     * @param options options of the demuxer
      */
-    static Times ffprobe(CaseRun run, Path file, String letter, String entry, List<String> options) throws Exception {
-        var arguments = new ArrayList<>(options);
-        arguments.addAll(List.of("-v", "error", "-of", "json", "-select_streams", letter, "-show_entries",
-                "stream=index,time_base:" + entry + "=stream_index,pts,duration", file.toString()));
-        var answer = run.judgeJson(Oracle.Tool.FFPROBE, arguments.toArray(String[]::new));
+    static Times ffprobe(CaseRun run, Path file, String letter, String entry) throws Exception {
+        var answer = run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-select_streams", letter,
+                "-show_entries", "stream=index,time_base:" + entry + "=stream_index,pts,duration", file.toString());
         Times longest = null;
         for (var stream : Json.list(answer, "streams")) {
             var fraction = Json.at(stream, "time_base").toString().split("/");
