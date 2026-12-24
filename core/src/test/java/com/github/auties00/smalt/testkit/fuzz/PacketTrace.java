@@ -193,7 +193,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
     /**
      * Tells how the place a track restarts at after a seek differs from the last key frame at or before the time, or
      * returns an empty text. It may be a later one when all packets in between end by the time, and one of a track of
-     * cues an earlier one, whose text is still shown. A tick and a microsecond of rounding are allowed.
+     * cues an earlier one, whose text is still shown.
      */
     private String misplaced(int trackId, List<Packet> sequence, int start, long micros) {
         if (keyTimes(sequence) == null || !complete && sequence.stream().noneMatch(packet -> after(packet, micros))) {
@@ -230,9 +230,12 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         return last;
     }
 
-    /** Returns whether a packet starts after a time by more than the rounding of a tick and a microsecond. */
+    /**
+     * Returns whether a packet starts after a time by more than the rounding of a microsecond. A tick is no rounding: in
+     * a time base of one picture it is a whole picture.
+     */
     private boolean after(Packet packet, long micros) {
-        return packet.pts() != Packet.NO_TIMESTAMP && time(packet, packet.pts() - 1) - 1 > micros;
+        return packet.pts() != Packet.NO_TIMESTAMP && time(packet, packet.pts()) - 1 > micros;
     }
 
     /**
