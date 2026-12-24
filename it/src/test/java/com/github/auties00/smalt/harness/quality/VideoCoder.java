@@ -42,11 +42,11 @@ import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.function.Function;
 
 /**
  * One speed of an encoder and the speed of the reference encoder it is compared with. Both write raw streams, IVF or
@@ -59,13 +59,13 @@ import java.util.concurrent.Future;
  * @param qualities the settings of Smalt's encoder at a constant quality, finest first
  * @param references the settings of the reference encoder at a constant quality, finest first
  * @param engine makes Smalt's encoder
- * @param reference returns the ffmpeg options of the reference encoder at a quality
+ * @param reference returns the ffmpeg options of the reference encoder
  */
 record VideoCoder(String codec, String speed, String extension, String decoder, List<Integer> qualities,
                   List<Integer> references, Engine engine,
-                  Throwing.Function<Integer, List<String>> reference) {
-    /** The threads of Smalt's encoders, whose output does not depend on them: the encodes run side by side instead. */
-    private static final int THREADS = 1;
+                  Function<Aim, List<String>> reference) {
+    /** The threads of an encode that runs alone; the output does not depend on them. */
+    private static final int THREADS = 4;
 
     /** Longer than any clip: the key frames are those the encoders choose. */
     private static final int NO_KEYFRAMES = 600;
@@ -75,6 +75,11 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
 
     /** What an encode aims for. */
     sealed interface Aim {
+        /** {@return the threads of the encoder: several qualities are coded side by side} */
+        default int threads() {
+            return this instanceof Quality ? 1 : THREADS;
+        }
+
         /** A constant quality, in the encoder's own scale. */
         record Quality(int value) implements Aim {
         }
@@ -119,7 +124,7 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
         return new VideoCoder("h264", name(speed), "h264", "h264", List.of(20, 26, 32, 38), List.of(20, 26, 32, 38),
                 (clip, aim) -> {
             var options = H264EncoderOptions.forFile().toBuilder().profile(H264Profile.HIGH).speed(speed)
-                    .psychovisualStrength(0).keyframeInterval(NO_KEYFRAMES).color(Clips.COLOR).threads(THREADS)
+                    .psychovisualStrength(0).keyframeInterval(NO_KEYFRAMES).color(Clips.COLOR).threads(aim.threads())
                     .packetFormat(H264PacketFormat.ANNEX_B);
             switch (aim) {
                 case Aim.Quality quality -> options.rateControl(H264RateControl.CONSTANT_QUALITY)
@@ -134,15 +139,15 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
                 }
             }
             return new H264Encoder(Clips.WIDTH, Clips.HEIGHT, options.build());
-        }, quality -> List.of("-c:v", "libx264", "-preset", preset, "-tune", "ssim", "-crf", quality.toString(), "-g",
-                Integer.toString(NO_KEYFRAMES), "-threads", "1", "-bsf:v", "filter_units=remove_types=6"));
+        }, aim -> options(aim, "libx264", quality -> List.of("-crf", quality), "-preset", preset, "-tune", "ssim",
+                "-bsf:v", "filter_units=remove_types=6"));
     }
 
     private static VideoCoder hevc(HevcEncoderSpeed speed, String preset) {
         return new VideoCoder("hevc", name(speed), "hevc", "hevc", List.of(20, 26, 32, 38), List.of(20, 26, 32, 38),
                 (clip, aim) -> {
             var options = HevcEncoderOptions.forFile().toBuilder().speed(speed).keyframeInterval(NO_KEYFRAMES)
-                    .color(Clips.COLOR).threads(THREADS).packetFormat(HevcPacketFormat.ANNEX_B);
+                    .color(Clips.COLOR).threads(aim.threads()).packetFormat(HevcPacketFormat.ANNEX_B);
             switch (aim) {
                 case Aim.Quality quality -> options.rateControl(HevcRateControl.CONSTANT_QUALITY)
                         .quality(quality.value());
@@ -156,7 +161,7 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
                 }
             }
             return new HevcEncoder(Clips.WIDTH, Clips.HEIGHT, options.build());
-        }, quality -> List.of("-c:v", "libx265", "-preset", preset, "-tune", "ssim", "-crf", quality.toString(),
+        }, aim -> options(aim, "libx265", quality -> List.of("-crf", quality), "-preset", preset, "-tune", "ssim",
                 "-x265-params", "keyint=" + NO_KEYFRAMES + ":info=0:pools=none:frame-threads=1:log-level=error"));
     }
 
@@ -167,7 +172,7 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
             var options = (switch (aim) {
                 case Aim.Quality quality -> Av1EncoderOptions.ofQuality(quality.value());
                 case Aim.Bitrate bitrate -> Av1EncoderOptions.ofBitrate(bitrate.bits());
-            }).toBuilder().speed(speed).color(Clips.COLOR).threads(THREADS);
+            }).toBuilder().speed(speed).color(Clips.COLOR).threads(aim.threads());
             if (aim instanceof Aim.Bitrate bitrate && bitrate.twoPass()) {
                 var pass = new Av1FirstPass(Clips.WIDTH, Clips.HEIGHT, options.build());
                 for (var picture : clip) {
@@ -176,27 +181,26 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
                 options.firstPassStatistics(pass.statistics());
             }
             return new Av1Encoder(Clips.WIDTH, Clips.HEIGHT, options.build());
-        }, quality -> List.of("-c:v", "libaom-av1", "-cpu-used", Integer.toString(speed.level(
-                Av1EncoderUsage.GOOD_QUALITY)), "-crf", quality.toString(), "-b:v", "0", "-g",
-                Integer.toString(NO_KEYFRAMES), "-threads", "1"));
+        }, aim -> options(aim, "libaom-av1", quality -> List.of("-crf", quality, "-b:v", "0"), "-cpu-used",
+                Integer.toString(speed.level(Av1EncoderUsage.GOOD_QUALITY))));
     }
 
     private static VideoCoder vp9(Vp9EncoderSpeed speed) {
+        // both after a first pass: with one pass libvpx is a weak reference, 15 to 25% behind itself with two
         return new VideoCoder("vp9", name(speed), "ivf", "libvpx-vp9", List.of(15, 25, 35, 45),
                 List.of(15, 25, 35, 45), (clip, aim) -> {
             var options = (switch (aim) {
                 case Aim.Quality quality -> Vp9EncoderOptions.ofQuality(quality.value());
                 case Aim.Bitrate bitrate -> Vp9EncoderOptions.ofBitrate(bitrate.bits());
-            }).toBuilder().speed(speed).keyframeInterval(NO_KEYFRAMES).color(Clips.COLOR).threads(THREADS);
-            if (aim instanceof Aim.Bitrate bitrate && bitrate.twoPass()) {
+            }).toBuilder().speed(speed).keyframeInterval(NO_KEYFRAMES).color(Clips.COLOR).threads(aim.threads());
+            if (!(aim instanceof Aim.Bitrate bitrate) || bitrate.twoPass()) {
                 var pass = new Vp9FirstPass(Clips.WIDTH, Clips.HEIGHT, options.build());
                 feed(clip, pass::add);
                 options.firstPassStats(pass.finish());
             }
             return new Vp9Encoder(Clips.WIDTH, Clips.HEIGHT, options.build());
-        }, quality -> List.of("-c:v", "libvpx-vp9", "-deadline", "good", "-cpu-used", Integer.toString(speed.level()),
-                "-crf", quality.toString(), "-b:v", "0", "-g", Integer.toString(NO_KEYFRAMES), "-lag-in-frames", "25",
-                "-auto-alt-ref", "1", "-threads", "1"));
+        }, aim -> options(aim, "libvpx-vp9", quality -> List.of("-crf", quality, "-b:v", "0"), "-deadline", "good",
+                "-cpu-used", Integer.toString(speed.level()), "-lag-in-frames", "25", "-auto-alt-ref", "1"));
     }
 
     private static VideoCoder vp8(Vp8EncoderSpeed speed) {
@@ -204,7 +208,7 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
         return new VideoCoder("vp8", name(speed), "ivf", "libvpx", List.of(8, 20, 32, 44), List.of(8, 20, 32, 44),
                 (clip, aim) -> {
             var options = Vp8EncoderOptions.ofBitrate(aim instanceof Aim.Bitrate bitrate ? bitrate.bits() : 1_000_000)
-                    .toBuilder().speed(speed).keyframeInterval(NO_KEYFRAMES).threads(THREADS);
+                    .toBuilder().speed(speed).keyframeInterval(NO_KEYFRAMES).threads(aim.threads());
             switch (aim) {
                 case Aim.Quality quality -> options.quantizers(quality.value(), quality.value());
                 case Aim.Bitrate bitrate -> {
@@ -216,9 +220,23 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
                 }
             }
             return new Vp8Encoder(Clips.WIDTH, Clips.HEIGHT, options.build());
-        }, quality -> List.of("-c:v", "libvpx", "-deadline", "good", "-cpu-used", speed.name().substring(6), "-b:v",
-                "1M", "-qmin", quality.toString(), "-qmax", quality.toString(), "-g", Integer.toString(NO_KEYFRAMES),
-                "-lag-in-frames", "25", "-auto-alt-ref", "1", "-threads", "1"));
+        }, aim -> options(aim, "libvpx", quality -> List.of("-b:v", "1M", "-qmin", quality, "-qmax", quality),
+                "-deadline", "good", "-cpu-used", speed.name().substring(6), "-lag-in-frames", "25", "-auto-alt-ref",
+                "1"));
+    }
+
+    /** Returns the options of a reference encoder for an aim, with those every one of them takes. */
+    private static List<String> options(Aim aim, String encoder, Function<String, List<String>> quality,
+                                        String... others) {
+        var options = new ArrayList<>(List.of("-c:v", encoder, "-g", Integer.toString(NO_KEYFRAMES), "-threads", "1"));
+        options.addAll(switch (aim) {
+            case Aim.Quality value -> quality.apply(Integer.toString(value.value()));
+            // the buffer of one second at twice the bitrate that Smalt's encoders have for a file
+            case Aim.Bitrate bitrate -> List.of("-b:v", Integer.toString(bitrate.bits()), "-maxrate",
+                    Integer.toString(2 * bitrate.bits()), "-bufsize", Integer.toString(2 * bitrate.bits()));
+        });
+        options.addAll(List.of(others));
+        return options;
     }
 
     private static String name(Enum<?> speed) {
@@ -229,30 +247,6 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
         for (var i = 0; i < clip.size(); i++) {
             sink.accept(new VideoFrame(clip.get(i), (long) i * TICKS, TICKS, false));
         }
-    }
-
-    /** Encodes a clip with Smalt once for each aim, side by side, and returns the streams in that order. */
-    List<Path> encode(List<YuvPicture> clip, List<? extends Aim> aims) throws Exception {
-        var directory = Scratch.directory("quality");
-        var streams = new ArrayList<Path>();
-        for (var i = 0; i < aims.size(); i++) {
-            streams.add(directory.resolve("stream-" + i + "." + extension));
-        }
-        try (var threads = Executors.newFixedThreadPool(aims.size())) {
-            var encodes = new ArrayList<Future<?>>();
-            for (var i = 0; i < aims.size(); i++) {
-                var aim = aims.get(i);
-                var stream = streams.get(i);
-                encodes.add(threads.submit(() -> {
-                    encode(clip, aim, stream);
-                    return null;
-                }));
-            }
-            for (var encode : encodes) {
-                encode.get();
-            }
-        }
-        return streams;
     }
 
     /** Encodes a clip with Smalt and writes the stream. */
@@ -281,10 +275,24 @@ record VideoCoder(String codec, String speed, String extension, String decoder, 
         Files.write(output, stream.toByteArray());
     }
 
-    /** Returns the stream of the reference encoder. */
-    Recipe reference(Recipe clip, int quality) throws Exception {
+    /** Returns the stream of the reference encoder; a bitrate it codes in one pass. */
+    Recipe reference(Recipe clip, Aim aim) {
+        var options = reference.apply(aim);
+        if (codec.equals("vp9") && aim instanceof Aim.Quality) {
+            // two runs with a file between them, which a recipe of one command cannot name
+            return Recipe.java("two passes " + options, extension, List.of(clip), (inputs, output) -> {
+                var log = Scratch.directory("quality").resolve("first-pass").toString();
+                for (var pass = 1; pass <= 2; pass++) {
+                    var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-i", inputs.getFirst().toString()));
+                    arguments.addAll(options);
+                    arguments.addAll(List.of("-pass", Integer.toString(pass), "-passlogfile", log, "-fflags",
+                            "+bitexact", "-f", "ivf", output.toString()));
+                    Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(5), arguments);
+                }
+            });
+        }
         var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-i", "{0}"));
-        arguments.addAll(reference.apply(quality));
+        arguments.addAll(options);
         arguments.addAll(List.of("-fflags", "+bitexact", "{out}"));
         return Recipe.tool(Oracle.Tool.FFMPEG, extension, List.of(clip), arguments.toArray(String[]::new));
     }

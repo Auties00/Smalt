@@ -2,6 +2,7 @@ package com.github.auties00.smalt.harness.quality;
 
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
@@ -16,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
@@ -41,8 +43,9 @@ class VideoQualityTest {
     /** What a second pass, which knows the clip, may miss its bitrate by. */
     private static final double SECOND_PASS = 0.05;
 
-    /** The bitrates of the rate control cases in bits per second: about 0.1 and 0.25 bits a pixel. */
-    private static final List<Integer> BITRATES = List.of(200_000, 500_000);
+    /** The bitrates of the rate control cases in bits per second: about 0.09 and 0.22 bits a pixel. */
+    private static final int LOW = 200_000;
+    private static final int HIGH = 500_000;
 
     private record Input(VideoCoder coder, String id, Recipe clip) {
     }
@@ -74,15 +77,20 @@ class VideoQualityTest {
             }
         }
         return Check.of(VideoQualityTest.class).cases("video", cases, (input, run) -> {
+            var coder = input.coder;
             var source = Corpus.file(input.clip);
-            var ours = new ArrayList<Curve.Point>();
             var clip = Clips.frames(source);
-            for (var stream : input.coder.encode(clip, input.coder.qualities().stream().map(VideoCoder.Aim.Quality::new)
-                    .toList())) {
-                ours.add(point(input.coder, stream, source, clip.size(), run));
+            var ours = SideBySide.map(coder.qualities(), quality -> {
+                var stream = stream(coder, "q" + quality);
+                coder.encode(clip, new VideoCoder.Aim.Quality(quality), stream);
+                return point(coder, stream, source, clip.size(), run);
+            });
+            var references = new ArrayList<Path>();
+            for (var quality : coder.references()) {
+                references.add(Corpus.file(coder.reference(input.clip, new VideoCoder.Aim.Quality(quality))));
             }
-            Rules.rates(run, input.id, new Curve(ours), reference(input.coder, input.clip,
-                    input.coder.references(), clip.size(), run), "psnr", "ssim");
+            var theirs = SideBySide.map(references, stream -> point(coder, stream, source, clip.size(), run));
+            Rules.rates(run, input.id, new Curve(ours), new Curve(theirs), "psnr", "ssim");
         });
     }
 
@@ -90,16 +98,22 @@ class VideoQualityTest {
     @DisplayName("at a bitrate, no part of a mixed clip falls far behind while bits are left")
     Stream<DynamicTest> bitrates() throws Exception {
         var cases = new ArrayList<Case<Rate>>();
+        var codecs = new HashSet<String>();
         for (var coder : VideoCoder.all()) {
-            for (var bitrate : BITRATES) {
-                for (var twoPass : new boolean[]{false, true}) {
-                    var name = bitrate / 1000 + "k-" + (twoPass ? "two-pass" : "one-pass");
-                    cases.add(new Case<>(coder.format(), name, new Rate(coder, "bitrate:" + coder.format() + "/" + name,
-                            new VideoCoder.Aim.Bitrate(bitrate, twoPass))));
-                }
+            // the rate control is the same at every speed: all of it at the first, which is the fastest, of each codec
+            if (codecs.add(coder.codec())) {
+                add(cases, coder, LOW, false);
+                add(cases, coder, HIGH, true);
             }
+            add(cases, coder, HIGH, false);
         }
         return Check.of(VideoQualityTest.class).cases("bitrate", cases, VideoQualityTest::bitrate);
+    }
+
+    private static void add(List<Case<Rate>> cases, VideoCoder coder, int bitrate, boolean twoPass) {
+        var name = bitrate / 1000 + "k-" + (twoPass ? "two-pass" : "one-pass");
+        cases.add(new Case<>(coder.format(), name, new Rate(coder, "bitrate:" + coder.format() + "/" + name,
+                new VideoCoder.Aim.Bitrate(bitrate, twoPass))));
     }
 
     private static void bitrate(Rate input, CaseRun run) throws Exception {
@@ -109,17 +123,18 @@ class VideoQualityTest {
         var parts = Clips.MIX.size();
         var seconds = (double) clip.size() / Clips.RATE;
         var target = input.aim.bits() * seconds / 8;
-        var stream = coder.encode(clip, List.of(input.aim)).getFirst();
+        var stream = stream(coder, "rate");
+        coder.encode(clip, input.aim, stream);
         var size = coder.size(stream);
         var ours = measure(coder, stream, source, clip.size(), run);
 
         // at a constant quality the bits go where the content needs them: what a rate control should come close to
-        var points = new ArrayList<Curve.Point>();
+        var references = new ArrayList<Path>();
         for (var quality : ladder(coder)) {
-            var file = Corpus.file(coder.reference(Clips.mix(), quality));
-            var frames = measure(coder, file, source, clip.size(), run);
-            points.add(new Curve.Point(coder.size(file), parts(frames, parts)));
+            references.add(Corpus.file(coder.reference(Clips.mix(), new VideoCoder.Aim.Quality(quality))));
         }
+        var points = SideBySide.map(references, file -> new Curve.Point(coder.size(file), parts(measure(coder, file,
+                source, clip.size(), run), parts)));
         var reference = new Curve(points);
 
         run.measure("target", target);
@@ -129,27 +144,38 @@ class VideoQualityTest {
         run.expect("bitrate", size <= target * (1 + allowed), String.format(Locale.ROOT,
                 "%d bytes, more than %.0f and the %.0f%% a buffer of %.0f s allows", size, target, 100 * allowed,
                 BUFFER));
+        // one pass cannot know what comes: where the reference's own rate control starves a part, too, that is the measure
+        var single = input.aim.twoPass() ? null : parts(measure(coder, Corpus.file(coder.reference(Clips.mix(),
+                input.aim)), source, clip.size(), run), parts);
         var unspent = 1 - size / target;
         var worst = Double.NEGATIVE_INFINITY;
         var starved = Double.NEGATIVE_INFINITY;
         var gaps = new ArrayList<Double>();
         for (var part = 0; part < parts; part++) {
+            var most = single == null ? VISIBLE : Math.min(VISIBLE, single.get(part));
             var quality = Math.min(VISIBLE, parts(ours, parts).get(part));
-            var gap = Math.min(VISIBLE, reference.quality(part, size)) - quality;
-            gaps.add(Math.round(gap * 100) / 100.0);
+            var gap = Math.min(most, reference.quality(part, size)) - quality;
+            gaps.add(rounded(gap));
             worst = Math.max(worst, gap);
-            starved = Math.max(starved, Math.min(VISIBLE, reference.quality(part, target)) - quality);
+            starved = Math.max(starved, Math.min(most, reference.quality(part, target)) - quality);
         }
         run.measure("parts", Clips.MIX);
-        run.measure("parts.psnr", parts(ours, parts).stream().map(value -> Math.round(value * 100) / 100.0).toList());
+        run.measure("parts.psnr", parts(ours, parts).stream().map(VideoQualityTest::rounded).toList());
+        if (single != null) {
+            run.measure("parts.reference", single.stream().map(VideoQualityTest::rounded).toList());
+        }
         run.measure("parts.gap", gaps);
-        Rules.within(run, input.id, "part", worst, "dB behind the reference at equal total size in one part of "
+        Rules.within(run, input.id, "part", worst, "dB behind the reference at the same total size in one part of "
                 + Clips.MIX + ": " + gaps);
-        run.measure("unspent", Math.round(unspent * 1000) / 1000.0);
-        run.measure("starved", Math.round(starved * 100) / 100.0);
+        run.measure("unspent", rounded(unspent));
+        run.measure("starved", rounded(starved));
         run.expect("unspent", unspent <= limit(input, "unspent") || starved <= limit(input, "starved"),
                 String.format(Locale.ROOT, "%.0f%% of the bits unspent while a part is %.1f dB behind what the"
                         + " reference reaches with them", 100 * unspent, starved));
+    }
+
+    private static double rounded(double value) {
+        return Math.round(value * 1000) / 1000.0;
     }
 
     private static double limit(Rate input, String rule) throws Exception {
@@ -172,13 +198,8 @@ class VideoQualityTest {
         };
     }
 
-    private static Curve reference(VideoCoder coder, Recipe clip, List<Integer> qualities, int frames, CaseRun run)
-            throws Exception {
-        var points = new ArrayList<Curve.Point>();
-        for (var quality : qualities) {
-            points.add(point(coder, Corpus.file(coder.reference(clip, quality)), Corpus.file(clip), frames, run));
-        }
-        return new Curve(points);
+    private static Path stream(VideoCoder coder, String name) throws Exception {
+        return Scratch.directory("quality").resolve(name + "." + coder.extension());
     }
 
     private static Curve.Point point(VideoCoder coder, Path stream, Path source, int frames, CaseRun run)
@@ -191,7 +212,7 @@ class VideoQualityTest {
     private static Frames measure(VideoCoder coder, Path stream, Path source, int frames, CaseRun run)
             throws Exception {
         // the frames pair by their order, since a raw stream has no times; each filter prints a line for a frame
-        var lines = new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-threads", "1", "-c:v", coder.decoder(),
+        var lines = new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-threads", "1", "-c:v", coder.decoder(),
                 "-i", stream.toString(), "-i", source.toString(), "-filter_complex_threads", "1", "-filter_complex",
                 "[0:v]" + Clips.SAMPLES + ",split[a][b];[1:v]" + Clips.SAMPLES + ",split[c][d];"
                         + "[a][c]psnr=stats_file=-:shortest=1[x];[b][d]ssim=stats_file=-:shortest=1[y]",

@@ -32,9 +32,10 @@ final class Sounds {
         sounds.put("speech", speech());
         sounds.put("film", excerpt("blender-sintel-m+e-st.flac", 200, ""));
         sounds.put("dense", excerpt("flac-cellar-subset-25.flac", 5, ""));
-        // a burst of noise that dies away in a few milliseconds, three times a second, over nothing
-        sounds.put("clicks", generated("aevalsrc='0.8*(random(0)*2-1)*exp(-400*mod(t,0.35))"
-                + "|0.8*(random(1)*2-1)*exp(-400*mod(t+0.02,0.35))':c=stereo"));
+        // bursts of noise that die away in a few milliseconds, three times a second, over a soft chord and room noise
+        sounds.put("clicks", generated("aevalsrc='0.7*(random(0)*2-1)*exp(-400*mod(t,0.35))+0.003*(random(2)*2-1)"
+                + "+0.01*sin(1400*t)+0.01*sin(2100*t)|0.7*(random(1)*2-1)*exp(-400*mod(t+0.02,0.35))"
+                + "+0.003*(random(3)*2-1)+0.01*sin(1400*t)+0.01*sin(2760*t)':c=stereo"));
         sounds.put("quiet", excerpt("blender-sintel-m+e-st.flac", 500, ",volume=-45dB"));
         return sounds;
     }

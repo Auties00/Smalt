@@ -41,10 +41,19 @@ import java.util.function.IntFunction;
  * @param settings the settings, bitrates in kbit/s or qualities, of both encoders
  * @param engine makes Smalt's encoder at a setting
  * @param reference returns the ffmpeg options of the reference encoder at a setting
- * @param replicated whether the band above half the core's is rebuilt from parameters
+ * @param rebuilt what a decoder rebuilds from parameters
  */
 record AudioCoder(String format, Codec codec, String decoder, List<Integer> settings,
-                  IntFunction<AudioEncoder> engine, IntFunction<List<String>> reference, boolean replicated) {
+                  IntFunction<AudioEncoder> engine, IntFunction<List<String>> reference, Rebuilt rebuilt) {
+    /** What a decoder rebuilds from parameters instead of coded samples. */
+    enum Rebuilt {
+        NOTHING,
+        /** The upper half of the band. */
+        BAND,
+        /** The upper half of the band and the difference of the channels, so that no sample is like the original's. */
+        BAND_AND_STEREO
+    }
+
     private static final int RATE = Sounds.RATE;
 
     private static final ChannelLayout STEREO = ChannelLayout.STEREO;
@@ -54,35 +63,36 @@ record AudioCoder(String format, Codec codec, String decoder, List<Integer> sett
         return List.of(
                 new AudioCoder("mp3/cbr", Codec.MP3, "mp3float", List.of(64, 96, 128, 192), rate -> new Mp3Encoder(
                         Mp3EncoderOptions.ofConstantBitrate(rate * 1000).toBuilder().format(RATE, STEREO).build()),
-                        rate -> List.of("-c:a", "libmp3lame", "-b:a", rate + "k"), false),
+                        rate -> List.of("-c:a", "libmp3lame", "-b:a", rate + "k"), Rebuilt.NOTHING),
                 new AudioCoder("mp3/vbr", Codec.MP3, "mp3float", List.of(6, 4, 2, 0), quality -> new Mp3Encoder(
                         Mp3EncoderOptions.ofVariableBitrate(quality).toBuilder().format(RATE, STEREO).build()),
-                        quality -> List.of("-c:a", "libmp3lame", "-q:a", Integer.toString(quality)), false),
+                        quality -> List.of("-c:a", "libmp3lame", "-q:a", Integer.toString(quality)), Rebuilt.NOTHING),
                 new AudioCoder("opus/audio", Codec.OPUS, "libopus", List.of(32, 64, 96, 160), rate -> new OpusEncoder(
                         OpusEncoderOptions.builder().format(RATE, 2).bitrate(rate * 1000).build()),
-                        rate -> List.of("-c:a", "libopus", "-b:a", rate + "k"), false),
+                        rate -> List.of("-c:a", "libopus", "-b:a", rate + "k"), Rebuilt.NOTHING),
                 new AudioCoder("vorbis/quality", Codec.VORBIS, "vorbis", List.of(0, 2, 4, 7), quality ->
                         new VorbisEncoder(VorbisEncoderOptions.ofQuality(quality / 10f).toBuilder().format(RATE, STEREO)
                                 .build()),
-                        quality -> List.of("-c:a", "libvorbis", "-q:a", Integer.toString(quality)), false),
+                        quality -> List.of("-c:a", "libvorbis", "-q:a", Integer.toString(quality)), Rebuilt.NOTHING),
                 new AudioCoder("aac/lc", Codec.AAC, "aac", List.of(64, 96, 128, 192), rate -> aac(AacProfile.LC, rate),
-                        rate -> List.of("-c:a", "aac", "-b:a", rate + "k"), false),
-                // Media Foundation's encoder, the only one of HE-AAC here, has these rates; 4 and 28 are its names of
-                // the profiles
-                new AudioCoder("aac/he", Codec.AAC, "aac", List.of(32, 48, 64), rate -> aac(AacProfile.HE, rate),
-                        rate -> List.of("-c:a", "aac_mf", "-profile:a", "4", "-b:a", rate + "k"), true),
+                        rate -> List.of("-c:a", "aac", "-b:a", rate + "k"), Rebuilt.NOTHING),
+                // the encoder of Windows; 4 is ffmpeg's number of HE-AAC. It has no version 2, whose purpose is to be
+                // better than version 1 at the lowest rates
+                new AudioCoder("aac/he", Codec.AAC, "aac", List.of(24, 32, 48, 64), rate -> aac(AacProfile.HE, rate),
+                        rate -> List.of("-c:a", "aac_mf", "-profile:a", "4", "-b:a", rate + "k"), Rebuilt.BAND),
                 new AudioCoder("aac/he-v2", Codec.AAC, "aac", List.of(16, 24, 32, 48), rate -> aac(AacProfile.HE_V2,
-                        rate), rate -> List.of("-c:a", "aac_mf", "-profile:a", "28", "-b:a", rate + "k"), true),
+                        rate), rate -> List.of("-c:a", "aac_mf", "-profile:a", "4", "-b:a", rate + "k"),
+                        Rebuilt.BAND_AND_STEREO),
                 // no encoder of USAC is installed: its frequency domain coder has all of AAC-LC's tools and a better
                 // entropy coder, so an AAC-LC encoder is what it must at least equal
                 new AudioCoder("aac/usac", Codec.AAC, "aac", List.of(64, 96, 128, 192), rate -> aac(AacProfile.USAC,
-                        rate), rate -> List.of("-c:a", "aac", "-b:a", rate + "k"), false),
+                        rate), rate -> List.of("-c:a", "aac", "-b:a", rate + "k"), Rebuilt.NOTHING),
                 new AudioCoder("ac3/cbr", Codec.AC3, "ac3", List.of(128, 192, 256, 384), rate -> new Ac3Encoder(
                         Ac3EncoderOptions.of(RATE, STEREO).toBuilder().bitrate(rate * 1000).build()),
-                        rate -> List.of("-c:a", "ac3", "-b:a", rate + "k"), false),
+                        rate -> List.of("-c:a", "ac3", "-b:a", rate + "k"), Rebuilt.NOTHING),
                 new AudioCoder("eac3/cbr", Codec.EAC3, "eac3", List.of(96, 128, 192, 256), rate -> new Eac3Encoder(
                         Eac3EncoderOptions.of(RATE, STEREO).toBuilder().bitrate(rate * 1000).build()),
-                        rate -> List.of("-c:a", "eac3", "-b:a", rate + "k"), false));
+                        rate -> List.of("-c:a", "eac3", "-b:a", rate + "k"), Rebuilt.NOTHING));
     }
 
     private static AudioEncoder aac(AacProfile profile, int rate) {

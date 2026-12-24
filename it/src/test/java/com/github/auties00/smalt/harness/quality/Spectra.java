@@ -1,5 +1,7 @@
 package com.github.auties00.smalt.harness.quality;
 
+import java.util.Arrays;
+
 /**
  * Compares the energies of two sounds in third-octave bands, which says what a noise-to-mask ratio does not: a band an
  * encoder left out, and a band it rebuilt too loud or too soft. The phases do not count, so it judges bands that are
@@ -7,9 +9,9 @@ package com.github.auties00.smalt.harness.quality;
  *
  * @param distance the root mean square over the bands of the difference of the levels, averaged over the frames, in dB
  * @param levels for each band the level over the whole sound relative to the original, in dB
- * @param heard for each band whether the original has a sound there
+ * @param loudness for each band the level of the original below its loudest band, in dB, infinite where it is silent
  */
-record Spectra(double distance, double[] levels, boolean[] heard) {
+record Spectra(double distance, double[] levels, double[] loudness) {
     private static final int SIZE = 2048;
 
     /** The centers of the bands, 100 Hz to 16 kHz, a third of an octave apart. */
@@ -21,6 +23,9 @@ record Spectra(double distance, double[] levels, boolean[] heard) {
     /** The level a band may lose, in dB, and still count as coded. */
     private static final double CODED = 10;
 
+    /** How far below the loudest band a band counts as part of the sound, in dB: farther, the loud ones mask it. */
+    private static final double PRESENT = 50;
+
     /** Returns the center of a band in hertz. */
     static double center(int band) {
         return 100 * StrictMath.pow(2, band / 3.0);
@@ -29,24 +34,30 @@ record Spectra(double distance, double[] levels, boolean[] heard) {
     /** {@return the upper end in hertz of the highest band that is coded, 0 for none} */
     double bandwidth() {
         for (var band = BANDS - 1; band >= 0; band--) {
-            if (heard[band] && levels[band] > -CODED) {
+            if (Double.isFinite(loudness[band]) && levels[band] > -CODED) {
                 return center(band) * StrictMath.pow(2, 1 / 6.0);
             }
         }
         return 0;
     }
 
-    /** {@return the mean level of the bands with their centers in a range, relative to the original, in dB} */
+    /**
+     * Returns the mean level of the bands with their centers in a range, relative to the original.
+     *
+     * @param from the lowest center in hertz
+     * @param to the highest center in hertz
+     * @return the level in dB, NaN if the original has nothing there that counts
+     */
     double level(double from, double to) {
         var sum = 0.0;
         var bands = 0;
         for (var band = 0; band < BANDS; band++) {
-            if (heard[band] && center(band) >= from && center(band) <= to) {
+            if (loudness[band] <= PRESENT && center(band) >= from && center(band) <= to) {
                 sum += levels[band];
                 bands++;
             }
         }
-        return bands == 0 ? 0 : sum / bands;
+        return bands == 0 ? Double.NaN : sum / bands;
     }
 
     /**
@@ -87,12 +98,14 @@ record Spectra(double distance, double[] levels, boolean[] heard) {
             throw new IllegalStateException("nothing is heard");
         }
         var levels = new double[BANDS];
-        var heard = new boolean[BANDS];
+        var loudness = new double[BANDS];
+        var loudest = Arrays.stream(totals[0]).max().orElseThrow();
         for (var band = 0; band < BANDS; band++) {
-            heard[band] = totals[0][band] > SILENCE * counted;
+            loudness[band] = totals[0][band] > SILENCE * counted ? decibels(loudest / totals[0][band])
+                    : Double.POSITIVE_INFINITY;
             levels[band] = decibels((totals[1][band] + SILENCE) / (totals[0][band] + SILENCE));
         }
-        return new Spectra(sum / counted, levels, heard);
+        return new Spectra(sum / counted, levels, loudness);
     }
 
     private static double decibels(double ratio) {

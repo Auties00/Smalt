@@ -3,6 +3,7 @@ package com.github.auties00.smalt.harness.quality;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.IntStream;
 
 /**
  * The sizes and qualities an encoder reaches on one clip, a point for each setting. Two curves compare at equal
@@ -68,6 +69,17 @@ record Curve(List<Point> points) {
             throw new IllegalStateException("no point of the reference near the size " + size + ": " + points);
         }
         return pieces.at(x);
+    }
+
+    /**
+     * Returns the curve with no quality above a cap, for comparisons in which what is better than that does not count.
+     *
+     * @param caps the cap of each metric, infinite for none
+     * @return the curve
+     */
+    Curve capped(double... caps) {
+        return new Curve(points.stream().map(point -> new Point(point.size, IntStream.range(0, caps.length)
+                .mapToObj(metric -> Math.min(point.quality.get(metric), caps[metric])).toList())).toList());
     }
 
     /** Returns quality over the logarithm of the size, or the reverse. */

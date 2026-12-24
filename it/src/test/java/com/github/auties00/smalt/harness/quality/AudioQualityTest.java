@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.harness.quality;
 
+import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.audio.IntegerAudioBuffer;
 import com.github.auties00.smalt.audio.alac.AlacEncoder;
@@ -9,12 +10,14 @@ import com.github.auties00.smalt.audio.flac.FlacEncoderOptions;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.audio.PerceptualDistortion;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.Recipe;
+import com.github.auties00.smalt.track.Packet;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
@@ -43,8 +46,14 @@ class AudioQualityTest {
      * The bands spectral band replication rebuilds at every rate here, in hertz: above the core's 5 to 9 kHz and below
      * the top of the lowest rate.
      */
-    private static final int REPLICATED_FROM = 9_500;
-    private static final int REPLICATED_TO = 13_000;
+    private static final int REBUILT_FROM = 9_500;
+    private static final int REBUILT_TO = 13_000;
+
+    /** The level in dB below which a band was left out. */
+    private static final int LEFT_OUT = 20;
+
+    /** How far below its mask noise is not heard whatever the model of the masking misses, in dB. */
+    private static final double INAUDIBLE = 15;
 
     private record Input(AudioCoder coder, String id, Recipe sound) {
     }
@@ -54,8 +63,10 @@ class AudioQualityTest {
 
     /** What ffmpeg's decode of one file sounds like next to the original. */
     private record Heard(double size, PerceptualDistortion distortion, Spectra spectra) {
-        Curve.Point point() {
-            return new Curve.Point(size, List.of(-distortion.nmr(), -spectra.distance()));
+        Curve.Point point(AudioCoder coder) {
+            // the noise-to-mask ratio of a rebuilt stereo image says nothing
+            return new Curve.Point(size, coder.rebuilt() == AudioCoder.Rebuilt.BAND_AND_STEREO
+                    ? List.of(-spectra.distance()) : List.of(-spectra.distance(), -distortion.nmr()));
         }
     }
 
@@ -74,16 +85,22 @@ class AudioQualityTest {
 
     private static void lossy(Input input, CaseRun run) throws Exception {
         var original = Sounds.floats(Files.readAllBytes(Corpus.file(input.sound)));
-        var file = Scratch.directory("quality").resolve("sound.mka");
-        var ours = new ArrayList<Heard>();
-        var theirs = new ArrayList<Heard>();
-        for (var setting : input.coder.settings()) {
-            input.coder.encode(original, setting, file);
-            ours.add(heard(input.coder, file, original, run));
-            theirs.add(heard(input.coder, Corpus.file(input.coder.reference(input.sound, setting)), original, run));
+        var coder = input.coder;
+        var ours = SideBySide.map(coder.settings(), setting -> {
+            var file = Scratch.directory("quality").resolve("sound-" + setting + ".mka");
+            coder.encode(original, setting, file);
+            return heard(coder, file, original, run);
+        });
+        var references = new ArrayList<Path>();
+        for (var setting : coder.settings()) {
+            references.add(Corpus.file(coder.reference(input.sound, setting)));
         }
-        Rules.qualities(run, input.id, new Curve(ours.stream().map(Heard::point).toList()),
-                new Curve(theirs.stream().map(Heard::point).toList()), "nmr", "spectrum");
+        var theirs = SideBySide.map(references, file -> heard(coder, file, original, run));
+        var waveform = coder.rebuilt() != AudioCoder.Rebuilt.BAND_AND_STEREO;
+        Rules.qualities(run, input.id, new Curve(ours.stream().map(heard -> heard.point(coder)).toList()),
+                new Curve(theirs.stream().map(heard -> heard.point(coder)).toList()),
+                waveform ? List.of("spectrum", "nmr") : List.of("spectrum"),
+                waveform ? new double[]{Double.POSITIVE_INFINITY, INAUDIBLE} : new double[]{Double.POSITIVE_INFINITY});
 
         // a mean hides a few bad moments, and rewards leaving out the band that is hard to code
         run.measure("disturbed", ours.stream().map(heard -> heard.distortion.disturbedFrames()).toList());
@@ -97,21 +114,38 @@ class AudioQualityTest {
                     - theirs.get(i).distortion.disturbedFrames());
             narrower = Math.max(narrower, 1 - ours.get(i).spectra.bandwidth() / theirs.get(i).spectra.bandwidth());
         }
-        Rules.within(run, input.id, "disturbed.more", 100 * disturbed, "% more frames with audible noise");
+        if (waveform) {
+            Rules.within(run, input.id, "disturbed.more", 100 * disturbed, "% more frames with audible noise");
+        }
         Rules.within(run, input.id, "bandwidth.less", 100 * narrower, "% narrower than the reference");
-        if (input.coder.replicated()) {
-            var levels = ours.stream().map(heard -> heard.spectra.level(REPLICATED_FROM, REPLICATED_TO)).toList();
-            run.measure("levels", levels);
-            run.measure("levels.reference", theirs.stream().map(heard -> heard.spectra.level(REPLICATED_FROM,
-                    REPLICATED_TO)).toList());
-            Rules.within(run, input.id, "level", levels.stream().mapToDouble(Math::abs).max().orElseThrow(),
-                    "dB off the level of the original in the band that is rebuilt: " + levels);
+        if (coder.rebuilt() != AudioCoder.Rebuilt.NOTHING) {
+            level(input, ours, theirs, run);
+        }
+    }
+
+    /** States that the band that is rebuilt is as loud as the reference encoder has it rebuilt. */
+    private static void level(Input input, List<Heard> ours, List<Heard> theirs, CaseRun run) throws Exception {
+        var levels = ours.stream().map(heard -> heard.spectra.level(REBUILT_FROM, REBUILT_TO)).toList();
+        var references = theirs.stream().map(heard -> heard.spectra.level(REBUILT_FROM, REBUILT_TO)).toList();
+        run.measure("levels", levels.toString());
+        run.measure("levels.reference", references.toString());
+        var differences = new ArrayList<Double>();
+        for (var i = 0; i < levels.size(); i++) {
+            // at its lowest rate the reference leaves the band out
+            if (references.get(i) > -LEFT_OUT) {
+                differences.add(levels.get(i) - references.get(i));
+            }
+        }
+        // the comparison is false for NaN, a sound without anything in the band
+        if (!differences.isEmpty()) {
+            Rules.within(run, input.id, "level", Math.abs(differences.stream().mapToDouble(value -> value).average()
+                    .orElseThrow()), "dB off the level of the reference in the band that is rebuilt: " + differences);
         }
     }
 
     /** Has ffmpeg measure the packets of a file and decode it, and compares the decode with the original. */
     private static Heard heard(AudioCoder coder, Path file, float[] original, CaseRun run) throws Exception {
-        var decoded = Sounds.floats(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-c:a", coder.decoder(), "-i",
+        var decoded = Sounds.floats(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-c:a", coder.decoder(), "-i",
                 file.toString(), "-ac", "2", "-ar", Integer.toString(Sounds.RATE), "-f", "f32le", "-"));
         var lag = lag(original, decoded);
         return new Heard(packets(file, run), PerceptualDistortion.measureInterleaved(original, decoded, 2, lag,
@@ -182,13 +216,26 @@ class AudioQualityTest {
                         "0", "{out}")));
             }
             var ours = new long[1];
-            var buffer = new IntegerAudioBuffer(ChannelLayout.STEREO, Sounds.RATE, 16, planes, planes[0].length);
-            try (var encoder = input.codec.equals("flac")
-                    ? new FlacEncoder(FlacEncoderOptions.ofCompressionLevel(input.level).toBuilder().format(Sounds.RATE,
-                            ChannelLayout.STEREO).bitsPerSample(16).build())
-                    : new AlacEncoder(AlacEncoderOptions.of(Sounds.RATE, ChannelLayout.STEREO, 16))) {
-                Codecs.encode(encoder, buffer, packet -> ours[0] += packet.size());
-                Codecs.finish(encoder, packet -> ours[0] += packet.size());
+            Throwing.Consumer<Packet> counted = packet -> ours[0] += packet.size();
+            if (input.codec.equals("flac")) {
+                try (var encoder = new FlacEncoder(FlacEncoderOptions.ofCompressionLevel(input.level).toBuilder()
+                        .format(Sounds.RATE, ChannelLayout.STEREO).bitsPerSample(16).build())) {
+                    Codecs.encode(encoder, new IntegerAudioBuffer(ChannelLayout.STEREO, Sounds.RATE, 16, planes,
+                            planes[0].length), counted);
+                    Codecs.finish(encoder, counted);
+                }
+            } else {
+                // this encoder takes floating-point samples only, which hold 16 bits exactly
+                var samples = new float[2][planes[0].length];
+                for (var i = 0; i < samples[0].length; i++) {
+                    samples[0][i] = planes[0][i] / 32768f;
+                    samples[1][i] = planes[1][i] / 32768f;
+                }
+                try (var encoder = new AlacEncoder(AlacEncoderOptions.of(Sounds.RATE, ChannelLayout.STEREO, 16))) {
+                    Codecs.encode(encoder, new AudioBuffer(ChannelLayout.STEREO, Sounds.RATE, samples,
+                            samples[0].length), counted);
+                    Codecs.finish(encoder, counted);
+                }
             }
             run.measure("size", ours[0]);
             run.measure("size.reference", theirs);

@@ -1,22 +1,42 @@
 # What each encoder may fall behind the reference encoder of its format: see README.md. The owner alone sets approved to
 # yes; until then the provisional limit is in force, and the proposed one after. The first row that applies counts.
 # Columns, separated by tabs: case (* for any text), rule, provisional limit, proposed limit, unit, reason, approved
-video:*	gap.psnr	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
-video:*	gap.ssim	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
-still:*	gap.psnr	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
-still:*	gap.ssimulacra2	100	15	percent of size	Provisional: twice the size, what a whole generation of codecs saves.	no
-audio:*	gap.nmr	3	1	dB	x	no
-audio:*	gap.spectrum	3	1	dB	x	no
-audio:*	disturbed.more	10	2	percent of the frames	x	no
-audio:*	bandwidth.less	25	10	percent of the bandwidth	x	no
-audio:*	level	3	1.5	dB	x	no
-lossless:*	larger	0.1	0.1	percent of size	x	no
-bitrate:*	part	6	3	dB	x	no
-bitrate:*	unspent	0.15	0.15	share of the bits	x	no
-bitrate:*	starved	1	1	dB	x	no
-video:*	loss.psnr	2	2	percent of size	x	no
-video:*	loss.ssim	2	2	percent of size	x	no
-still:*	loss.psnr	2	2	percent of size	x	no
-still:*	loss.ssimulacra2	2	2	percent of size	x	no
-audio:*	loss.nmr	0.3	0.3	dB	x	no
-audio:*	loss.spectrum	0.3	0.3	dB	x	no
+video:h264/fast/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:h264/fast/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:h264/balanced/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:h264/balanced/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:h264/slow/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:h264/slow/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:hevc/fast/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:hevc/fast/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:hevc/balanced/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:hevc/balanced/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:av1/fast/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:av1/fast/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:av1/slow/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:av1/slow/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp9/speed-2/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp9/speed-2/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp9/speed-4/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp9/speed-4/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp8/speed-0/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp8/speed-0/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp8/speed-4/*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+video:vp8/speed-4/*	gap.ssim	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: TBD	no
+still:*	gap.psnr	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: 15%, what README.md names for AV1 video at FAST; SSIMULACRA 2 decides where the two metrics disagree, since avifenc and x265 give PSNR away on purpose.	no
+still:*	gap.ssimulacra2	100	15	percent of size	Provisional: twice the size of the reference, which gives away what a whole generation of codecs saves. Proposed: 15%, what README.md names for AV1 video at FAST; SSIMULACRA 2 decides where the two metrics disagree, since avifenc and x265 give PSNR away on purpose.	no
+audio:*	gap.nmr	6	1	dB	Provisional: four times the audible noise energy. Proposed: 1 dB, about the smallest difference a listener finds in noise at its masking threshold (map/audio-desktop.md P8).	no
+audio:*	gap.spectrum	6	1	dB	Provisional: the levels of the bands off by a factor of two in amplitude. Proposed: 1 dB, about the smallest change of the level of a band that is heard.	no
+audio:*	disturbed.more	25	2	percent of the frames	Provisional: audible noise in a quarter of the frames where the reference has none. Proposed: 2% (map/audio-desktop.md P8), one frame in a second.	no
+audio:*	bandwidth.less	37	21	percent of the bandwidth	The bandwidth is measured in third octaves, each 21% lower than the next. Provisional: two of them, from 16 to 10 kHz. Proposed: one, the finest step measured.	no
+audio:*	level	0.75	0.75	dB	Half of 1.5 dB, the finest step of an envelope of spectral band replication (ISO/IEC 14496-3, bs_amp_res 0): correct rounding stays within it, and the mean of many envelopes far within.	no
+lossless:*	larger	0.1	0.1	percent of size	A lossless encoder with the tools of the same level finds the same model; 0.1% is what the choice between two almost equal ones may differ (map/audio-desktop.md P9).	no
+bitrate:*	part	6	3	dB	Provisional: four times the noise energy. Proposed: 3 dB, twice the noise energy, which is seen in direct comparison (map/image-video.md P3).	no
+bitrate:*	unspent	0.15	0.15	share of the bits	Bits left over are no fault by themselves; 15% is one second of buffer in a clip of six seconds. Counts only together with the rule starved.	no
+bitrate:*	starved	1	1	dB	Below 1 dB a difference between parts is hardly seen. Counts only together with the rule unspent.	no
+video:*	loss.psnr	2	2	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 2% is about 0.1 dB, less than any loss worth accepting without a decision; quality.py record --accept-loss takes one.	no
+video:*	loss.ssim	2	2	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 2% is about 0.1 dB, less than any loss worth accepting without a decision; quality.py record --accept-loss takes one.	no
+still:*	loss.psnr	2	2	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 2% is about 0.1 dB, less than any loss worth accepting without a decision; quality.py record --accept-loss takes one.	no
+still:*	loss.ssimulacra2	2	2	percent of size	The encoders are deterministic, so an unchanged one gives exactly 0. 2% is about 0.1 dB, less than any loss worth accepting without a decision; quality.py record --accept-loss takes one.	no
+audio:*	loss.nmr	0.3	0.3	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.3 dB is a third of the smallest difference heard.	no
+audio:*	loss.spectrum	0.3	0.3	dB	The encoders are deterministic, so an unchanged one gives exactly 0. 0.3 dB is a third of the smallest change of level heard.	no

@@ -23,11 +23,15 @@ COLUMNS = {
 }
 
 
-def results():
-    if not RESULTS.is_file():
-        sys.exit("no results: run tools/harness/harness.py run --check quality first")
-    with open(RESULTS, encoding="utf-8") as lines:
-        return [row for row in map(json.loads, lines) if row["check"] == "quality"]
+def results(paths):
+    rows = {}
+    for path in paths or [RESULTS]:
+        if not path.is_file():
+            sys.exit(f"no {path}: run tools/harness/harness.py run --check quality first")
+        with open(path, encoding="utf-8") as lines:
+            rows.update((row["input"], row) for row in map(json.loads, lines) if row.get("check") == "quality"
+                        and "verdict" in row)
+    return list(rows.values())
 
 
 def table(rows):
@@ -89,11 +93,14 @@ def main():
     commands.add_parser("table", help="print the gaps to the reference encoders of the last run")
     recorder = commands.add_parser("record", help="record the curves of the last run")
     recorder.add_argument("--accept-loss", action="store_true", help="record curves that are worse, too")
+    for command in commands.choices.values():
+        command.add_argument("results", nargs="*", type=pathlib.Path,
+                             help="the results of several shards; those of the last run by default")
     arguments = parser.parse_args()
     if arguments.command == "table":
-        table(results())
+        table(results(arguments.results))
     else:
-        record(results(), arguments.accept_loss)
+        record(results(arguments.results), arguments.accept_loss)
 
 
 if __name__ == "__main__":

@@ -94,7 +94,7 @@ final class Rules {
      * @param metrics the names of the metrics
      */
     static void rates(CaseRun run, String id, Curve ours, Curve reference, String... metrics) throws IOException {
-        measure(run, ours, reference, metrics);
+        measure(run, ours, reference, List.of(metrics));
         for (var metric = 0; metric < metrics.length; metric++) {
             within(run, id, "gap." + metrics[metric], ours.bdRate(reference, metric),
                     "% larger than the reference at equal " + metrics[metric]);
@@ -109,22 +109,30 @@ final class Rules {
     /**
      * States the same rules by the quality reached at the same size, for metrics in decibels whose curves are too flat
      * to be read the other way.
+     *
+     * @param run the run
+     * @param id the id of the case
+     * @param ours the curve of Smalt's encoder
+     * @param reference the curve of the reference encoder
+     * @param metrics the names of the metrics
+     * @param caps for each metric the quality beyond which the gap to the reference does not count
      */
-    static void qualities(CaseRun run, String id, Curve ours, Curve reference, String... metrics) throws IOException {
+    static void qualities(CaseRun run, String id, Curve ours, Curve reference, List<String> metrics, double... caps)
+            throws IOException {
         measure(run, ours, reference, metrics);
-        for (var metric = 0; metric < metrics.length; metric++) {
-            within(run, id, "gap." + metrics[metric], -ours.bdQuality(reference, metric),
-                    "worse than the reference in " + metrics[metric] + " at equal size");
+        for (var metric = 0; metric < metrics.size(); metric++) {
+            within(run, id, "gap." + metrics.get(metric), -ours.capped(caps).bdQuality(reference.capped(caps), metric),
+                    "dB worse than the reference in " + metrics.get(metric) + " at equal size");
         }
         var before = recorded(run, id);
-        for (var metric = 0; before != null && metric < metrics.length; metric++) {
-            within(run, id, "loss." + metrics[metric], -ours.bdQuality(before, metric),
-                    "worse than recorded in " + metrics[metric] + " at equal size");
+        for (var metric = 0; before != null && metric < metrics.size(); metric++) {
+            within(run, id, "loss." + metrics.get(metric), -ours.bdQuality(before, metric),
+                    "dB worse than recorded in " + metrics.get(metric) + " at equal size");
         }
     }
 
-    private static void measure(CaseRun run, Curve ours, Curve reference, String... metrics) {
-        run.measure("metrics", List.of(metrics));
+    private static void measure(CaseRun run, Curve ours, Curve reference, List<String> metrics) {
+        run.measure("metrics", metrics);
         run.measure("points", table(ours));
         run.measure("reference", table(reference));
     }

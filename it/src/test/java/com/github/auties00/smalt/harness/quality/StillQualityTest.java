@@ -114,15 +114,19 @@ class StillQualityTest {
             var coder = input.coder;
             var source = Corpus.file(input.picture);
             var picture = coder.planar ? Clips.frames(source).getFirst() : Images.decode(source).picture();
-            var file = Scratch.directory("quality").resolve("still." + coder.extension());
-            var original = png(source, "original.png", run);
-            var ours = new ArrayList<Curve.Point>();
-            var theirs = new ArrayList<Curve.Point>();
-            for (var setting : coder.settings) {
+            var directory = Scratch.directory("quality");
+            var original = png(source, directory.resolve("original.png"), run);
+            var ours = SideBySide.map(coder.settings, setting -> {
+                var file = directory.resolve("still-" + setting + "." + coder.extension());
                 Files.write(file, coder.engine.encode(picture, setting));
-                ours.add(point(coder, file, source, original, run));
-                theirs.add(point(coder, Corpus.file(coder.reference(input.picture, setting)), source, original, run));
+                return point(coder, file, source, original, "ours-" + setting, run);
+            });
+            var references = new ArrayList<Path>();
+            for (var setting : coder.settings) {
+                references.add(Corpus.file(coder.reference(input.picture, setting)));
             }
+            var theirs = SideBySide.map(references, file -> point(coder, file, source, original,
+                    file.getFileName().toString(), run));
             Rules.rates(run, input.id, new Curve(ours), new Curve(theirs), "psnr", "ssimulacra2");
         });
     }
@@ -133,13 +137,17 @@ class StillQualityTest {
                 "-fflags", "+bitexact", "{out}");
     }
 
-    private static Curve.Point point(Coder coder, Path file, Path source, Path original, CaseRun run)
+    private static Curve.Point point(Coder coder, Path file, Path source, Path original, String name, CaseRun run)
             throws Exception {
-        var decoded = Scratch.directory("quality").resolve("decoded." + (coder.planar ? "y4m" : "png"));
+        var directory = Scratch.directory("quality");
+        var decoded = directory.resolve(name + "-decoded." + (coder.planar ? "y4m" : "png"));
         Files.deleteIfExists(decoded);
         switch (coder.extension()) {
             case "avif" -> run.judge(Oracle.Tool.AVIFDEC, file.toString(), decoded.toString());
-            case "heic" -> run.judge(Oracle.Tool.HEIF_DEC, file.toString(), decoded.toString());
+            // heif-dec would scale the samples of a limited range to the full one, and heif-enc names no range right
+            case "heic" -> Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-y", "-i",
+                    file.toString(), "-vf", "setparams=range=tv", "-pix_fmt", "yuv420p", "-color_range", "tv",
+                    decoded.toString()));
             // djxl prints nothing on its standard output
             default -> Oracle.run(Oracle.Tool.DJXL, Duration.ofMinutes(1), List.of(file.toString(),
                     decoded.toString()));
@@ -152,15 +160,14 @@ class StillQualityTest {
         if (!psnr.find()) {
             throw new IllegalStateException("ffmpeg compared nothing: " + line);
         }
-        var score = new String(run.judge(Oracle.Tool.SSIMULACRA2, original.toString(), png(decoded, "decoded-rgb.png",
-                run).toString()), StandardCharsets.UTF_8).strip();
+        var score = new String(run.judge(Oracle.Tool.SSIMULACRA2, original.toString(), png(decoded,
+                directory.resolve(name + "-rgb.png"), run).toString()), StandardCharsets.UTF_8).strip();
         return new Curve.Point(Files.size(file), List.of(psnr.group(1).equals("inf") ? 100
                 : Double.parseDouble(psnr.group(1)), Double.parseDouble(score)));
     }
 
     /** Converts a picture to RGB, the original and the decoded ones alike. */
-    private static Path png(Path picture, String name, CaseRun run) throws Exception {
-        var file = Scratch.directory("quality").resolve(name);
+    private static Path png(Path picture, Path file, CaseRun run) throws Exception {
         Files.write(file, run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-i", picture.toString(), "-vf",
                 "scale=in_color_matrix=bt601:in_range=" + (picture.toString().endsWith("y4m") ? "tv" : "pc")
                         + ":flags=accurate_rnd+bitexact,format=rgb24", "-frames:v", "1", "-c:v", "png", "-f",
