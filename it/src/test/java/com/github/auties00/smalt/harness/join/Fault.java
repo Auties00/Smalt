@@ -41,12 +41,7 @@ record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intact
     static Fault drop(CodedVideo video, int index) {
         var packets = new ArrayList<>(video.packets);
         packets.remove(index);
-        // the frame numbers of H.264 (7.4.3) and the reference picture sets of HEVC (8.3.2) tell of a lost reference
-        // picture, unless it is one that starts the numbers anew
-        var unit = video.packets.get(index).unit();
-        var evident = video.nal() && !unit.droppable() && unit.start() != AccessUnits.Start.CLOSED
-                && unit.start() != AccessUnits.Start.OPEN;
-        return new Fault("lost " + index, packets, index, index + 1, false, evident);
+        return new Fault("lost " + index, packets, index, index + 1, false, numbered(video, index));
     }
 
     /** Loses the last two thirds of the last slice of a packet, or of the packet for a codec without slices. */
@@ -71,7 +66,18 @@ record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intact
         var packets = new ArrayList<>(video.packets);
         packets.set(index, video.packets.get(index + 1));
         packets.set(index + 1, video.packets.get(index));
-        return new Fault("swapped " + index, packets, index, index + 2, false, false);
+        return new Fault("swapped " + index, packets, index, index + 2, false, numbered(video, index)
+                && numbered(video, index + 1));
+    }
+
+    /**
+     * Whether the pictures after a packet tell that it is missing: the frame numbers of H.264 (7.4.3) and the reference
+     * picture sets of HEVC (8.3.2) do for a reference picture, unless it is one that starts the numbers anew.
+     */
+    private static boolean numbered(CodedVideo video, int index) {
+        var unit = video.packets.get(index).unit();
+        return video.nal() && !unit.droppable() && unit.start() != AccessUnits.Start.CLOSED
+                && unit.start() != AccessUnits.Start.OPEN;
     }
 
     private static Fault change(CodedVideo video, int index, String name, boolean evident,
