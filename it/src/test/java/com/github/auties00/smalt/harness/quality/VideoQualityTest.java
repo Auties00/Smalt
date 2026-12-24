@@ -126,10 +126,11 @@ class VideoQualityTest {
         var cases = new ArrayList<Case<Rate>>();
         var codecs = new HashSet<String>();
         for (var coder : VideoCoder.all()) {
-            // the rate control is the same at every speed, so the first of each codec, its fastest, stands for all
+            // every speed at one bitrate, since the search changes what the rate control sees; the rest at the first
+            // speed of each codec, the fastest
+            add(cases, coder, HIGH, false);
             if (codecs.add(coder.codec())) {
                 add(cases, coder, LOW, false);
-                add(cases, coder, HIGH, false);
                 add(cases, coder, HIGH, true);
             }
         }

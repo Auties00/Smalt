@@ -95,6 +95,9 @@ class AudioQualityTest {
         var coder = input.coder;
         Skip.unless(!coder.needsWindows() || System.getProperty("os.name", "").startsWith("Windows"),
                 "platform:windows", "aac_mf, the HE-AAC reference, is the encoder of Windows");
+        // the decoder of Windows decodes these packets as Smalt's does; no other outside decoder is installed
+        Skip.unless(!input.id.equals("audio:aac/usac/" + Sounds.CENTERED), "oracle:ffmpeg-usac", "ffmpeg 8.0.1 refuses"
+                + " some USAC packets whose channels are equal: Not yet implemented");
         var original = Sounds.floats(Files.readAllBytes(Corpus.file(input.sound)));
         var ours = SideBySide.map(coder.settings(), setting -> {
             var file = Scratch.directory("quality").resolve("sound-" + setting + ".mka");
@@ -124,12 +127,12 @@ class AudioQualityTest {
             narrower = Math.max(narrower, 1 - ours.get(i).spectra.bandwidth() / theirs.get(i).spectra.bandwidth());
         }
         Rules.within(run, input.id, "bandwidth.less", 100 * narrower, "% narrower than the reference");
-        if (coder.needsWindows()) {
+        if (coder.rebuilds()) {
             level(input, ours, theirs, run);
         }
     }
 
-    /** States that the band that is rebuilt is at every rate as loud as the reference encoder has it rebuilt. */
+    /** States that the band that is rebuilt is as loud as in the sound of the reference encoder. */
     private static void level(Input input, List<Heard> ours, List<Heard> theirs, CaseRun run) throws Exception {
         var levels = ours.stream().map(heard -> heard.spectra.level(REBUILT_FROM, REBUILT_TO)).toList();
         var references = theirs.stream().map(heard -> heard.spectra.level(REBUILT_FROM, REBUILT_TO)).toList();
@@ -143,9 +146,17 @@ class AudioQualityTest {
             }
         }
         run.measure("levels.compared", differences.size());
+        if (levels.stream().allMatch(level -> level.isNaN())) {
+            run.measure("level.none", "the sound has nothing in this band");
+            return;
+        }
+        run.expect("level.compared", differences.size() >= 2, "the reference rebuilds the band at " + differences.size()
+                + " rates only, so nothing is judged: " + references);
         if (!differences.isEmpty()) {
-            Rules.within(run, input.id, "level", differences.stream().mapToDouble(Math::abs).max().orElseThrow(),
-                    "dB off the level of the reference in the band that is rebuilt: " + differences);
+            Rules.within(run, input.id, "level", Math.abs(differences.stream().mapToDouble(value -> value).average()
+                    .orElseThrow()), "dB off the level of the reference in the band that is rebuilt: " + differences);
+            Rules.within(run, input.id, "level.rate", differences.stream().mapToDouble(Math::abs).max().orElseThrow(),
+                    "dB off the level of the reference at one rate: " + differences);
         }
     }
 

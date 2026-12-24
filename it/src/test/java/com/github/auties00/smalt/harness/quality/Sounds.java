@@ -19,6 +19,9 @@ final class Sounds {
     /** The samples of each channel of a sound. */
     static final int SAMPLES = 10 * RATE;
 
+    /** The name of the voices in the middle, whose channels are equal. */
+    static final String CENTERED = "centered";
+
     private static final String SPEECH = "edinburgh-clean-testset-subset";
 
     private Sounds() {
@@ -29,7 +32,8 @@ final class Sounds {
     static Map<String, Recipe> all() {
         var sounds = new LinkedHashMap<String, Recipe>();
         sounds.put("piano", excerpt("opengoldberg-05-variatio4.flac", 20, ""));
-        sounds.put("speech", speech());
+        sounds.put("speech", speech("0.5*c0"));
+        sounds.put(CENTERED, speech("c0"));
         sounds.put("film", excerpt("blender-sintel-m+e-st.flac", 200, ""));
         sounds.put("dense", excerpt("flac-cellar-subset-25.flac", 5, ""));
         // bursts of noise that die away in a few milliseconds, three times a second, over a soft chord and room noise
@@ -57,18 +61,15 @@ final class Sounds {
                 Integer.toString(start), "-i", "{0}"), "aresample=" + RATE + filters));
     }
 
-    /**
-     * Voices to the left. In the middle they would leave the difference of the channels silent, and ffmpeg 8.0.1
-     * refuses a part of the USAC packets of such a sound, which the decoder of Windows decodes as Smalt's does.
-     */
-    private static Recipe speech() {
+    /** Returns voices, of which the right channel has a part. */
+    private static Recipe speech(String right) {
         var files = List.of("p232_003", "p257_003", "p232_005", "p257_006", "p232_006");
         var arguments = new ArrayList<>(List.of("-v", "error", "-y"));
         for (var i = 0; i < files.size(); i++) {
             arguments.addAll(List.of("-i", "{" + i + "}"));
         }
         arguments.addAll(List.of("-filter_complex", "concat=n=" + files.size()
-                + ":v=0:a=1,aresample=" + RATE + ",pan=stereo|c0=c0|c1=0.5*c0" + length(), "-c:a", "pcm_f32le", "-f",
+                + ":v=0:a=1,aresample=" + RATE + ",pan=stereo|c0=c0|c1=" + right + length(), "-c:a", "pcm_f32le", "-f",
                 "f32le", "{out}"));
         return Recipe.tool(Oracle.Tool.FFMPEG, "f32", files.stream().map(name -> Recipe.hosted(SPEECH,
                 "clean_testset_wav/" + name + ".wav")).toList(), arguments.toArray(String[]::new));

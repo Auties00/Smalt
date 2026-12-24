@@ -104,6 +104,11 @@ record AudioCoder(String format, Codec codec, String decoder, List<Integer> sett
                         .build()), rate -> List.of("-c:a", "eac3", "-b:a", rate + "k"), judged);
     }
 
+    /** {@return whether the decoder rebuilds a band from parameters} */
+    boolean rebuilds() {
+        return judged != Judged.NOISE;
+    }
+
     /** {@return whether the reference encoder is part of Windows} */
     boolean needsWindows() {
         return reference.apply(settings.getFirst()).contains("aac_mf");
