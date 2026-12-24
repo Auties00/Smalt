@@ -20,8 +20,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Makes the files of {@linkplain Recipe recipes} and keeps them under a name that is the hash of the recipe, of those of
- * its inputs, and of the version of the tool (of Smalt's classes and
+ * Makes the files of {@linkplain Recipe recipes} and keeps them under a name that is the hash of the recipe, of those
+ * of its inputs, and of the version of the tool (of Smalt's classes and
  * of the class the code is in, for a file that Java code makes), so that a file is never older than
  * what makes it.
  *
@@ -43,8 +43,8 @@ public final class Corpus {
     }
 
     /**
-     * Returns the file of a recipe, making it and its inputs on first use. The calling test is skipped when the tool that
-     * makes the file is not installed, and fails when making it fails.
+     * Returns the file of a recipe, making it and its inputs on first use. The calling test is skipped when the tool
+     * that makes the file is not installed, and fails when making it fails.
      *
      * @param recipe the recipe
      * @return the file, which must not be changed
@@ -61,8 +61,7 @@ public final class Corpus {
 
     private static Path make(Recipe recipe) throws Exception {
         if (recipe instanceof Recipe.Hosted hosted) {
-            return hosted.member == null ? Conformance.vector(hosted.name)
-                    : Conformance.archive(hosted.name).member(hosted.member);
+            return hosted(hosted);
         }
         var inputs = new ArrayList<Path>();
         for (var input : recipe.inputs()) {
@@ -103,6 +102,11 @@ public final class Corpus {
         }
     }
 
+    private static Path hosted(Recipe.Hosted hosted) throws IOException {
+        return hosted.member == null ? Conformance.vector(hosted.name)
+                : Conformance.archive(hosted.name).member(hosted.member);
+    }
+
     private static Path directory() {
         var configured = System.getProperty("smalt.harness.corpus", "");
         return configured.isBlank() ? Differences.repositoryRoot().resolve("target").resolve("harness-corpus")
@@ -115,9 +119,8 @@ public final class Corpus {
         switch (recipe) {
             case Recipe.Command command -> text.append(version(command.tool));
             case Recipe.Code code -> text.append(smalt()).append(host(code.maker));
-            case Recipe.Hosted ignored -> {
-                // the manifest pins the contents, and Conformance checks them
-            }
+            // new contents under an old name give new files
+            case Recipe.Hosted hosted -> text.append(Conformance.sha256(hosted(hosted)));
         }
         for (var input : recipe.inputs()) {
             text.append('\n').append(hash(identity(input)));

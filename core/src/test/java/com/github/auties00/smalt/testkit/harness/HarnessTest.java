@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -84,7 +83,7 @@ class HarnessTest {
     @Test
     @DisplayName("a listed difference covers its rule and case only, and keeps whether it is approved")
     void differences() throws Exception {
-        var listed = new Differences.Difference("d1", "example", "rule", "op:mp4/*", "why", false);
+        var listed = new Differences.Difference("d1", "example", "rule", "op:mp4/*", "why", false, null);
         var covered = run((input, run) -> run.expect("rule", false, "one"), listed);
         assertEquals("difference", Json.at(covered, "verdict"));
         assertEquals("d1", Json.at(covered, "details", "broken", 0, "difference"));
@@ -93,17 +92,39 @@ class HarnessTest {
             run.expect("rule", false, "one");
             run.expect("other", false, "two");
         }, listed), "verdict"));
-        for (var other : List.of(new Differences.Difference("d2", "other", "rule", "*", "why", true),
-                new Differences.Difference("d3", "example", "rule", "op:mp4", "why", true),
-                new Differences.Difference("d4", "example", "rule", "op:mp4.aac/a", "why", true))) {
+        for (var other : List.of(new Differences.Difference("d2", "other", "rule", "*", "why", true, null),
+                new Differences.Difference("d3", "example", "rule", "op:mp4", "why", true, null),
+                new Differences.Difference("d4", "example", "rule", "op:mp4.aac/a", "why", true, null))) {
             assertEquals("fail", Json.at(run((input, run) -> run.expect("rule", false, "one"), other), "verdict"));
         }
     }
 
     @Test
+    @DisplayName("a difference covers a measured value up to its ceiling")
+    void ceilings() throws Exception {
+        var listed = new Differences.Difference("d1", "example", "cost", "*", "why", false,
+                Differences.Ceiling.parse("1.5*file+10"));
+        for (var measured : List.of(160, 161)) {
+            var row = run((input, run) -> {
+                run.measure("file", 100L);
+                run.atMost("cost", measured, 50, "a reason");
+            }, listed);
+            assertEquals(measured == 160 ? "difference" : "fail", Json.at(row, "verdict"));
+        }
+        var unbounded = new Differences.Difference("d2", "example", "cost", "*", "why", false, null);
+        var row = run((input, run) -> run.atMost("cost", 2, 1, "a reason"), unbounded);
+        assertEquals("difference", Json.at(row, "verdict"));
+        assertTrue(Json.at(row, "details", "broken", 0) instanceof Map<?, ?> broken && broken.containsKey("ceiling")
+                && broken.get("ceiling") == null, "the run can name an entry without a ceiling");
+        assertThrows(IllegalStateException.class, () -> Differences.Ceiling.parse("a lot"));
+    }
+
+    @Test
     @DisplayName("the committed list of differences is well formed, and a row without a reason is refused")
     void committedDifferences() throws Exception {
-        assertDoesNotThrow(Differences::committed);
+        for (var entry : Differences.committed()) {
+            assertTrue(!entry.check().equals("cost") || entry.ceiling() != null, entry.id() + " has no ceiling");
+        }
         var file = directory.resolve("differences.tsv");
         for (var row : List.of("a\tcost\trule\t*\t\tno", "a\tcost\trule\t*\twhy\tmaybe", "a\tcost\trule\twhy\tno",
                 "a\tcost\tr\t*\twhy\tno\na\tcost\ts\t*\twhy\tno")) {

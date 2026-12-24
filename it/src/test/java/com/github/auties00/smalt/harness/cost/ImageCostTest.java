@@ -98,7 +98,8 @@ class ImageCostTest {
                 var name = width == Stills.SMALL ? "small" : "large";
                 run.measure(name + ".file", source.size());
                 run.atMost(name + ".bytes", source.bytes, HEADERS, "headers and metadata, without the pixels");
-                run.atMost(name + ".allocated", cost.allocated(), ALLOCATED, "headers and metadata, without the pixels");
+                run.atMost(name + ".allocated", cost.allocated(), ALLOCATED,
+                        "headers and metadata, without the pixels");
                 if (width == Stills.SMALL) {
                     grown = cost.allocated();
                 } else {
@@ -137,8 +138,9 @@ class ImageCostTest {
                 // the edit measured is a real one
                 var output = new ByteArrayOutputStream();
                 ImageMetadataEditor.apply(new CountingSource(file), MediaSink.of(output), edit);
-                run.expect("edited", ImageMetadata.read(output.toByteArray()).xmp().isPresent()
-                        || image.format().equals("bmp"), "the title was not written");
+                var written = ImageMetadata.read(output.toByteArray());
+                run.expect("edited", image.format().equals("bmp") ? written.iccProfile().isPresent()
+                        : written.xmp().isPresent(), "the edit was not written");
             }
         }
     }
@@ -151,10 +153,16 @@ class ImageCostTest {
             var options = ImageDecoderOptions.builder().region(1500, 1000, 64, 64).build();
             var part = meter.measure(() -> assertEquals(64, Images.decode(source, options).picture().width()));
             run.measure("whole.allocated", whole.allocated());
-            run.measure("bytes", source.bytes);
+            // the rows above the region, 4 bytes a pixel
+            run.measure("held", file.length + whole.allocated() / 10 + 4L * Stills.LARGE * (1000 + 64));
+            // a TIFF file names the place of every strip; the others are read up to the region
+            run.atMost("bytes", source.bytes, HEADERS
+                    + (image.format().equals("tiff") ? file.length / 10 : file.length),
+                    image.format().equals("tiff") ? "a tenth of the file: the region crosses 3% of the rows"
+                            : "the file once");
             run.atMost("allocated", part.allocated(), file.length + whole.allocated() / 10,
-                    "the coded picture, and a tenth of a full decode: the region crosses 3% of the rows, and the rest is"
-                            + " tables and buffers");
+                    "the coded picture, and a tenth of a full decode: the region crosses 3% of the rows, and the"
+                            + " rest is tables and buffers");
         }
     }
 }

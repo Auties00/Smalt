@@ -15,7 +15,8 @@ import java.util.List;
  * coded by an outside tool with the defaults of its encoder, so that features an encoder turns on by itself (noise
  * substitution, B-pyramids, a key frame every 250 frames) are there, unless the name of the options says otherwise.
  *
- * <p>Slow encoders code a clip that is then repeated without coding it again; the timestamps of the repeats are regular.
+ * <p>Slow encoders code a clip that is then repeated without coding it again; the timestamps of the repeats are
+ * regular.
  */
 public final class Samples {
     /** The length of the short files, in seconds. */

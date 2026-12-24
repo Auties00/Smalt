@@ -41,7 +41,8 @@ modules:
 
 `differences.tsv` lists where a rule does not hold for a reason that is not a bug. Such a case gets the verdict
 `difference`; every run reports it and names the entries the owner has not approved. A new entry says `no`, names its
-rule and its cases as narrowly as it can, and gives the reason. A known bug never goes in: its case fails.
+rule and its cases as narrowly as it can, and gives the reason. For a measured value (`run.atMost`) its last column is
+the ceiling, the most the reason explains, such as `1.1*file.bytes` or `2.1*long.file+5000000`: beyond it the case fails. A known bug never goes in: its case fails.
 
 ## Write a check
 

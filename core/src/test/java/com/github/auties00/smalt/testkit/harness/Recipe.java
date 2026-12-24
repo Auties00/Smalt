@@ -7,8 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * How a file of the corpus is made. A recipe is cheap to create and names its file by what makes it: {@link Corpus#file}
- * runs it once and keeps the result. Instances are immutable and thread-safe.
+ * How a file of the corpus is made. A recipe is cheap to create and names its file by what makes it: {@link
+ * Corpus#file} runs it once and keeps the result. Instances are immutable and thread-safe.
  */
 public abstract sealed class Recipe {
     /** Makes a file with Smalt, or by editing bytes. */

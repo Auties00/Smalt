@@ -6,13 +6,17 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * The committed list of legitimate differences, {@code tools/harness/differences.tsv}: where a check's rule does not hold
- * for a reason that is not a bug. The columns are the id, the check, the rule, the case, the reason and whether the
- * owner approved it ({@code yes} or {@code no}). The case is a case id in which {@code *} stands for any text.
+ * The committed list of legitimate differences, {@code tools/harness/differences.tsv}: where a check's rule does not
+ * hold for a reason that is not a bug. The columns are the id, the check, the rule, the case, the reason and whether
+ * the owner approved it ({@code yes} or {@code no}). The case is a case id in which {@code *} stands for any text.
+ *
+ * <p>A seventh column, the {@link Ceiling}, bounds what the reason explains: a value beyond it fails. An entry
+ * for a rule stated with {@link CaseRun#atMost} should have one; a run names those without.
  *
  * <p>A difference turns a broken rule into the verdict {@link Verdict#DIFFERENCE}, which does not fail and which every
  * run reports. A known bug never belongs in the list.
@@ -27,11 +31,41 @@ public final class Differences {
      * @param pattern the case ids it applies to, with {@code *} for any text
      * @param reason why it is not a bug
      * @param approved whether the owner approved it
+     * @param ceiling the most the reason explains, or {@code null} for a rule without a measured value
      */
-    public record Difference(String id, String check, String rule, String pattern, String reason, boolean approved) {
+    public record Difference(String id, String check, String rule, String pattern, String reason, boolean approved,
+                             Ceiling ceiling) {
         boolean covers(String check, String rule, String caseId) {
             var regex = Pattern.quote(pattern).replace("*", "\\E.*\\Q");
             return this.check.equals(check) && this.rule.equals(rule) && Pattern.matches(regex, caseId);
+        }
+    }
+
+    /**
+     * The largest measured value a difference covers, {@code <factor>*<measure>+<bytes>}: a multiple of another value
+     * the case measured, such as the size of the file, and a constant.
+     *
+     * @param factor the factor
+     * @param measure the name of the other value
+     * @param constant the constant
+     */
+    public record Ceiling(double factor, String measure, long constant) {
+        private static final Pattern FORM = Pattern.compile("([0-9.]+)\\*([^*+]+)(?:\\+([0-9]+))?");
+
+        static Ceiling parse(String text) {
+            var matcher = FORM.matcher(text);
+            if (!matcher.matches()) {
+                throw new IllegalStateException("a ceiling is <factor>*<measure>+<bytes>: " + text);
+            }
+            return new Ceiling(Double.parseDouble(matcher.group(1)), matcher.group(2),
+                    matcher.group(3) == null ? 0 : Long.parseLong(matcher.group(3)));
+        }
+
+        long value(Map<String, Object> measures) {
+            if (!(measures.get(measure) instanceof Number number)) {
+                throw new IllegalStateException("the case measured no " + measure + " for a ceiling");
+            }
+            return (long) (factor * number.doubleValue()) + constant;
         }
     }
 
@@ -64,11 +98,13 @@ public final class Differences {
                 continue;
             }
             var fields = line.split("\t", -1);
-            if (fields.length != 6 || fields[4].isBlank() || !fields[5].matches("yes|no") || !ids.add(fields[0])) {
+            if (fields.length < 6 || fields.length > 7 || fields[4].isBlank() || !fields[5].matches("yes|no")
+                    || !ids.add(fields[0])) {
                 throw new IllegalStateException(file + ": expected a new id, a check, a rule, a case, a reason and yes"
                         + " or no: " + line);
             }
-            entries.add(new Difference(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].equals("yes")));
+            entries.add(new Difference(fields[0], fields[1], fields[2], fields[3], fields[4], fields[5].equals("yes"),
+                    fields.length == 7 ? Ceiling.parse(fields[6]) : null));
         }
         return List.copyOf(entries);
     }

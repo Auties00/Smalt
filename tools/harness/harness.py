@@ -51,10 +51,17 @@ def run(arguments):
             print(line, end="", flush=True)
             # ignoring test failures, Maven goes on after a test JVM that crashed or never started, too
             if "forked VM terminated" in line or "error in the forked process" in line:
-                died.append(line)
+                died.append("a test JVM died")
     if maven.returncode:
-        sys.exit(f"the build failed ({maven.returncode}): no verdict")
-    return 1 if died else 0
+        died.append(f"the build failed ({maven.returncode})")
+    # a module whose tests carry the tag has to report; a shard or an expression may leave it no case
+    if not (arguments.shard or arguments.case):
+        tag = '"harness-' + (arguments.check + '"' if arguments.check else "")
+        reporting = {path.parents[2].name for path in report_files()}
+        died += [f"{module} ran no case" for module in MODULES if module not in reporting
+                 and any(tag in path.read_text(encoding="utf-8") for path in
+                         (ROOT / module / "src" / "test" / "java").rglob("*.java"))]
+    return died
 
 
 def report():
@@ -90,6 +97,8 @@ def report():
         for broken in row["details"]["broken"]:
             known = f" [{broken['difference']}]" if "difference" in broken else ""
             print(f"             {broken['rule']}: {broken['message']}{known}")
+            if known and broken.get("ceiling", 0) is None:
+                print(f"             {broken['difference']} has no ceiling")
             if known and not broken["approved"]:
                 unapproved[broken["difference"]] = unapproved.get(broken["difference"], 0) + 1
     counts = {verdict: sum(row["verdict"] == verdict for row in rows) for verdict in VERDICTS}
@@ -112,6 +121,8 @@ def report():
 
 
 def main():
+    # a console of another encoding must not end the run
+    sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     runner = commands.add_parser("run", help="run the checks, then report")
@@ -125,9 +136,9 @@ def main():
     if arguments.command == "run":
         died = run(arguments)
         verdict = report()
-        if died:
-            print("a test JVM died: the run is not complete")
-        sys.exit(verdict or died)
+        for problem in sorted(set(died)):
+            print("the run is not complete: " + problem)
+        sys.exit(1 if verdict or died else 0)
     sys.exit(report())
 
 

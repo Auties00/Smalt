@@ -17,11 +17,12 @@ import java.util.stream.Collectors;
 
 /**
  * Counts what an operation costs, without a clock: the bytes every thread of the JVM allocates, the calls of the
- * {@code decode(Packet)} method of given decoder classes, and the bytes of the files it reads and writes. The bytes read
- * from a source are counted by {@link com.github.auties00.smalt.testkit.container.CountingSource}.
+ * {@code decode(Packet)} method of given decoder classes, and the bytes of the files it reads and writes. The bytes
+ * read from a source are counted by {@link com.github.auties00.smalt.testkit.container.CountingSource}.
  *
  * <p>The calls and the file bytes come from the JDK's flight recorder ({@code jdk.MethodTiming}, {@code jdk.FileRead},
- * {@code jdk.FileWrite}), so the code under test runs as it is, without a wrapper or a hook. A meter instruments its
+ * {@code jdk.FileWrite}), so the code under test runs as it is, without a wrapper or a hook; bytes read through
+ * mapped memory or {@code transferTo} are not in them. A meter instruments its
  * classes while it is open; one test at a time may use one.
  */
 public final class Meter implements AutoCloseable {
@@ -131,7 +132,7 @@ public final class Meter implements AutoCloseable {
     }
 
     /** {@return the bytes all threads, ended ones included, have allocated since the JVM started} */
-    private static long allocatedBytes() {
+    public static long allocatedBytes() {
         return ((com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean()).getTotalThreadAllocatedBytes();
     }
 
