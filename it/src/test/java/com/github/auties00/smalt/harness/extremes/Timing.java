@@ -39,6 +39,9 @@ record Timing(String name, long start, long longest) {
                 }
             }
         }
+        // a few frames before the clock of a stream begins again, or its fields need more bits
+        timings.add(new Timing("across-2^32", (1L << 32) - 20_000, 0));
+        timings.add(new Timing("across-2^33", (1L << 33) - 20_000, 0));
         timings.add(new Timing("frame-10-min", 0, 600_000_000));
         timings.add(new Timing("frame-71-min", 0, MINUTES_71));
         timings.add(new Timing("start-minus-2^33", -(1L << 33), 0));

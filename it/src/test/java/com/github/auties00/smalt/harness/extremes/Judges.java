@@ -81,7 +81,7 @@ final class Judges {
         }
         var tick = Timing.nanos(1, base);
         var smalt = order(Reader.smalt(file, kind), sort);
-        for (var wrong : wrong(container, written, smalt, tick)) {
+        for (var wrong : wrong(container, kind, written, smalt, tick)) {
             run.expect("smalt." + wrong.rule(), false, wrong.message());
         }
         run.expect("smalt.count", smalt.times().size() == written.size(), smalt.times().size() + " packets, written "
@@ -91,13 +91,13 @@ final class Judges {
             run.expect("ffprobe.track", false, "ffprobe finds no " + kind);
             return;
         }
-        var disputes = new ArrayList<>(wrong(container, written, ffprobe, tick));
+        var disputes = new ArrayList<>(wrong(container, kind, written, ffprobe, tick));
         if (ffprobe.times().size() != written.size()) {
             disputes.add(new Wrong("count", ffprobe.times().size() + " packets, written " + written.size()));
         }
         if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
             // a value of 32 bits that ffprobe takes for a signed one is not wrong if another reader finds it
-            var box = wrong(container, written, order(Reader.mp4box(run, file), sort), tick);
+            var box = wrong(container, kind, written, order(Reader.mp4box(run, file), sort), tick);
             run.measure("mp4box.wrong", box.stream().map(Wrong::toString).toList());
             var third = box.stream().map(Wrong::rule).toList();
             for (var dispute : List.copyOf(disputes)) {
@@ -129,12 +129,12 @@ final class Judges {
                     + refused);
             return;
         }
-        var disputes = new ArrayList<>(wrong(container, theirs, smalt, ffprobe.tick()));
+        var disputes = new ArrayList<>(wrong(container, kind, theirs, smalt, ffprobe.tick()));
         run.expect("smalt.count", smalt.times().size() == ffprobe.times().size(), smalt.times().size()
                 + " packets, not " + ffprobe.times().size());
         if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
             var third = Reader.mp4box(run, file);
-            var alone = wrong(container, third.times(), smalt, third.tick()).stream().map(Wrong::rule).toList();
+            var alone = wrong(container, kind, third.times(), smalt, third.tick()).stream().map(Wrong::rule).toList();
             for (var dispute : List.copyOf(disputes)) {
                 if (!dispute.rule().equals("start") && !alone.contains(dispute.rule())) {
                     run.measure("ffprobe-alone." + dispute.rule(), dispute.message());
@@ -160,17 +160,18 @@ final class Judges {
     record Wrong(String rule, String message) {
     }
 
-    private static List<Wrong> wrong(ContainerFormat container, List<Reader.Time> written, Reader.Times read,
-                                     BigDecimal writtenTick) {
+    private static List<Wrong> wrong(ContainerFormat container, TrackKind kind, List<Reader.Time> written,
+                                     Reader.Times read, BigDecimal writtenTick) {
         // half a tick each way at both ends where the file counts in larger ticks than the caller
         // and, of a transport stream, one of the 90 kHz clock and one of the unit the frames of a sound are counted in
         // that share a time stamp
         var tick = switch (container) {
             case MATROSKA -> MATROSKA.max(read.tick());
-            case MPEG_TS -> read.tick().add(CLOCK);
+            case MPEG_TS -> kind == TrackKind.AUDIO ? read.tick().add(CLOCK) : read.tick();
             default -> read.tick();
         };
-        var coarser = tick.compareTo(writtenTick) > 0 || container == ContainerFormat.MPEG_TS;
+        var coarser = tick.compareTo(writtenTick) > 0 || container == ContainerFormat.MPEG_TS
+                && kind == TrackKind.AUDIO;
         var tolerance = coarser ? tick.add(ROUNDED) : ROUNDED;
         var wrongs = new ArrayList<Wrong>();
         var count = Math.min(written.size(), read.times().size());
