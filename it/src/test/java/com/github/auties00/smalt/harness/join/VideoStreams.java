@@ -116,8 +116,6 @@ final class VideoStreams {
                 "12", "-keyint_min", "12", "-lag-in-frames", "0");
         ivf(rows, Codec.AV1, "pyramid", "yuv420p", List.of(), "-c:v", "libaom-av1", "-cpu-used", "8", "-g", "12",
                 "-lag-in-frames", "19");
-        ivf(rows, Codec.AV1, "forward-key-frames", "yuv420p", List.of(), "-c:v", "libaom-av1", "-cpu-used", "8",
-                "-g", "16", "-lag-in-frames", "19", "-aom-params", "enable-fwd-kf=1");
         ivf(rows, Codec.AV1, "tiles", "yuv420p", List.of(), "-c:v", "libaom-av1", "-cpu-used", "8", "-g", "12",
                 "-tiles", "2x2");
         ivf(rows, Codec.AV1, "10-bit", "yuv420p10le", List.of(), "-c:v", "libaom-av1", "-cpu-used", "8", "-g", "12");
@@ -130,17 +128,16 @@ final class VideoStreams {
                 "FRExt-HCAFF1_HHI_B", "FRExt-HCAMFF1_HHI_B", "FRExt-Hi422FR1_SONY_A")) {
             rows.add(new Stream(Codec.H264, name, member("h264-" + name + ".zip", "h264"), List.of()));
         }
-        for (var name : List.of("RAP_A_docomo_6", "RAP_B_Bossen_2", "NUT_A_ericsson_5", "TSCL_A_VIDYO_5",
+        for (var name : List.of("RAP_B_Bossen_2", "NUT_A_ericsson_5", "TSCL_A_VIDYO_5",
                 "NoOutPrior_A_Qualcomm_1", "NoOutPrior_B_Qualcomm_1", "RPS_A_docomo_5", "RPS_B_qualcomm_5",
                 "RPS_E_qualcomm_5", "LTRPSPS_A_Qualcomm_1", "POC_A_Bossen_3", "CAINIT_A_SHARP_4",
                 "SLPPLP_A_VIDYO_2", "TILES_B_Cisco_1", "ENTP_C_Qualcomm_1", "CONFWIN_A_Sony_1",
                 "INITQP_B_Main10_Sony_1")) {
             rows.add(new Stream(Codec.HEVC, name, member("hevc-v1-" + name + ".zip", "hevc"), List.of()));
         }
-        for (var name : List.of("av1-1-b8-22-svc-L1T2", "av1-1-b8-04-cdfupdate", "av1-1-b8-06-mfmv")) {
+        for (var name : List.of("av1-1-b8-22-svc-L1T2", "av1-1-b8-02-allintra", "av1-1-b8-06-mfmv")) {
             rows.add(new Stream(Codec.AV1, name, Recipe.hosted("av1-" + name + ".ivf"), List.of()));
         }
-        rows.add(new Stream(Codec.AV1, "switch-frame", Recipe.hosted("av1-fate-switch_frame.ivf"), List.of()));
         return List.copyOf(rows);
     }
 

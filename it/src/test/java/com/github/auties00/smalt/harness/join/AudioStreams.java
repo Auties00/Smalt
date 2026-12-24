@@ -6,6 +6,7 @@ import com.github.auties00.smalt.track.Packet;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /** The table of audio streams: codec x coding tools, each with the pre-roll its format defines. */
 final class AudioStreams {
@@ -40,9 +41,15 @@ final class AudioStreams {
      * @param decoder the outside decoder
      * @param recovery what the output after the pre-roll must be
      * @param preroll the pre-roll
+     * @param loss makes of a packet the one that has the outside decoder conceal it, or {@code null} when nothing of a
+     *        packet is remembered longer than the pre-roll, so that a decoder without the packet is a fair measure
      */
     record Sound(String codec, String name, Recipe recipe, String extension, String decoder, Recovery recovery,
-                 Preroll preroll) {
+                 Preroll preroll, UnaryOperator<byte[]> loss) {
+        Sound(String codec, String name, Recipe recipe, String extension, String decoder, Recovery recovery,
+              Preroll preroll) {
+            this(codec, name, recipe, extension, decoder, recovery, preroll, null);
+        }
     }
 
     private AudioStreams() {
@@ -64,8 +71,10 @@ final class AudioStreams {
                 Recovery.CONVERGING, time(0.08)));
         rows.add(new Sound("aac", "he-v2", Recipe.hosted("aac-CT_DecoderCheck-sbr_i-ps_i.mp4"), "m4a", "aac",
                 Recovery.CONVERGING, time(0.08)));
-        rows.add(new Sound("aac", "usac", Recipe.hosted("aac-usac-xhe_target_level.m4a"), "m4a", "aac",
-                Recovery.CONVERGING, time(0.08)));
+        for (var name : List.of("Fd_2_c1_WinTnsMs_0x0c", "Lpd_1_c1_Lpd_0x1a", "eSbr_1_c3_Est_0x03")) {
+            rows.add(new Sound("usac", name, Recipe.hosted("iso-23003-3-usac-smoke", "compressedMp4/" + name + ".mp4"),
+                    "m4a", "aac", Recovery.CONVERGING, AudioStreams::independent));
+        }
         rows.add(new Sound("mp3", "defaults", coded("mp3", 44_100, "-ac", "2", "-c:a", "libmp3lame"), "mka", "mp3float",
                 Recovery.EXACT, AudioStreams::reservoir));
         rows.add(new Sound("mp3", "8-kbit", coded("mp3", 24_000, "-ac", "1", "-c:a", "libmp3lame", "-b:a", "8k"),
@@ -75,17 +84,20 @@ final class AudioStreams {
                 Recovery.CONVERGING, overlap));
         rows.add(new Sound("eac3", "defaults", coded("mka", 48_000, "-ac", "2", "-c:a", "eac3"), "mka", "eac3",
                 Recovery.CONVERGING, overlap));
-        // RFC 7845, 4.6: the decoder converges within 80 ms
+        // RFC 7845, 4.6: the decoder converges within 80 ms. RFC 6716, 3.2.1: a frame without a byte, here in a packet
+        // of nothing but the table of contents with one frame (code 0), is a lost one, which libopus conceals
+        UnaryOperator<byte[]> empty = data -> new byte[]{(byte) (data[0] & 0xFC)};
         rows.add(new Sound("opus", "music", coded("mka", 48_000, "-ac", "2", "-c:a", "libopus"), "mka", "libopus",
-                Recovery.CONVERGING, time(0.08)));
+                Recovery.CONVERGING, time(0.08), empty));
         rows.add(new Sound("opus", "speech", coded("mka", 48_000, "-ac", "1", "-c:a", "libopus", "-application",
-                "voip", "-b:a", "16k"), "mka", "libopus", Recovery.CONVERGING, time(0.08)));
+                "voip", "-b:a", "16k"), "mka", "libopus", Recovery.CONVERGING, time(0.08), empty));
         // Vorbis I, 4.3.8: the output of a packet is the overlap of its window with that of the one before
         rows.add(new Sound("vorbis", "defaults", coded("mka", 44_100, "-ac", "2", "-c:a", "libvorbis"), "mka",
                 "libvorbis", Recovery.EXACT, overlap));
-        // no specification names a pre-roll: that of Opus, whose speech coder predicts in the same way
+        // no specification names a pre-roll: that of Opus, whose speech coder predicts in the same way. RFC 4867, 5.3:
+        // a frame of type 15 without data has the reference decoder conceal it
         rows.add(new Sound("amr", "narrow-band", coded("3gp", 8_000, "-ac", "1", "-c:a", "libopencore_amrnb", "-b:a",
-                "12.2k"), "3gp", "libopencore_amrnb", Recovery.CONVERGING, time(0.08)));
+                "12.2k"), "3gp", "libopencore_amrnb", Recovery.CONVERGING, time(0.08), data -> new byte[]{0x7C}));
         rows.add(new Sound("flac", "defaults", coded("mka", 44_100, "-ac", "2", "-c:a", "flac"), "mka", "flac",
                 Recovery.INDEPENDENT, none));
         rows.add(new Sound("alac", "defaults", coded("m4a", 44_100, "-ac", "2", "-c:a", "alac"), "m4a", "alac",
@@ -112,6 +124,19 @@ final class AudioStreams {
             }
             return index;
         };
+    }
+
+    /**
+     * The pre-roll of USAC: ISO/IEC 23003-3 has a decoder start at an access unit whose first bit,
+     * {@code usacIndependencyFlag}, is set; its inverse MDCT overlaps the unit before it.
+     */
+    private static int independent(List<Packet> packets, int start) {
+        for (var index = start; index < packets.size(); index++) {
+            if (packets.get(index).data()[0] < 0) {
+                return index + 1;
+            }
+        }
+        return packets.size();
     }
 
     /**

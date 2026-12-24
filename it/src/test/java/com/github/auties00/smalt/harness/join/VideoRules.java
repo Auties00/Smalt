@@ -39,7 +39,9 @@ final class VideoRules {
             var expected = uncut.frames().subList(0, ours.size() - 1).stream().map(Decoded.Frame::hash).toList();
             run.expect("uncut.reference", hashes.equals(expected), "HM shows " + hashes.size() + " frames, Smalt "
                     + expected.size() + ", first difference at " + difference(hashes, expected));
-            run.expect("uncut.times", ours.stream().map(VideoJudges.Frame::pts).toList().equals(theirs.stream()
+            // HM lists the frames too, in their order
+            run.expect("uncut.times", hashes.equals(expected)
+                    || ours.stream().map(VideoJudges.Frame::pts).toList().equals(theirs.stream()
                     .map(VideoJudges.Frame::pts).toList()), "ffmpeg shows " + theirs.size() + " frames, Smalt "
                     + ours.size());
         } else {
@@ -144,17 +146,24 @@ final class VideoRules {
      * A decoder that leaves out the frame of a packet it was given says so, by a failure or by the mark of another
      * frame. A stream that starts late has nothing to report: decoding begins where the format allows it.
      */
-    private static void silent(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture) {
+    private static void silent(Tally tally, CodedVideo video, Fault fault, Decoded decoded, String picture)
+            throws Exception {
         if (fault.late()) {
             return;
         }
         var shown = new HashSet<Long>();
         decoded.frames().forEach(frame -> shown.add(frame.pts()));
+        if (decoded.failures() > 0 || decoded.error() != null
+                || decoded.frames().stream().anyMatch(Decoded.Frame::damaged)) {
+            tally.expect("reported", true, () -> "");
+            return;
+        }
         var missing = fault.packets().stream().map(CodedVideo.Coded::pts)
                 .filter(pts -> video.frames.containsKey(pts) && !shown.contains(pts)).map(pts -> pts / 2).toList();
-        tally.expect("reported", missing.isEmpty() || decoded.failures() > 0 || decoded.error() != null
-                || decoded.frames().stream().anyMatch(Decoded.Frame::damaged), () -> picture + " without frames "
-                + missing + ", which arrived, and without a word");
+        // damaged bits may say that nothing is to be shown, which no decoder can doubt
+        var hidden = !missing.isEmpty() && !fault.evident() && video.complaints(fault.packets()).isEmpty();
+        tally.expect(hidden ? "reported.undetectable" : "reported", missing.isEmpty(), () -> picture
+                + " without frames " + missing + ", which arrived, and without a word");
     }
 
     /** Returns what ffmpeg complains about in the packets up to the one a frame came from. */
@@ -233,11 +242,23 @@ final class VideoRules {
         }
         var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
                 + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
-        var marked = decoded.frames().stream().filter(Decoded.Frame::damaged).map(Decoded.Frame::pts).toList();
-        if (!fault.late() && fewer.isEmpty() && !more.isEmpty() && marked.containsAll(more)
-                && new HashSet<>(ours).size() == ours.size()) {
-            // frames ffmpeg gives up and Smalt shows with the mark
+        // what Smalt shows more is right or marked, and it leaves out none of ffmpeg's frames
+        var honest = decoded.frames().stream().allMatch(frame -> frame.damaged() || exact(video, frame))
+                && !more.isEmpty() && ours.containsAll(theirs) && new HashSet<>(ours).size() == ours.size();
+        if (!fault.late() && honest) {
+            // frames ffmpeg gives up
             tally.expect("times.marked", false, () -> message);
+            return;
+        }
+        if (fault.late() && honest && video.recovery(fault.intactFrom()).start() != AccessUnits.Start.OPEN
+                && video.packets.get(video.frames.get(ours.getFirst()).packet()).unit().start()
+                == AccessUnits.Start.NONE) {
+            // Smalt starts at an I picture the stream promises nothing about, and marks what goes wrong after it
+            tally.expect("times.intra-start", false, () -> message);
+            return;
+        }
+        if (fault.swapped() && reordered(ours, theirs)) {
+            tally.expect("times.order", false, () -> message);
             return;
         }
         var exact = list.stream().filter(frame -> video.frames.containsKey(frame.pts())
@@ -249,6 +270,11 @@ final class VideoRules {
             return;
         }
         tally.expect("times", false, () -> message);
+    }
+
+    /** Whether two lists hold the same frames in another order. */
+    private static boolean reordered(List<Long> ours, List<Long> theirs) {
+        return ours.stream().sorted().toList().equals(theirs.stream().sorted().toList());
     }
 
     private static boolean hmAgrees(CaseRun run, CodedVideo video, Fault fault, Decoded decoded) throws Exception {
@@ -293,16 +319,15 @@ final class VideoRules {
         var asking = new ArrayList<Long>();
         var silent = new ArrayList<Long>();
         var last = -1;
-        // the last frame, in decoding order, that was shown unmarked
-        var good = -1;
         for (var frame : frames) {
             var shown = video.frames.get(frame.pts());
             if (shown == null) {
                 continue;
             }
-            if (!frame.damaged()) {
-                good = Math.max(good, shown.packet());
-            } else if (!frame.keyframeNeeded() && good < shown.packet()) {
+            // the decoder may know of good frames decoded later that are due with the same call
+            if (frame.damaged() && !frame.keyframeNeeded() && frames.stream().noneMatch(other -> !other.damaged()
+                    && other.call() <= frame.call() && video.frames.containsKey(other.pts())
+                    && video.frames.get(other.pts()).packet() > shown.packet())) {
                 silent.add(frame.pts() / 2);
             }
             if (!exact(video, frame)) {

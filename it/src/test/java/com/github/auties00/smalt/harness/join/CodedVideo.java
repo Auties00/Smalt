@@ -108,13 +108,20 @@ final class CodedVideo {
         }
         units = new ArrayList<>(units.subList(0, Math.min(PACKETS, units.size())));
         var first = units.getFirst();
-        if (first.start() != AccessUnits.Start.CLOSED && first.start() != AccessUnits.Start.OPEN) {
+        if (first.start() != AccessUnits.Start.CLOSED) {
             throw new IllegalStateException(file + " does not start with a key frame");
         }
         var sentinel = new ArrayList<>(first.units());
-        if (codec == Codec.HEVC && first.start() == AccessUnits.Start.OPEN) {
-            // the end of the sequence, after which any picture that starts one is decoded as the first one was
-            sentinel.addFirst(new byte[]{0x48, 0x01});
+        if (codec == Codec.HEVC) {
+            // no_output_of_prior_pics_flag, the second bit of the slice header of an IDR picture, would drop the frames
+            // before it that are still to be shown
+            sentinel.replaceAll(unit -> {
+                var copy = unit.clone();
+                if (AccessUnits.coded(copy, true)) {
+                    copy[2] &= (byte) ~0x40;
+                }
+                return copy;
+            });
         }
         units.add(new AccessUnits.Unit(sentinel, AccessUnits.Start.CLOSED, 0, true, 0, first.slices(), false));
         var packets = new ArrayList<Coded>();

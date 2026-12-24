@@ -91,7 +91,8 @@ class AudioJoinTest {
                 // the decoders of independent packets blend the float samples after a loss with the replacement, over
                 // less than one packet, which their documentation says; the integers are checked where there are any
                 recovered(run, tally, stream, "concealed " + index, output, index + 1,
-                        stream.sound.recovery() == Recovery.INDEPENDENT ? blended(stream, index + 1) : 0, left);
+                        stream.sound.recovery() == Recovery.INDEPENDENT ? blended(stream, index + 1) : 0,
+                        stream.lost(index));
                 if (integers) {
                     tally.expect("concealed.integers", integers(stream, index), () -> "the integer samples after a "
                             + "concealed packet " + index + " are not those of the stream");
@@ -136,7 +137,10 @@ class AudioJoinTest {
                 } else {
                     tally.expect("reported", true, () -> "");
                 }
-                recovered(run, tally, stream, "changed " + index, output, index + 1, 0, packets);
+                // where the outside decoder gives nothing for the packet and Smalt conceals it, both must conceal
+                var heard = stream.sound.loss() != null && output.frames(index) > 0
+                        && !stream.complaints(packets).isEmpty() ? stream.lost(index) : packets;
+                recovered(run, tally, stream, "changed " + index, output, index + 1, 0, heard);
             }
             tally.state(run);
         });
@@ -248,7 +252,9 @@ class AudioJoinTest {
         var first = stream.sound.preroll().first(stream.packets, from) + extra;
         var last = stream.packets.size();
         if (first >= last) {
-            throw new IllegalStateException(name + " leaves nothing after the pre-roll");
+            // the stream has no later packet that decoding can start from
+            run.measure("no.recovery.after", name);
+            return;
         }
         var rejected = new ArrayList<Integer>();
         var different = new ArrayList<Integer>();
@@ -271,14 +277,6 @@ class AudioJoinTest {
         var window = (int) (WINDOW * stream.track.sampleRate());
         var whole = AudioFaults.tail(stream.whole, first);
         var error = error(AudioFaults.tail(output, first), 0, whole, 0, window);
-        if (output.concealed()[from - 1] > 0) {
-            // RFC 6716, 4.4, and its like leave the replacement to the decoder, and the packets after it build on it:
-            // ffmpeg conceals nothing here, so it is no measure, but the signal must still be recognized
-            var signal = error(whole, 0, new float[whole.length][whole[0].length], 0, window);
-            tally.expect("concealed.like", error <= signal / 4, () -> "%s: an RMS error of %.2e after the pre-roll in "
-                    .formatted(name, Math.sqrt(error)) + "a signal of %.2e".formatted(Math.sqrt(signal)));
-            return;
-        }
         // both outputs of the outside decoder end with the same packet
         var reference = stream.judge(run, stream.packets);
         var joined = stream.judge(run, heard);

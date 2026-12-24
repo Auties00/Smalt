@@ -149,8 +149,8 @@ final class VideoJudges {
     }
 
     /**
-     * Returns the hashes of the frames HM shows of an HEVC stream without its last packet, in output order: HM leaves
-     * out the picture after an end of sequence, which the last packet may start with.
+     * Returns the hashes of the frames HM shows of an HEVC stream without its last packet, in output order: what
+     * the key frame there drops of the frames before it is no matter then.
      *
      * @throws IOException if it does not run
      * @throws IllegalStateException if it refuses the stream

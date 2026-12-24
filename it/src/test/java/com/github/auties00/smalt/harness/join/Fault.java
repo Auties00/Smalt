@@ -21,6 +21,11 @@ record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intact
     /** The seed of the damaged bytes. */
     private static final int SEED = 20_261_223;
 
+    /** {@return whether every packet arrives, two of them in the wrong order} */
+    boolean swapped() {
+        return intactFrom == packet + 2;
+    }
+
     /** What is done to one packet of a stream. */
     @FunctionalInterface
     interface Maker {

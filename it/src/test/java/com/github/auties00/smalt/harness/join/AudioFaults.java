@@ -27,6 +27,9 @@ import java.util.List;
 
 /** One audio stream: its packets, its decode from the start, and decodes that start late or lose something. */
 final class AudioFaults {
+    /** The most packets of a stream a case reads, several seconds of each. */
+    private static final int PACKETS = 400;
+
     /** The unit of the packet timestamps, a second. */
     static final double RATE_UNIT = 1_000_000;
 
@@ -90,7 +93,7 @@ final class AudioFaults {
             var track = (AudioTrack) demuxer.tracks().stream().filter(AudioTrack.class::isInstance).findFirst()
                     .orElseThrow();
             var clock = Rational.timeBaseOf((int) RATE_UNIT);
-            for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
+            for (var packet = demuxer.read(); packet != null && packets.size() < PACKETS; packet = demuxer.read()) {
                 if (packet.trackId() == track.id()) {
                     var pts = track.timeBase().rescale(packet.pts(), clock);
                     packets.add(new Packet(1, packet.data(), pts, pts, Packet.UNKNOWN_DURATION, true));
@@ -99,6 +102,17 @@ final class AudioFaults {
             return new AudioFaults(sound, track.toBuilder().id(1).timeBase(clock).duration(0).skipSamples(0).build(),
                     List.copyOf(packets));
         }
+    }
+
+    /** Returns the packets the outside decoder gets when one is lost: without it, or with what has it concealed. */
+    List<Packet> lost(int index) {
+        var left = new ArrayList<>(packets);
+        if (sound.loss() == null) {
+            left.remove(index);
+        } else {
+            left.set(index, packets.get(index).withData(sound.loss().apply(packets.get(index).data())));
+        }
+        return left;
     }
 
     static Kind[] all(int count) {

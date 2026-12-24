@@ -38,8 +38,9 @@ record Decoded(List<Frame> frames, int failures, Exception error, int width, int
      * @param damaged whether the decoder says that it may be wrong
      * @param keyframeNeeded whether the decoder asked for a key frame once it had output this one
      * @param failures the calls that had reported a corrupt packet before it
+     * @param call the number of the call it was due with
      */
-    record Frame(long pts, String hash, boolean damaged, boolean keyframeNeeded, int failures) {
+    record Frame(long pts, String hash, boolean damaged, boolean keyframeNeeded, int failures, int call) {
     }
 
     /** Decodes packets with the decoder a caller gets from the registry. */
@@ -74,7 +75,7 @@ record Decoded(List<Frame> frames, int failures, Exception error, int width, int
                             deep = frame.picture() instanceof Yuv16Picture;
                         }
                         frames.add(new Frame(frame.pts(), hash(frame.picture()), frame.damaged(),
-                                decoder instanceof H264Decoder h264 && h264.keyframeNeeded(), failures));
+                                decoder instanceof H264Decoder h264 && h264.keyframeNeeded(), failures, i));
                     }
                 } catch (MediaException.Malformed corrupt) {
                     // the output of the packet ends here, and the next one may be decoded
