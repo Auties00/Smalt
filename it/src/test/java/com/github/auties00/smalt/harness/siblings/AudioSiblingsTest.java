@@ -217,6 +217,14 @@ class AudioSiblingsTest {
                 members.report(damage.getKey(), question);
             }
         }
+        // the codecs look at different bits first, so one packet of noise reaches little of them
+        members.report("noise", format -> decode(format, packets -> {
+            for (var index = 1; index < PACKETS; index++) {
+                var data = new byte[1 + 37 * index % 400];
+                new Random(index).nextBytes(data);
+                packets.set(index, packets.get(index).withData(data));
+            }
+        }));
         members.report("conceals", format -> with(format, decoder -> Boolean.toString(decoder.supportsConcealment())));
         members.report("integer-output", format -> with(format, decoder -> Boolean.toString(
                 decoder.supportsIntegerOutput())));
