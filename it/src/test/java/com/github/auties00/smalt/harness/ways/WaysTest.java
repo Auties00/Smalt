@@ -63,6 +63,9 @@ class WaysTest {
             var file = Corpus.file(sample.seconds(Samples.SHORT));
             try (var reader = AudioReader.open(MediaSource.of(file))) {
                 PlainSound.judge(run, file, PlainSound.of(reader));
+            } catch (MediaException refused) {
+                // stated below
+                run.measure("refused", refused.toString());
             }
             agree(run, sample, Contents::audio);
         });
@@ -148,8 +151,8 @@ class WaysTest {
         for (var part : plain.entrySet()) {
             var value = parts.get(part.getKey());
             var same = part.getValue().equals(value);
-            if (part.getKey().equals("duration") && !way.sized()) {
-                // what is measured rather than declared takes the end of the file, which is not known here
+            if (part.getKey().equals("duration") && way.once()) {
+                // what is measured rather than declared takes a look at the end of the file, which is not there yet
                 same |= value.equals(-1L) || value.equals(-1);
             }
             run.expect(way.id() + "." + part.getKey(), same, difference(part.getValue(), value));

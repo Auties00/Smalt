@@ -23,39 +23,39 @@ public final class Ways implements AutoCloseable {
     /** A way to open a file. */
     public enum Way {
         /** The path: the way the others are compared with. */
-        FILE(true),
+        FILE(false),
         /** An array. */
-        MEMORY(true),
+        MEMORY(false),
         /** A channel the caller opened. */
-        CHANNEL(true),
+        CHANNEL(false),
         /** A source of the caller's own whose reads are short. */
-        SHORT_READS(true),
+        SHORT_READS(false),
         /** A source of the caller's own that does not know its length. */
-        SHORT_READS_NO_LENGTH(false),
+        SHORT_READS_NO_LENGTH(true),
         /** A server that honors ranges. */
-        HTTP_RANGES(true),
+        HTTP_RANGES(false),
         /** A server that sends no more than 64 KiB for a range, which RFC 9110 section 15.3.7 allows. */
-        HTTP_SHORT_PARTS(true),
+        HTTP_SHORT_PARTS(false),
         /** An address that sends the client on to another one, whose server honors ranges. */
-        HTTP_REDIRECT(true),
+        HTTP_REDIRECT(false),
         /** A server that ignores ranges and says how long the file is. */
         HTTP_NO_RANGES(true),
         /** A server that ignores ranges and does not say how long the file is. */
-        HTTP_NO_LENGTH(false),
+        HTTP_NO_LENGTH(true),
         /** A stream with short reads, its length given. */
         STREAM(true),
         /** A stream with short reads of which nothing is known. */
-        STREAM_NO_LENGTH(false);
+        STREAM_NO_LENGTH(true);
 
-        private final boolean sized;
+        private final boolean once;
 
-        Way(boolean sized) {
-            this.sized = sized;
+        Way(boolean once) {
+            this.once = once;
         }
 
-        /** {@return whether the length of the file is known before it ends} */
-        public boolean sized() {
-            return sized;
+        /** {@return whether the end of the file can be reached only by reading up to it} */
+        public boolean once() {
+            return once;
         }
 
         /** {@return whether the bytes come over HTTP} */

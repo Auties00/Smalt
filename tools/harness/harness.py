@@ -89,6 +89,13 @@ def report():
         out.writelines(json.dumps(row) + "\n" for row in rows)
     unapproved = {}
     for row in rows:
+        # what a check found and leaves to the owner to judge, whatever the verdict
+        for name, value in row["details"]["measures"].items():
+            if name.startswith("report.") and value:
+                print(f"{'REPORT':10} {row['check']}  {row['input']}  {name[7:]}")
+                entries = [f"{key}: {answer}" for key, answer in value.items()] if isinstance(value, dict) else value
+                for entry in entries if isinstance(entries, list) else [entries]:
+                    print(f"             {entry}")
         if row["verdict"] == "pass":
             continue
         print(f"{row['verdict'].upper():10} {row['check']}  {row['input']}")
