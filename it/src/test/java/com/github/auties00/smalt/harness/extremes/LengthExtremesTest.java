@@ -199,6 +199,14 @@ class LengthExtremesTest {
             run.expect("smalt.opens", false, "Smalt does not read its own file: " + refused);
             return;
         }
+        var padded = PADDED.contains(input.container());
+        run.expect("smalt.length", padded ? read >= input.frames() && read <= input.frames() + packet
+                : read == input.frames(), read + " samples, written " + input.frames());
+        if (input.container() == OutputContainer.MP3 && input.frames() == 1) {
+            run.measure("ffmpeg", "it takes no MP3 file of a single frame");
+            Files.delete(file);
+            return;
+        }
         var arguments = new ArrayList<>(List.of("-v", "error"));
         // a few packets are too few for ffmpeg to guess these formats by
         switch (input.container()) {
@@ -214,12 +222,11 @@ class LengthExtremesTest {
         // the header ffmpeg writes to a pipe is 44 bytes, and 78 with the LIST chunk that names the encoder
         var header = new String(pcm, StandardCharsets.ISO_8859_1).indexOf("data") + 8;
         var played = (pcm.length - header) / (2L * layout.channels());
-        var padded = PADDED.contains(input.container());
-        run.expect("smalt.length", padded ? read >= input.frames() && read <= input.frames() + packet
-                : read == input.frames(), read + " samples, written " + input.frames());
         var lossless = input.codec().isPcm() || input.codec() == Codec.FLAC || input.codec() == Codec.ALAC;
-        // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in milliseconds
-        run.expect("ffmpeg.length", lossless ? played == input.frames() : played >= input.frames() - rate / 1000
+        // ffmpeg plays the padding of the last packet of some formats, and an MP4 file says where to cut in milliseconds.
+        // Of an Ogg file of Vorbis it leaves out the first 128 samples, also of one that libvorbis made
+        var missing = input.container() == OutputContainer.OGG && input.codec() == Codec.VORBIS ? 128 : rate / 1000;
+        run.expect("ffmpeg.length", lossless ? played == input.frames() : played >= input.frames() - missing
                 && played <= input.frames() + packet, played + " samples, written " + input.frames());
         Files.delete(file);
     }

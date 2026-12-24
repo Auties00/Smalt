@@ -63,10 +63,13 @@ class DemuxExtremesTest {
                 : "sine=r=48000", video ? "-frames:v" : "-frames:a", "12"));
         arguments.addAll(video ? List.of("-c:v", webm ? "libvpx-vp9" : "libx264", "-pix_fmt", "yuv420p")
                 : List.of("-c:a", webm || container.equals("ogg") ? "libopus" : "aac"));
-        // the times in the unit of the container, the largest number of which is what the timing is about
+        if (video) {
+            // the filter counts in the ticks of the encoder; those of a sound are its samples
+            arguments.addAll(List.of("-enc_time_base", "1:90000"));
+        }
         var shift = "+" + timing.start() + (timing.longest() == 0 ? "" : "+gt(%s-STARTPTS\\," + "%s)*"
                 + timing.longest());
-        var middle = video ? "0.18/TB_OUT" : "0.09/TB_OUT";
+        var middle = video ? "16200" : "4320";
         arguments.addAll(List.of(video ? "-bsf:v" : "-bsf:a", "setts=pts=PTS" + shift.formatted("PTS", middle)
                 + ":dts=DTS" + shift.formatted("DTS", middle)));
         switch (container) {

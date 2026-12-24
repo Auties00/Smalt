@@ -100,7 +100,7 @@ class WaysTest {
             try (var ways = new Ways(Corpus.file(image.width(Stills.SMALL)))) {
                 var plain = Contents.picture(() -> ways.open(Ways.Way.FILE));
                 for (var way : others()) {
-                    compare(run, way, plain, () -> Contents.picture(() -> ways.open(way)));
+                    compare(run, way, false, plain, () -> Contents.picture(() -> ways.open(way)));
                 }
             }
         });
@@ -110,6 +110,16 @@ class WaysTest {
     @DisplayName("a stream that never ends plays as the file it begins with")
     Stream<DynamicTest> endless() throws Exception {
         return Check.of(WaysTest.class).cases("endless", Openings.endless(), WaysTest::endless);
+    }
+
+    /**
+     * Returns whether a file does not say how long it is, so that a reader finds out at its end, and does not know before
+     * that end is there: frames one after the other, pages and fragments with a time each, and sizes left open.
+     */
+    private static boolean measured(Samples.Sample sample) {
+        return sample.format().startsWith("adts/") || sample.format().startsWith("ogg/")
+                || sample.format().startsWith("mpegts/") || List.of("fragmented", "live", "unknown-size").contains(
+                        sample.options());
     }
 
     private static List<Ways.Way> others() {
@@ -130,7 +140,7 @@ class WaysTest {
             run.measure("plain", plain.entrySet().stream().map(part -> part.getKey() + "=" + brief(part.getValue()))
                     .toList());
             for (var way : others()) {
-                compare(run, way, plain, () -> {
+                compare(run, way, measured(sample), plain, () -> {
                     try (var source = ways.open(way)) {
                         return read.apply(source);
                     }
@@ -139,7 +149,7 @@ class WaysTest {
         }
     }
 
-    private static void compare(CaseRun run, Ways.Way way, Map<String, Object> plain,
+    private static void compare(CaseRun run, Ways.Way way, boolean measured, Map<String, Object> plain,
                                 Throwing.Supplier<Map<String, Object>> read) throws Exception {
         Map<String, Object> parts;
         try {
@@ -151,9 +161,8 @@ class WaysTest {
         for (var part : plain.entrySet()) {
             var value = parts.get(part.getKey());
             var same = part.getValue().equals(value);
-            if (part.getKey().equals("duration") && way.once()) {
-                // what is measured rather than declared takes a look at the end of the file, which is not there yet
-                same |= value.equals(-1L) || value.equals(-1);
+            if (part.getKey().equals("duration") && way.once() && measured) {
+                same |= value.equals(-1L);
             }
             run.expect(way.id() + "." + part.getKey(), same, difference(part.getValue(), value));
         }

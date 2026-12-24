@@ -2,6 +2,7 @@ package com.github.auties00.smalt.harness.extremes;
 
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
@@ -111,10 +112,12 @@ final class Judges {
     /** States that Smalt finds the times ffprobe finds in a file another tool made; MP4Box decides for MP4. */
     static void agree(CaseRun run, ContainerFormat container, TrackKind kind, Path file) throws Exception {
         var ffprobe = Reader.ffprobe(run, file, kind);
-        run.expect("ffprobe.track", ffprobe != null && !ffprobe.times().isEmpty(), "ffprobe finds no packets");
-        if (ffprobe == null || ffprobe.times().isEmpty()) {
-            return;
-        }
+        Skip.when(ffprobe == null || ffprobe.times().isEmpty(), "input:no-judge", "ffprobe finds no packets");
+        Skip.when(ffprobe.times().stream().anyMatch(time -> time.at() == null), "input:no-judge", "ffprobe has no time for"
+                + " some packets");
+        // the last packet of a sound has its padding in it for ffprobe, and not for Smalt
+        var theirs = kind == TrackKind.VIDEO ? ffprobe.times() : ffprobe.times().stream().map(time -> new Reader.Time(
+                time.at(), null)).toList();
         Reader.Times smalt;
         try {
             smalt = Reader.smalt(file, kind);
@@ -123,7 +126,7 @@ final class Judges {
                     + refused);
             return;
         }
-        var disputes = new ArrayList<>(wrong(container, ffprobe.times(), smalt, ffprobe.tick()));
+        var disputes = new ArrayList<>(wrong(container, theirs, smalt, ffprobe.tick()));
         if (smalt.times().size() != ffprobe.times().size()) {
             disputes.add(new Wrong("count", smalt.times().size() + " packets, not " + ffprobe.times().size()));
         }
@@ -191,9 +194,9 @@ final class Judges {
         for (var index = 0; index < count; index++) {
             var lasts = read.times().get(index).lasts();
             var expected = written.get(index).lasts();
-            // not every container has a duration for a packet, and a reader then says so or, for one shorter than the unit
+            // a transport stream has no durations, and not every other container has one for a packet, and a reader then says so or, for one shorter than the unit
             // of the container, goes by the frame rate
-            if (lasts != null && expected != null && lasts.signum() != 0 && expected.compareTo(tick) >= 0 && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
+            if (container != ContainerFormat.MPEG_TS && lasts != null && expected != null && lasts.signum() != 0 && expected.compareTo(tick) >= 0 && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
                 wrongs.add(new Wrong("duration", "packet " + index + " lasts " + lasts + " ns, written " + expected));
                 break;
             }

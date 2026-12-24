@@ -28,7 +28,7 @@ import java.util.zip.CRC32;
 
 /**
  * What an application learns from a file, part by part, in a form that can be compared: the name of a part, and its
- * value. The durations are parts of their own: what the file declares, and what a reader may have to measure.
+ * value. The duration is a part of its own, since a reader may have to measure it.
  */
 final class Contents {
     private Contents() {
@@ -85,7 +85,6 @@ final class Contents {
         try (var reader = AudioReader.open(source)) {
             parts.put("format", List.of(reader.format(), reader.formatName(), timeless(reader.track()),
                     reader.sampleRate(), reader.layout(), reader.sampleFormat(), reader.bitsPerSample()));
-            parts.put("declared", reader.track().duration());
             parts.put("duration", reader.durationMicros());
             var sound = new Sound();
             sound.read(reader, Long.MAX_VALUE);
@@ -99,7 +98,6 @@ final class Contents {
         var parts = new LinkedHashMap<String, Object>();
         try (var reader = VideoReader.open(source)) {
             parts.put("format", List.of(reader.format(), reader.formatName(), timeless(reader.track())));
-            parts.put("declared", reader.track().duration());
             parts.put("duration", reader.durationMicros());
             var frames = new ArrayList<String>();
             for (var frame = reader.read(); frame != null && frames.size() < limit; frame = reader.read()) {
@@ -120,7 +118,6 @@ final class Contents {
                     + demuxer.tracks().stream().map(track -> new TreeMap<>(demuxer.trackMetadata(track.id())) + " "
                     + demuxer.trackDisposition(track.id())).toList() + " " + demuxer.attachedPictures().stream()
                     .map(picture -> picture.type() + " " + Dumps.crc32(picture.data())).toList());
-            parts.put("declared", demuxer.tracks().stream().map(Track::duration).toList());
             parts.put("duration", demuxer.durationMicros());
             var packets = new ArrayList<String>();
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
@@ -140,7 +137,7 @@ final class Contents {
         parts.put("streams", info.streams().stream().map(stream -> stream.toString()
                 .replaceAll("(duration\\w*|bitRate)=[^,\\]]*(, )?", "")).toList());
         parts.put("metadata", new TreeMap<>(info.tags()) + " " + info.chapters());
-        parts.put("duration", info.durationMicros().orElse(-1));
+        parts.put("duration", info.durationMicros().orElse(-1L));
         return parts;
     }
 

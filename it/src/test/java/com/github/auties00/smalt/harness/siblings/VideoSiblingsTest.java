@@ -67,6 +67,8 @@ class VideoSiblingsTest {
 
     private static final int FRAMES = 8;
 
+    private static final String MARKED = "no wrong picture without a mark";
+
     private static final List<Codec> ALL = List.of(Codec.H264, Codec.HEVC, Codec.VP8, Codec.VP9, Codec.AV1);
 
     /** Codecs whose streams number their pictures, so that a decoder can tell that one is missing (7.4.3, 7.4.7.1). */
@@ -177,20 +179,14 @@ class VideoSiblingsTest {
                 var keys = packets.stream().filter(Packet::keyframe).map(packet -> packet.pts() / ticks).toList();
                 return keys.equals(List.of(0L, 3L)) ? "a key frame at 3" : "key frames at " + keys;
             }));
-            // two bits for a pixel at the second rate, which the noise in the pictures can use
-            members.require("bitrate-change" + suffix, List.of("follows"), codec -> use(codec, builder -> builder
-                    .size(2 * SIZE, 2 * SIZE).bitrate(100_000).realtime(realtime), (encoder, packets) -> {
-                for (var index = 0; index < 125; index++) {
-                    if (index == 25) {
-                        encoder.setTargetBitrate(800_000);
-                    }
-                    Codecs.encode(encoder, frame(encoder, index), packets::add);
-                }
-                Codecs.finish(encoder, packets::add);
-                // the interface leaves open how fast: after three seconds the fourth has to have half of the new rate
-                var bits = 8L * packets.subList(100, 125).stream().mapToInt(Packet::size).sum();
-                return bits > 400_000 ? "follows" : bits + " bits in the fourth second";
-            }));
+            members.require("bitrate-change" + suffix, List.of("follows"), codec -> {
+                // the interface leaves open how fast an encoder follows: in the fourth second it has to have half of what
+                // the same encoder codes that had the second rate from the start
+                var whole = fourthSecond(codec, realtime, 800_000, 800_000);
+                var changed = fourthSecond(codec, realtime, 100_000, 800_000);
+                return changed >= whole / 2 ? "follows" : changed + " bits in the fourth second, " + whole
+                        + " at that rate from the start";
+            });
         }
         for (var depth : List.of(10, 12)) {
             members.report("bit-depth-" + depth, codec -> use(codec, builder -> builder.bitDepth(depth),
@@ -213,6 +209,25 @@ class VideoSiblingsTest {
             Codecs.finish(encoder, packets::add);
             return packets.size() + " packet";
         }));
+    }
+
+    /** Codes four seconds of noise, the first at a rate and the others at another, and returns the bits of the last. */
+    private static long fourthSecond(Codec codec, boolean realtime, long before, long after) throws Exception {
+        var bits = new long[1];
+        use(codec, builder -> builder.size(2 * SIZE, 2 * SIZE).bitrate(before).realtime(realtime),
+                (encoder, packets) -> {
+                    for (var index = 0; index < 100; index++) {
+                        if (index == 25) {
+                            encoder.setTargetBitrate(after);
+                        }
+                        Codecs.encode(encoder, frame(encoder, index), packets::add);
+                    }
+                    Codecs.finish(encoder, packets::add);
+                    var start = new Rational(1, 25).rescale(75, encoder.timeBase());
+                    bits[0] = 8L * packets.stream().filter(packet -> packet.pts() >= start).mapToInt(Packet::size).sum();
+                    return "";
+                });
+        return bits[0];
     }
 
     /** One group of pictures of an outside encoder, so that everything after a lost packet leans on it. */
@@ -243,14 +258,15 @@ class VideoSiblingsTest {
             members.report("empty-packet", empty);
         }
         for (var kind : List.of("lost", "cut", "changed")) {
-            Throwing.Function<Codec, String> marks = codec -> decode(codec, packets -> damage(packets, kind)).marks();
+            Throwing.Function<Codec, Damage> damage = codec -> decode(codec, packets -> damage(packets, kind));
             if (codecs.equals(NUMBERED) || kind.equals("cut")) {
-                members.same("damage." + kind, marks);
+                members.require("damage." + kind, List.of(MARKED), codec -> damage.apply(codec).marks());
             } else {
                 // nothing in these streams says that a frame is missing or that its bits were others; the join check
                 // judges each codec for itself. That a packet ends too early their sizes and markers do tell
-                members.report("damage." + kind, marks);
+                members.report("damage." + kind, codec -> damage.apply(codec).marks());
             }
+            members.report("damage." + kind + ".seen", codec -> damage.apply(codec).seen());
         }
     }
 
@@ -283,10 +299,13 @@ class VideoSiblingsTest {
         }
 
         String marks() {
-            var pictures = wrong == 0 ? "no wrong picture" : marked == wrong ? "every wrong picture marked"
-                    : "wrong pictures shown as good";
-            return pictures + (shown < sent ? ", some left out" : "") + (exceptions.isEmpty() ? ", nothing reported"
-                    : ", an exception");
+            return marked == wrong ? MARKED : "wrong pictures shown as good";
+        }
+
+        /** Returns what else a caller sees. */
+        String seen() {
+            return (shown < sent ? "pictures left out" : "every picture") + ", " + (exceptions.isEmpty()
+                    ? "nothing reported" : "an exception");
         }
     }
 

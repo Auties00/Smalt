@@ -121,7 +121,8 @@ final class Reader {
                 case "TimeToSampleEntry" -> {
                     for (var count = field(fields, "SampleCount"); count > 0; count--) {
                         decodings.add(decoded);
-                        durations.add(field(fields, "SampleDelta"));
+                        // 32 bits without a sign (ISO/IEC 14496-12, 8.6.1.2.2), which MP4Box prints with one
+                        durations.add(Integer.toUnsignedLong((int) field(fields, "SampleDelta")));
                         decoded += durations.getLast();
                     }
                 }

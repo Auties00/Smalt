@@ -195,7 +195,8 @@ class AnimationExtremesTest {
             return WEBP_FRAME.matcher(text).results().map(line -> Long.parseLong(line.group(1)) * 1000).toList();
         }
         // the packets of JPEG XL are not its frames, and the GIF reader otherwise plays short delays slower, as browsers do
-        var gif = format.format() == ImageFormat.GIF ? List.of("-min_delay", "0") : List.<String>of();
+        var gif = format.format() == ImageFormat.GIF ? List.of("-min_delay", "0",
+                "-default_delay", "0") : List.<String>of();
         var durations = micros(Reader.ffprobe(run, file, "v", format.format() == ImageFormat.JXL ? "frame" : "packet",
                 gif));
         if (format.longest() == UNSIGNED && longest > Integer.MAX_VALUE) {
@@ -228,7 +229,9 @@ class AnimationExtremesTest {
             // APNG: the closest fraction whose terms fit 16 bits is off by less than a unit of the larger term
             var unit = format.format() == ImageFormat.PNG ? Math.max(16, Collections.max(written) / 65_535 + 1)
                     : format.tick() == 1 ? 0 : format.tick();
-            if (Math.abs(found - expected) > unit) {
+            // and ffmpeg counts it in 10 us, rounding each frame down
+            var counted = reader.equals("judge") && format.format() == ImageFormat.PNG ? 10 * (index + 1) : 0;
+            if (Math.abs(found - expected) > unit + counted) {
                 run.expect(reader + ".duration", false, "frame " + index + " ends after " + found + " us, written "
                         + expected);
                 break;
