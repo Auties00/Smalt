@@ -176,6 +176,7 @@ class WriteExtremesTest {
         } catch (BoundedSink.Overflow | OutOfMemoryError overflow) {
             // finish() gathers what it is going to write
             run.expect("bounded", false, "after " + accepted.size() + " packets: " + overflow);
+            Files.deleteIfExists(file);
             return;
         } catch (MediaException | RuntimeException failed) {
             run.expect(refusal ? "usable" : "finish", false, "after " + accepted.size() + " accepted pictures: "
