@@ -85,6 +85,8 @@ class DemuxExtremesTest {
             case "mp4" -> arguments.addAll(List.of("-video_track_timescale", "90000"));
             case "fragmented-mp4" -> arguments.addAll(List.of("-video_track_timescale", "90000", "-movflags",
                     "empty_moov+default_base_moof", "-frag_duration", "200000"));
+            // the times as given: ffmpeg otherwise puts 1.4 s before them
+            case "mpegts" -> arguments.addAll(List.of("-muxdelay", "0", "-muxpreload", "0"));
             default -> {
             }
         }

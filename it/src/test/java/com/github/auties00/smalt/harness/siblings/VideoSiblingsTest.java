@@ -180,11 +180,11 @@ class VideoSiblingsTest {
                 return keys.equals(List.of(0L, 3L)) ? "a key frame at 3" : "key frames at " + keys;
             }));
             members.require("bitrate-change" + suffix, List.of("follows"), codec -> {
-                // the interface leaves open how fast an encoder follows: in the second second after it, it has to have
-                // half of what the same encoder codes that had the second rate from the start
-                var whole = lastSecond(codec, realtime, 600_000, 600_000);
-                var changed = lastSecond(codec, realtime, 64_000, 600_000);
-                return changed >= whole / 2 ? "follows" : changed + " bits in the last second, " + whole
+                // the interface leaves open how fast an encoder follows: from the sixteenth frame after it, it has to
+                // have half of what the same encoder codes that had the second rate from the start
+                var whole = lastPart(codec, realtime, 600_000, 600_000);
+                var changed = lastPart(codec, realtime, 64_000, 600_000);
+                return changed >= whole / 2 ? "follows" : changed + " bits in the last 15 frames, " + whole
                         + " at that rate from the start";
             });
         }
@@ -211,22 +211,20 @@ class VideoSiblingsTest {
         }));
     }
 
-    /**
-     * Codes three seconds of noise, the first at a rate and the others at another, and returns the bits of the last.
-     */
-    private static long lastSecond(Codec codec, boolean realtime, long before, long after) throws Exception {
+    /** Codes 45 frames of noise, 15 at a rate and the others at another, and returns the bits of the last 15. */
+    private static long lastPart(Codec codec, boolean realtime, long before, long after) throws Exception {
         var bits = new long[1];
         // at this size every level of H.264 and HEVC allows both rates: an encoder keeps to the level it began with
         use(codec, builder -> builder.size(320, 240).bitrate(before).realtime(realtime),
                 (encoder, packets) -> {
-                    for (var index = 0; index < 75; index++) {
-                        if (index == 25) {
+                    for (var index = 0; index < 45; index++) {
+                        if (index == 15) {
                             encoder.setTargetBitrate(after);
                         }
                         Codecs.encode(encoder, frame(encoder, index), packets::add);
                     }
                     Codecs.finish(encoder, packets::add);
-                    var start = new Rational(1, 25).rescale(50, encoder.timeBase());
+                    var start = new Rational(1, 25).rescale(30, encoder.timeBase());
                     bits[0] = 8L * packets.stream().filter(packet -> packet.pts() >= start)
                             .mapToInt(Packet::size).sum();
                     return "";
