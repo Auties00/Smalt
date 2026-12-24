@@ -289,8 +289,8 @@ class AudioJoinTest {
         var theirs = error(joined, Math.max(0, joined[0].length - back), reference,
                 Math.max(0, reference[0].length - back), window);
         var length = Math.min(back, joined[0].length);
-        // which packets were heard, or that one was lost, is all the same for both decoders unless one of them concealed
-        // a packet the other never got, or each made its own of a damaged one
+        // both decoders have the same history unless one concealed a packet the other never got, or each made its own of
+        // a damaged one
         if (same && (stream.sound.settled() + 1) * window <= length) {
             var skipped = stream.sound.settled() * window;
             var apart = error(AudioFaults.tail(output, first), back - length + skipped, joined,
