@@ -1,9 +1,11 @@
 package com.github.auties00.smalt.testkit.harness;
 
 import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Scratch;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,8 +58,11 @@ public final class PlainPictures {
             // ffmpeg reads no animated WebP: its frames are held to what they were coded from
             theirs.writeBytes(decode(run, Corpus.file(Albums.original(first.width())), count));
         } else if (album && image.format().equals("tiff")) {
-            for (var page = 1; page <= count; page++) {
-                theirs.writeBytes(decode(run, file, 1, "-page", Integer.toString(page)));
+            for (var page = 0; page < count; page++) {
+                // ffmpeg reads the first page: tiffcp takes each out into a file of its own
+                var single = Scratch.directory("ways").resolve(file.getFileName() + "." + page + ".tiff");
+                Oracle.run(Oracle.Tool.TIFFCP, Duration.ofMinutes(1), List.of(file + "," + page, single.toString()));
+                theirs.writeBytes(decode(run, single, 1));
             }
         } else {
             theirs.writeBytes(decode(run, file, count));
@@ -88,11 +93,10 @@ public final class PlainPictures {
         run.measure("plain.decibels", worst == Double.POSITIVE_INFINITY ? 999 : worst);
     }
 
-    private static byte[] decode(CaseRun run, Path file, int count, String... options) throws Exception {
+    private static byte[] decode(CaseRun run, Path file, int count) throws Exception {
         var name = file.getFileName().toString();
         var animation = count > 1 && (name.endsWith(".avif") || name.endsWith(".heic"));
         var arguments = new ArrayList<>(List.of("-v", "error"));
-        arguments.addAll(List.of(options));
         // the first stream of these is the picture a reader of stills shows
         arguments.addAll(List.of("-i", file.toString(), "-map", animation ? "0:v:1" : "0:v:0", "-frames:v",
                 Integer.toString(count), "-fps_mode", "passthrough", "-sws_flags", EXACT, "-f", "rawvideo", "-pix_fmt",

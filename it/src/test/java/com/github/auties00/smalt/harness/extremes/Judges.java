@@ -202,6 +202,8 @@ final class Judges {
                 after = after == null ? at : after.min(at);
             }
         }
+        // both ends of a distance are rounded, to the unit of the caller, to the clock, and to the samples of a sound
+        var rounded = tick.multiply(BigDecimal.TWO).add(CLOCK.multiply(BigDecimal.valueOf(4)));
         // a sound counts from the end of its last packet, which is not longer than 40 ms either
         var gap = after.subtract(before);
         run.expect("smalt.splice", gap.signum() > 0 && gap.compareTo(CLOSED) <= 0 || gap.compareTo(SPLICE) > 0,
@@ -210,15 +212,14 @@ final class Judges {
             if (written.get(index).at().compareTo(jump) >= 0) {
                 var early = early(read.get(index));
                 var asked = early(written.get(index));
-                if (early != null && asked != null && early.subtract(asked).abs().compareTo(tick.multiply(
-                        BigDecimal.valueOf(3))) > 0) {
+                if (early != null && asked != null && early.subtract(asked).abs().compareTo(rounded) > 0) {
                     run.expect("smalt.after-splice", false, "packet " + index + " is decoded " + early
                             + " ns before it is shown, written " + asked);
                     return;
                 }
                 var distance = read.get(index).at().subtract(after);
                 var expected = written.get(index).at().subtract(jump);
-                if (distance.subtract(expected).abs().compareTo(tick.multiply(BigDecimal.valueOf(3))) > 0) {
+                if (distance.subtract(expected).abs().compareTo(rounded) > 0) {
                     run.expect("smalt.after-splice", false, "packet " + index + " is " + distance + " ns after the"
                             + " first one behind the jump, written " + expected);
                     return;
