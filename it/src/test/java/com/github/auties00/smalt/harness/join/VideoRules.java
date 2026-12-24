@@ -251,13 +251,23 @@ final class VideoRules {
         }
         var message = fault.name() + ": frames only Smalt shows " + places(more) + ", only ffmpeg " + places(fewer)
                 + (more.isEmpty() && fewer.isEmpty() ? ", another order " + places(ours) : "");
+        if (fewer.isEmpty() && new HashSet<>(ours).size() == ours.size()
+                && ours.stream().sorted().toList().equals(ours) && decoded.frames().stream().allMatch(frame ->
+                !more.contains(frame.pts()) || !frame.damaged() && exact(video, frame))) {
+            // it cannot be wrong to show a frame that is the right one, at its place and as a good one
+            run.measure("ffmpeg.leaves.out", message);
+            tally.expect("times", true, () -> "");
+            return;
+        }
         // what Smalt shows more is right or marked, and it leaves out none of ffmpeg's frames
         var honest = decoded.frames().stream().allMatch(frame -> excused || frame.damaged()
                 || exact(video, frame)) && !more.isEmpty() && ours.containsAll(theirs)
                 && new HashSet<>(ours).size() == ours.size()
                 // the times are those of packets that arrived, and in order unless the packets were not
                 && fault.packets().stream().map(CodedVideo.Coded::pts).toList().containsAll(more)
-                && (fault.swapped() || ours.stream().sorted().toList().equals(ours));
+                // nor the one that starts the picture order counts anew was lost
+                && (fault.swapped() || !fault.evident() && !fault.late()
+                || ours.stream().sorted().toList().equals(ours));
         if (!fault.late() && honest) {
             // frames ffmpeg gives up
             tally.expect("times.marked", false, () -> message);
@@ -276,9 +286,10 @@ final class VideoRules {
         }
         var exact = list.stream().filter(frame -> video.frames.containsKey(frame.pts())
                 && video.frames.get(frame.pts()).hash().equals(frame.hash())).map(VideoJudges.Frame::pts).toList();
-        if (!video.nal() && more.isEmpty() && !fewer.isEmpty() && decoded.failures() > 0
+        if ((!video.nal() && decoded.failures() > 0 || video.codec == Codec.HEVC && fault.late())
+                && more.isEmpty() && !fewer.isEmpty()
                 && fewer.stream().noneMatch(exact::contains)) {
-            // wrong pictures that ffmpeg shows and Smalt reports as failures
+            // wrong pictures that ffmpeg shows and Smalt reports as failures, or, in HEVC, before decoding can start
             tally.expect("times.withheld", false, () -> message);
             return;
         }
