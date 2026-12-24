@@ -55,8 +55,8 @@ class AudioQualityTest {
     private static final int REBUILT_TO = 13_000;
 
     /**
-     * The most the reference may be off the level of the original, in dB, to be a measure: half the power. It leaves the
-     * band out at its lowest rate, and where a sound has next to nothing there, no encoder rebuilds that little.
+     * The most the reference may be off the level of the original, in dB, to be a measure: half the power. It leaves
+     * the band out at its lowest rate, and where a sound has next to nothing there, no encoder rebuilds that little.
      */
     private static final int REBUILT = 3;
 
