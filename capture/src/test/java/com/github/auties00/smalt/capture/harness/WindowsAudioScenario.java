@@ -33,6 +33,8 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
 
     private final SimWindows.Endpoint microphone = SimWindows.add("microphone", false);
 
+    private SimRecorder recorder;
+
     private final SimWindows.Endpoint line = SimWindows.add("line", false);
 
     /**
@@ -55,6 +57,7 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
                 case "capture-removed" -> record(false, () -> SimWindows.remove(microphone));
                 case "capture-failed" -> record(false, () -> SimWindows.fail(microphone, code));
                 case "capture-switch" -> record(false, () -> SimWindows.makeDefault(line));
+                case "capture-paused" -> record(false, () -> recorder.pause(3_000));
                 case "capture-lost" -> record(false, () -> microphone.lose(4_800));
                 case "loopback" -> record(true, () -> {
                 });
@@ -78,13 +81,15 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
     private void record(boolean loopback, Runnable change) throws CaptureException, InterruptedException {
         try (var session = loopback ? backend.openLoopback(backend.defaultOutput().orElseThrow(), STEREO)
                 : backend.openCapture(backend.defaultInput().orElseThrow(), STEREO)) {
-            var recorder = new SimRecorder(session, SimWindows::sample,
+            recorder = new SimRecorder(session, SimWindows::sample,
                     (loopback ? speakers : microphone)::timeOf);
             VirtualTime.advance(Duration.ofSeconds(2));
             result.put("before", recorder.right());
+            var from = VirtualTime.nanoTime();
             change.run();
             VirtualTime.advance(Duration.ofSeconds(30));
             recorder.report(result);
+            result.put("failedMillis", recorder.failedMillis(from));
         }
     }
 

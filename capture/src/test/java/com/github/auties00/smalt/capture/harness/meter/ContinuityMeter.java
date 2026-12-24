@@ -48,7 +48,7 @@ public final class ContinuityMeter {
      * @param first the first frame of the recording with the sound, to a block, or -1
      * @param last the frame after the last block with the sound
      * @param lag the frames the sound's position is ahead of the recording's at the first block
-     * @param blocks the blocks of each verdict from the first to the last with the sound
+     * @param blocks the blocks of each verdict from the first to the last with the sound, all of them without any
      * @param breaks the breaks
      * @param worstLevel the level furthest from the sound's, in decibels
      * @param worstMatch the lowest correlation of a block that is right
@@ -207,7 +207,8 @@ public final class ContinuityMeter {
             last = index;
         }
         var counts = new EnumMap<Verdict, Integer>(Verdict.class);
-        for (var index = Math.max(0, first); index <= last; index++) {
+        // a recording without one right block is counted whole
+        for (var index = Math.max(0, first); index <= (first < 0 ? verdicts.length - 1 : last); index++) {
             counts.merge(verdicts[index], 1, Integer::sum);
         }
         return new Report(first < 0 ? -1 : first * block, (last + 1) * block, first < 0 ? 0 : lags[first], counts, breaks,

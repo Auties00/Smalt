@@ -26,6 +26,12 @@ class AudioReplayTest {
      */
     private static final long GOES_ON_MILLIS = 5_000;
 
+    /**
+     * The longest until a failure is told, in milliseconds: a tap that delivers nothing is rebuilt after two seconds and
+     * given up after two rebuilds, as the README says, and any other failure is known sooner.
+     */
+    private static final long FAILS_MILLIS = 3 * 2_000 + 1_000;
+
     /** What a session does after a change. */
     private enum Outcome {
         /** Every frame arrives, none is lost: the change does not concern the session. */
@@ -109,7 +115,8 @@ class AudioReplayTest {
             var result = run(input, cell.change, cell.code);
             result.forEach(run::measure);
             var failures = (List<?>) result.get("failures");
-            var once = failures.equals(List.of(String.valueOf(cell.failure))) && ended(result);
+            var once = failures.equals(List.of(String.valueOf(cell.failure))) && ended(result)
+                       && number(result, "failedMillis") <= (cell.change.contains("stalled") ? FAILS_MILLIS : GOES_ON_MILLIS);
             switch (cell.outcome) {
                 case UNTOUCHED -> untouched(run, result);
                 case GOES_ON -> run.expect("goes-on", goesOn(result), "no sound within " + GOES_ON_MILLIS + " ms: " + result);
@@ -251,6 +258,21 @@ class AudioReplayTest {
                 run.measure("report.not-counted", "overruns() counts " + result.get("overruns") + " of 4800 frames that Windows "
                         + "reported lost (AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY); only a jump of timestampMicros() tells");
             }
+        });
+    }
+
+    @TestFactory
+    @DisplayName("frames a slow reader loses are counted")
+    Stream<DynamicTest> overruns() throws Exception {
+        return Check.of(AudioReplayTest.class).cases("overrun", List.of(new Case<>("windows/capture", "paused", ""),
+                new Case<>("macos/capture", "paused", "")).stream().map(input -> new Case<>(input.format(), input.name(), input))
+                .toList(), (input, run) -> {
+            var result = run(input, "capture-paused", 0);
+            result.forEach(run::measure);
+            // the queue holds one second, and the reader stops for three
+            run.expect("lost", number(result, "lost") >= 48_000, "nothing was lost: " + result);
+            run.expect("counted", number(result, "lost") == number(result, "overruns"),
+                    result.get("lost") + " frames lost, " + result.get("overruns") + " counted");
         });
     }
 

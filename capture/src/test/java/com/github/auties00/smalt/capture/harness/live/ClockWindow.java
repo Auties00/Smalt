@@ -51,7 +51,8 @@ final class ClockWindow extends Child {
                         EventQueue.invokeAndWait(() -> {
                             var frame = new Frame(a[0]);
                             frame.setUndecorated(true);
-                            frame.setFocusableWindowState(false);
+                            // shown without taking the focus; a window that cannot take it is one Windows Graphics Capture refuses
+                            frame.setAutoRequestFocus(false);
                             frame.setAlwaysOnTop(true);
                             frame.setIgnoreRepaint(true);
                             frame.setBounds(x, y, 384, 240);

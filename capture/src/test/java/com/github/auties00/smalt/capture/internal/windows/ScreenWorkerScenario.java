@@ -33,7 +33,14 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
 
     private final List<String> configured = new ArrayList<>();
 
+    private int opened;
+
     private int closed;
+
+    private int asked;
+
+    /** The largest difference between a stamp and the time its picture was painted, in microseconds. */
+    private long stampError;
 
     public ScreenWorkerScenario(String name) {
         this.name = name;
@@ -62,6 +69,7 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
     /** Creates a grabber; the interface is sealed, but for the classes of a simulated world. */
     private ScreenGrabber grabber(IntFunction<ScreenGrabber.Result> script) {
         var ticks = new int[1];
+        opened++;
         return (ScreenGrabber) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{ScreenGrabber.class},
                 (_, method, arguments) -> switch (method.getName()) {
                     case "width" -> 320;
@@ -72,6 +80,7 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
                         yield null;
                     }
                     case "grab" -> {
+                        asked++;
                         var answer = script.apply(ticks[0]++);
                         if (answer == null) {
                             throw new CaptureException.DeviceFailure("grab", "the scripted failure");
@@ -95,7 +104,7 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
     private void run(IntFunction<ScreenGrabber.Result> script, int pauseMillis) throws CaptureException, InterruptedException {
         var options = ScreenCaptureOptions.builder().frameRate(30).region(10, 20, 64, 48).build();
         var screen = new CaptureDevice.Screen("screen", "the scripted screen", 0, 0, 320, 240, true);
-        var opened = VirtualTime.elapsed() / 1_000;
+        var began = VirtualTime.elapsed() / 1_000;
         var capture = ScreenCapture.<YuvPicture, VideoCaptureSession.Frame>start(screen, MemorySegment.NULL, options,
                 () -> grabber(script), () -> grabber(_ -> ScreenGrabber.Result.CHANGED), ScreenGrabber::grab,
                 (width, height) -> new FrameExchange(width, height, ColorInfo.BT601_LIMITED));
@@ -122,7 +131,7 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
                     stamp = frame.timestampMicros();
                     if (fresh && number < painted.size() && ends[0] == 0) {
                         latest[0] = Math.max(latest[0], VirtualTime.elapsed() / 1_000 - painted.get(number));
-                        result.putIfAbsent("firstStamp", Math.abs(painted.get(number) - opened - stamp));
+                        stampError = Math.max(stampError, Math.abs(painted.get(number) - began - stamp));
                     }
                     if (pauseMillis > 0) {
                         Thread.sleep(pauseMillis);
@@ -135,6 +144,9 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
             }
         });
         VirtualTime.advance(Duration.ofSeconds(10));
+        result.put("asked", asked);
+        result.put("opened", opened);
+        result.put("stampError", stampError);
         result.put("painted", painted.size());
         result.put("delivered", numbers.size());
         result.put("distinct", (int) numbers.stream().distinct().count());

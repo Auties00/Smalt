@@ -84,9 +84,10 @@ class DeviceChangeLiveTest {
             // the late child belongs to the tree of this process
             var target = change.equals("late") ? ProcessHandle.current() : null;
             var first = change.equals("elsewhere") ? cable.second() : cable.output();
-            try (var player = SoundTool.player(first, sound, LiveAudio.RATE);
+            // a program that plays nothing, for the mode that leaves one out: the player belongs to this process's tree
+            try (var idle = cable.recorder(); var player = SoundTool.player(first, sound, LiveAudio.RATE);
                  var recording = new Recording(change.equals("exclude-move")
-                         ? AudioDevices.openProcessLoopback(ProcessHandle.current(), ProcessLoopbackMode.EXCLUDE_TREE, STEREO)
+                         ? AudioDevices.openProcessLoopback(idle.handle(), ProcessLoopbackMode.EXCLUDE_TREE, STEREO)
                          : AudioDevices.openProcessLoopback(target == null ? player.handle() : target,
                          ProcessLoopbackMode.INCLUDE_TREE, STEREO))) {
                 if (change.equals("late")) {

@@ -38,6 +38,9 @@ class PictureLiveTest {
      */
     private static final long AGE_MILLIS = 2 * 1_000 / 60 + 2 * 1_000 / RATE;
 
+    /** How far a stamp may move against the time in its picture: the compositor's two refreshes, and a repeated picture. */
+    private static final long STAMP_MILLIS = 2 * 1_000 / 60 + 1_000 / RATE;
+
     /** The longest wait of a thread on a machine fit to judge the age of pictures: a period of the capture. */
     private static final long STARVED_MILLIS = 1_000 / RATE;
 
@@ -172,7 +175,7 @@ class PictureLiveTest {
                         run.expect("readable", seen.unreadable == 0, "pictures of something else: " + seen);
                         run.expect("rising", seen.backwards == 0, "pictures out of order: " + seen);
                         run.expect("fresh", seen.oldest <= AGE_MILLIS, "a picture older than " + AGE_MILLIS + " ms: " + seen);
-                        run.expect("stamps", seen.stampDrift <= AGE_MILLIS, "stamps and pictures drift apart: " + seen);
+                        run.expect("stamps", seen.stampDrift <= STAMP_MILLIS, "stamps and pictures drift apart: " + seen);
                         // a tenth of the ticks may fall out when the grab takes longer than its period
                         run.expect("pace", seen.pictures >= 5 * RATE * 9 / 10 && seen.pictures <= 5 * RATE + 2,
                                 "not " + RATE + " pictures a second: " + seen);

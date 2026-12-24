@@ -83,6 +83,10 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
                 case "loopback-refused" -> refused();
                 case "capture" -> capture(() -> {
                 });
+                case "capture-paused" -> capture(() -> {
+                    recorder.pause(3_000);
+                    VirtualTime.advance(Duration.ofSeconds(4));
+                });
                 case "capture-switch" -> capture(() -> SimMac.defaultInput(SimMac.addDevice("headset", 1, 0)));
                 case "capture-removed" -> capture(() -> SimMac.remove(microphone));
                 case "capture-rate" -> capture(() -> SimMac.rate(microphone, 44_100));
@@ -153,6 +157,8 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
 
     private SimMac.App started;
 
+    private SimRecorder recorder;
+
     private void loopback(Runnable change) throws CaptureException, InterruptedException {
         player.playing = true;
         try (var session = backend.openLoopback(backend.defaultOutput().orElseThrow(), STEREO)) {
@@ -169,6 +175,7 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
 
     /** Records two seconds, makes a change and records on for thirty. */
     private void changed(SimRecorder recorder, Runnable change) {
+        this.recorder = recorder;
         VirtualTime.advance(Duration.ofSeconds(2));
         result.put("before", recorder.heard());
         var taps = SimMac.tapsCreated;
@@ -181,6 +188,7 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
         result.put("backMillis", back ? (VirtualTime.nanoTime() - from) / 1_000_000 : -1L);
         VirtualTime.advance(Duration.ofSeconds(30));
         recorder.report(result);
+        result.put("failedMillis", recorder.failedMillis(from));
         result.put("rebuilds", SimMac.tapsCreated - taps);
     }
 

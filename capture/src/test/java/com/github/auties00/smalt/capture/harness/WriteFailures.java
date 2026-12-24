@@ -26,6 +26,7 @@ final class WriteFailures {
         var failures = new ArrayList<String>();
         var after = new int[1];
         var last = new long[1];
+        var failed = new long[1];
         Thread.ofPlatform().daemon().start(() -> {
             var part = new float[480 * session.channels()];
             while (failures.size() < 5) {
@@ -38,6 +39,7 @@ final class WriteFailures {
                     }
                 } catch (CaptureException failure) {
                     failures.add(failure.getClass().getSimpleName());
+                    failed[0] = failed[0] == 0 ? VirtualTime.nanoTime() : failed[0];
                 } catch (InterruptedException impossible) {
                     throw new AssertionError(impossible);
                 }
@@ -45,9 +47,11 @@ final class WriteFailures {
             }
         });
         VirtualTime.advance(Duration.ofSeconds(2));
+        var from = VirtualTime.nanoTime();
         change.run();
         VirtualTime.advance(Duration.ofSeconds(10));
         result.put("failures", List.copyOf(failures));
+        result.put("failedMillis", failed[0] == 0 ? -1 : (failed[0] - from) / 1_000_000);
         result.put("writesAfter", after[0]);
         result.put("sinceWriteMillis", (VirtualTime.nanoTime() - last[0]) / 1_000_000);
     }

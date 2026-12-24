@@ -69,8 +69,8 @@ class WindowsReplayTest {
                 run.expect("newest", number(result, "last") == painted - 1, "stopped before the last picture: " + result);
             }
             // a tick lasts a thirtieth of a second
-            run.expect("stamp", number(result, "firstStamp") <= 34_000, "the first stamp is off: " + result);
-            run.expect("region", ((List<?>) result.get("configured")).stream().allMatch("10,20,64,48"::equals)
+            run.expect("stamps", number(result, "stampError") <= 34_000, "a stamp is not the time of its picture: " + result);
+            run.expect("region", ((List<?>) result.get("configured")).size() == number(result, "opened") && ((List<?>) result.get("configured")).stream().allMatch("10,20,64,48"::equals)
                     && result.get("size").equals("64x48"), "not the region asked for: " + result);
             run.expect("failures", result.get("failures").equals(name.equals("failed") ? List.of("DeviceFailure") : List.of()),
                     "failures " + result.get("failures"));
@@ -78,6 +78,7 @@ class WindowsReplayTest {
             run.expect("end", (number(result, "ends") > 0) == over, "ends: " + result);
             if (!over) {
                 // thirty pictures a second for ten seconds, less one at either end
+                run.expect("looks", number(result, "asked") >= 299, "the source was not looked at every tick: " + result);
                 run.expect("goes-on", number(result, "delivered") >= (name.equals("slow-reader") ? 49 : 299),
                         "too few pictures: " + result);
             }

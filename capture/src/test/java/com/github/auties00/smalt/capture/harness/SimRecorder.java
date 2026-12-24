@@ -42,6 +42,12 @@ final class SimRecorder {
 
     private boolean ended;
 
+    /** When the first read failed, or -1. */
+    private long failedNanos = -1;
+
+    /** Until when the reader takes no more. */
+    private volatile long pausedNanos;
+
     private long frames;
 
     private long right;
@@ -99,6 +105,10 @@ final class SimRecorder {
         // a session that fails for ever does not end this loop by itself
         while (failures.size() < 5) {
             try {
+                var pause = pausedNanos - VirtualTime.nanoTime();
+                if (pause > 0) {
+                    Thread.sleep(pause / 1_000_000);
+                }
                 var count = session.read(part, 0, session.periodFrames());
                 if (count < 0) {
                     ended = true;
@@ -107,6 +117,7 @@ final class SimRecorder {
                 take(part, count, channels, session.timestampMicros(), session.delayMicros());
             } catch (CaptureException failure) {
                 failures.add(failure.getClass().getSimpleName());
+                failedNanos = failedNanos < 0 ? VirtualTime.nanoTime() : failedNanos;
             } catch (InterruptedException impossible) {
                 throw new AssertionError(impossible);
             }
@@ -207,6 +218,16 @@ final class SimRecorder {
     /** {@return the frames that were not silent so far} */
     long heard() {
         return heard;
+    }
+
+    /** Has the reader take nothing for a while. */
+    void pause(long millis) {
+        pausedNanos = VirtualTime.nanoTime() + millis * 1_000_000;
+    }
+
+    /** {@return the milliseconds from a time to the first failure, or -1 without one} */
+    long failedMillis(long sinceNanos) {
+        return failedNanos < 0 ? -1 : (failedNanos - sinceNanos) / 1_000_000;
     }
 
     /** {@return whether the session gave its failure or its end} */

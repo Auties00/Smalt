@@ -68,8 +68,8 @@ final class Correlator {
         var cos = new double[size / 2];
         var sin = new double[size / 2];
         for (var index = 0; index < size / 2; index++) {
-            cos[index] = Math.cos(2 * Math.PI * index / size);
-            sin[index] = (inverse ? 1 : -1) * Math.sin(2 * Math.PI * index / size);
+            cos[index] = StrictMath.cos(2 * Math.PI * index / size);
+            sin[index] = (inverse ? 1 : -1) * StrictMath.sin(2 * Math.PI * index / size);
         }
         for (var half = 1; half < size; half <<= 1) {
             var stride = size / (2 * half);
