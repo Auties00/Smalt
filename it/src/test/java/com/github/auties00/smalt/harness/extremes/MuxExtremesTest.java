@@ -2,7 +2,6 @@ package com.github.auties00.smalt.harness.extremes;
 
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.property.Catalog;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.harness.Case;
@@ -13,6 +12,7 @@ import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
+import com.github.auties00.smalt.track.TrackKind;
 import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import org.junit.jupiter.api.DisplayName;
@@ -55,6 +55,10 @@ class MuxExtremesTest {
             for (var codec : codecs) {
                 for (var base : BASES) {
                     for (var timing : Timing.all()) {
+                        if (codec.kind() == TrackKind.AUDIO && timing.longest() == 1) {
+                            // the packets of a sound would overlap
+                            continue;
+                        }
                         cases.add(new Case<>(id(container) + "/" + id(codec), timing.name() + "-of-"
                                 + base.denominator(), new Input(container, codec, timing, base)));
                     }
@@ -97,7 +101,7 @@ class MuxExtremesTest {
         Files.deleteIfExists(file);
         var written = new ArrayList<Packet>();
         var refusal = false;
-        try (var sink = MediaSink.of(file); var muxer = Containers.openMuxer(input.container(), sink)) {
+        try (var sink = new BoundedSink(file); var muxer = Containers.openMuxer(input.container(), sink)) {
             muxer.addTrack(track);
             for (var packet : packets) {
                 try {
@@ -115,12 +119,15 @@ class MuxExtremesTest {
             }
             muxer.finish();
             sink.finish();
+        } catch (BoundedSink.Overflow overflow) {
+            run.expect("bounded", false, overflow.getMessage());
+            return;
         } catch (MediaException | RuntimeException failed) {
             run.expect(refusal ? "usable" : "finish", false, "after " + written.size() + " accepted packets: " + failed);
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }
-        Judges.state(run, input.container().format(), track.kind(), file, Judges.written(written, input.base()),
+        Judges.state(run, input.container().format(), track.kind(), file, Judges.written(written, input.base(), track.kind()),
                 input.base());
         Files.delete(file);
     }

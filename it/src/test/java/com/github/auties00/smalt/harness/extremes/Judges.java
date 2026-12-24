@@ -22,6 +22,14 @@ final class Judges {
     /** The timestamps of a transport stream begin again after 2^33 ticks of 90 kHz (ISO/IEC 13818-1 section 2.4.3.7). */
     private static final BigDecimal WRAP = Timing.nanos(1L << 33, new Rational(1, 90_000));
 
+    /**
+     * How far the whole track may lie from where it was written: the priming of a sound is placed in its own way by each
+     * format, MP4 counts the start in the time scale of the movie, and a transport stream starts up to a second late
+     * so that its clock runs ahead of its pictures (ISO/IEC 13818-1 section 2.4.2.7). The second reader check holds the
+     * start to the sample; here a start is wrong by far more, or right.
+     */
+    private static final BigDecimal PLACED = BigDecimal.valueOf(1_000_000_000);
+
     /** What the digits of {@link Timing#nanos} leave out. */
     private static final BigDecimal ROUNDED = new BigDecimal("0.002");
 
@@ -30,9 +38,10 @@ final class Judges {
     }
 
     /** Returns the times of packets that were written. */
-    static List<Reader.Time> written(List<Packet> packets, Rational base) {
-        return packets.stream().map(packet -> new Reader.Time(Timing.nanos(packet.pts(), base), Timing.nanos(
-                packet.duration(), base))).toList();
+    static List<Reader.Time> written(List<Packet> packets, Rational base, TrackKind kind) {
+        // a coded sound lasts what it lasts: MP4 makes the sample before a gap longer, a transport stream says nothing
+        return packets.stream().map(packet -> new Reader.Time(Timing.nanos(packet.pts(), base),
+                kind == TrackKind.AUDIO ? null : Timing.nanos(packet.duration(), base))).toList();
     }
 
     /** As {@link #state}, for times in the order the pictures are shown in, whatever order the file has them in. */
@@ -82,10 +91,10 @@ final class Judges {
         if (!disputes.isEmpty() && container == ContainerFormat.MP4) {
             // a value of 32 bits that ffprobe takes for a signed one is not wrong if another reader finds it
             var third = wrong(container, written, order(Reader.mp4box(run, file), sort), tick).stream().map(Wrong::rule)
-                    .filter(rule -> !rule.equals("start")).toList();
+                    .toList();
             run.measure("mp4box.wrong", third);
             for (var dispute : List.copyOf(disputes)) {
-                if (!dispute.rule().equals("start") && third.isEmpty()) {
+                if (!dispute.rule().equals("start") && !third.contains(dispute.rule())) {
                     run.measure("ffprobe-alone." + dispute.rule(), dispute.message());
                     disputes.remove(dispute);
                 }
@@ -163,7 +172,9 @@ final class Judges {
             shift = shift.remainder(WRAP);
             shift = shift.abs().min(WRAP.subtract(shift.abs()));
         }
-        if (shift.abs().compareTo(tolerance) > 0) {
+        // neither Matroska nor MP4 has a time before zero, so such a track is moved to zero as a whole
+        var moved = written.getFirst().at().signum() < 0 && first.abs().compareTo(PLACED) <= 0;
+        if (!moved && shift.abs().compareTo(PLACED) > 0) {
             wrongs.add(new Wrong("start", "the first packet is at " + first + " ns, written at " + written.getFirst()
                     .at()));
         }
@@ -179,8 +190,9 @@ final class Judges {
         for (var index = 0; index < count; index++) {
             var lasts = read.times().get(index).lasts();
             var expected = written.get(index).lasts();
-            // not every container has a duration for a packet, and a reader then says so
-            if (lasts != null && lasts.signum() != 0 && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
+            // not every container has a duration for a packet, and a reader then says so or, for one shorter than the unit
+            // of the container, goes by the frame rate
+            if (lasts != null && expected != null && lasts.signum() != 0 && expected.compareTo(tick) >= 0 && lasts.subtract(expected).abs().compareTo(tolerance) > 0) {
                 wrongs.add(new Wrong("duration", "packet " + index + " lasts " + lasts + " ns, written " + expected));
                 break;
             }

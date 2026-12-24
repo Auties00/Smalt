@@ -12,6 +12,7 @@ import com.github.auties00.smalt.image.ops.ImageOps;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.testkit.Codecs;
+import com.github.auties00.smalt.testkit.Throwing;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
@@ -99,7 +100,7 @@ class VideoSiblingsTest {
     }
 
     private static VideoFrame frame(VideoEncoder encoder, int index) {
-        return frame(encoder, index, SIZE, SIZE);
+        return frame(encoder, index, encoder.width(), encoder.height());
     }
 
     private static VideoFrame frame(VideoEncoder encoder, int index, int width, int height) {
@@ -176,19 +177,20 @@ class VideoSiblingsTest {
                 var keys = packets.stream().filter(Packet::keyframe).map(packet -> packet.pts() / ticks).toList();
                 return keys.equals(List.of(0L, 3L)) ? "a key frame at 3" : "key frames at " + keys;
             }));
+            // two bits for a pixel at the second rate, which the noise in the pictures can use
             members.require("bitrate-change" + suffix, List.of("follows"), codec -> use(codec, builder -> builder
-                    .realtime(realtime), (encoder, packets) -> {
+                    .size(2 * SIZE, 2 * SIZE).bitrate(100_000).realtime(realtime), (encoder, packets) -> {
                 var before = 0;
                 for (var index = 0; index < 60; index++) {
                     if (index == 30) {
                         before = packets.stream().mapToInt(Packet::size).sum();
-                        encoder.setTargetBitrate(1_600_000);
+                        encoder.setTargetBitrate(800_000);
                     }
                     Codecs.encode(encoder, frame(encoder, index), packets::add);
                 }
                 Codecs.finish(encoder, packets::add);
                 var after = packets.stream().mapToInt(Packet::size).sum() - before;
-                // eight times the rate for noise that can use it: anything short of twice is no answer to the call
+                // eight times the rate: anything short of twice is no answer to the call
                 return after > 2 * before ? "follows" : before + " bytes before, " + after + " after";
             }));
         }
@@ -234,23 +236,31 @@ class VideoSiblingsTest {
         var members = new Members<>(run, codecs);
         members.require("garbage", List.of("Malformed", "Unsupported.Feature", "nothing"), codec -> decode(codec,
                 packets -> packets.set(3, packets.get(3).withData(noise(packets.get(3).size())))).refused());
-        members.same("empty-packet", codec -> decode(codec, packets -> packets.set(3, packets.get(3).withData(
-                new byte[0]))).refused());
+        Throwing.Function<Codec, String> empty = codec -> decode(codec, packets -> packets.set(3, packets.get(3)
+                .withData(new byte[0]))).refused();
+        if (codecs.equals(NUMBERED)) {
+            members.same("empty-packet", empty);
+        } else {
+            // the reference decoder of VP8 takes an empty packet for a frame that was dropped, those of VP9 and AV1 do not
+            members.report("empty-packet", empty);
+        }
         for (var kind : List.of("lost", "cut", "changed")) {
-            members.same("damage." + kind, codec -> decode(codec, packets -> {
-                var packet = packets.get(5);
-                switch (kind) {
-                    case "lost" -> packets.remove(5);
-                    case "cut" -> packets.set(5, packet.withData(Arrays.copyOf(packet.data(), packet.size() / 2)));
-                    default -> {
-                        var data = packet.data().clone();
-                        for (var index = data.length / 2; index < data.length / 2 + 8; index++) {
-                            data[index] ^= 0x55;
-                        }
-                        packets.set(5, packet.withData(data));
-                    }
+            members.same("damage." + kind, codec -> decode(codec, packets -> damage(packets, kind)).marks());
+        }
+    }
+
+    private static void damage(List<Packet> packets, String kind) {
+        var packet = packets.get(5);
+        switch (kind) {
+            case "lost" -> packets.remove(5);
+            case "cut" -> packets.set(5, packet.withData(Arrays.copyOf(packet.data(), packet.size() / 2)));
+            default -> {
+                var data = packet.data().clone();
+                for (var index = data.length / 2; index < data.length / 2 + 8; index++) {
+                    data[index] ^= 0x55;
                 }
-            }).marks());
+                packets.set(5, packet.withData(data));
+            }
         }
     }
 
@@ -260,14 +270,14 @@ class VideoSiblingsTest {
         return data;
     }
 
-    /** What a decoder made of a damaged stream: its exceptions, and the marks on pictures that differ. */
-    private record Damage(TreeSet<String> exceptions, int wrong, int marked) {
+    /** What a decoder made of a damaged stream: its exceptions, the pictures it shows, and those that differ. */
+    private record Damage(TreeSet<String> exceptions, int shown, int wrong, int marked) {
         String refused() {
             return exceptions.isEmpty() ? "nothing" : String.join(" and ", exceptions);
         }
 
         String marks() {
-            return wrong == 0 ? "no wrong picture" : marked == wrong ? "every wrong picture marked"
+            return wrong == 0 ? "no wrong picture among " + (shown < 10 ? "the few it shows" : "those it shows") : marked == wrong ? "every wrong picture marked"
                     : exceptions.isEmpty() ? "wrong pictures shown as good, nothing reported"
                     : "wrong pictures shown as good after an exception";
         }
@@ -285,14 +295,15 @@ class VideoSiblingsTest {
         var clean = new HashMap<Long, String>();
         decode(track, packets, frame -> clean.put(frame.pts(), PictureDump.picture(frame.picture())));
         change.accept(packets);
-        var counts = new int[2];
+        var counts = new int[3];
         var exceptions = decode(track, packets, frame -> {
+            counts[2]++;
             if (!PictureDump.picture(frame.picture()).equals(clean.get(frame.pts()))) {
                 counts[0]++;
                 counts[1] += frame.damaged() ? 1 : 0;
             }
         });
-        return new Damage(exceptions, counts[0], counts[1]);
+        return new Damage(exceptions, counts[2], counts[0], counts[1]);
     }
 
     private static TreeSet<String> decode(VideoTrack track, List<Packet> packets, Consumer<VideoFrame> output)

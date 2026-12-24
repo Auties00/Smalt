@@ -128,7 +128,7 @@ class AnimationExtremesTest {
         Files.deleteIfExists(file);
         var accepted = new ArrayList<Long>();
         var refusal = false;
-        try (var sink = MediaSink.of(file); var writer = format.open(sink)) {
+        try (var sink = new BoundedSink(file); var writer = format.open(sink)) {
             for (var frame = 0; frame < FRAMES; frame++) {
                 var lasts = input.lasts(frame);
                 try {

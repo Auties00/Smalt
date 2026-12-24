@@ -129,7 +129,7 @@ class LengthExtremesTest {
     private static void nothing(Throwing.Consumer<MediaSink> write, CaseRun run) throws Exception {
         var file = Scratch.directory("extremes").resolve("nothing-" + System.identityHashCode(write));
         Files.deleteIfExists(file);
-        try (var sink = MediaSink.of(file)) {
+        try (var sink = new BoundedSink(file)) {
             write.accept(sink);
             sink.finish();
         } catch (MediaException | IllegalStateException refused) {
@@ -151,7 +151,7 @@ class LengthExtremesTest {
         var options = AudioWriterOptions.builder().codec(input.codec()).sampleRate(rate).layout(layout)
                 .outputSampleRate(rate).outputLayout(layout).build();
         long packet;
-        try (var sink = MediaSink.of(file); var writer = AudioWriter.open(sink, input.container(), options)) {
+        try (var sink = new BoundedSink(file); var writer = AudioWriter.open(sink, input.container(), options)) {
             var buffer = new AudioBuffer(layout, rate, Math.max(1, input.frames()));
             for (var channel = 0; channel < buffer.channels(); channel++) {
                 for (var frame = 0; frame < input.frames(); frame++) {

@@ -27,10 +27,12 @@ import org.junit.jupiter.api.TestFactory;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Random;
 import java.util.TreeSet;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
@@ -60,10 +62,16 @@ class AudioSiblingsTest {
     @DisplayName("decoders answer the same calls alike and report the same damage")
     Stream<DynamicTest> decoders() throws Exception {
         return Check.of(AudioSiblingsTest.class).cases("damage", List.of(
-                new Case<>("audio-decoder", "ac3-eac3", List.of("matroska/ac3", "matroska/eac3")),
-                new Case<>("audio-decoder", "aac-heaac-usac", List.of("mp4/aac", "mp4/heaac", "mp4/usac")),
-                new Case<>("audio-decoder", "flac-alac", List.of("flac/flac", "mp4/alac")),
-                new Case<>("audio-decoder", "opus-vorbis-mp3", List.of("ogg/opus", "ogg/vorbis", "mp3/mp3"))),
+                new Case<>("audio-decoder", "ac3-eac3", new Family(List.of("matroska/ac3",
+                        "matroska/eac3"), true)),
+                new Case<>("audio-decoder", "aac-heaac-usac", new Family(List.of("mp4/aac",
+                        "mp4/heaac", "mp4/usac"), true)),
+                // FLAC has checksums and ALAC none
+                new Case<>("audio-decoder", "flac-alac", new Family(List.of("flac/flac", "mp4/alac"), false)),
+                // any bytes are an Opus packet (RFC 6716 4.1), an empty one stands for a lost one, and Vorbis lets a
+                // packet end anywhere
+                new Case<>("audio-decoder", "opus-vorbis-mp3", new Family(List.of("ogg/opus", "ogg/vorbis",
+                        "mp3/mp3"), false))),
                 AudioSiblingsTest::decoder);
     }
 
@@ -130,7 +138,7 @@ class AudioSiblingsTest {
                     encoder.setTargetBitrate(0);
                     return "taken";
                 }));
-        members.same("bitrate-change", codec -> use(codec, 48_000, ChannelLayout.STEREO, options -> {
+        members.require("bitrate-change", List.of("follows", "Unsupported.Feature"), codec -> use(codec, 48_000, ChannelLayout.STEREO, options -> {
             if (codec != Codec.FLAC && codec != Codec.ALAC) {
                 options.bitrate(96_000);
             }
@@ -169,38 +177,50 @@ class AudioSiblingsTest {
                 ? "has one" : "has none"));
     }
 
+    /**
+     * Codecs of one family.
+     *
+     * @param formats their files
+     * @param alike whether their streams give a decoder the same means to notice damage
+     */
+    private record Family(List<String> formats, boolean alike) {
+    }
+
     private static Samples.Sample sample(String format) {
         return Samples.audio().stream().filter(sample -> sample.format().equals(format)).findFirst().orElseThrow();
     }
 
-    private static void decoder(List<String> formats, CaseRun run) throws Exception {
-        var members = new Members<>(run, formats);
+    private static void decoder(Family family, CaseRun run) throws Exception {
+        var members = new Members<>(run, family.formats());
         members.require("whole", List.of("nothing wrong"), format -> decode(format, packets -> {
         }));
-        members.same("empty-packet", format -> decode(format, packets -> replace(packets, new byte[0])));
-        members.same("garbage", format -> decode(format, packets -> {
-            var data = new byte[packets.get(DAMAGED).size()];
+        var damages = new LinkedHashMap<String, UnaryOperator<byte[]>>();
+        damages.put("empty-packet", data -> new byte[0]);
+        damages.put("garbage", data -> {
             new Random(11).nextBytes(data);
-            replace(packets, data);
-        }));
-        members.same("cut", format -> decode(format, packets -> replace(packets, Arrays.copyOf(packets.get(DAMAGED)
-                .data(), packets.get(DAMAGED).size() / 2))));
-        members.same("changed", format -> decode(format, packets -> {
-            var data = packets.get(DAMAGED).data().clone();
+            return data;
+        });
+        damages.put("cut", data -> Arrays.copyOf(data, data.length / 2));
+        damages.put("changed", data -> {
             for (var index = data.length / 2; index < data.length / 2 + 4; index++) {
                 data[index] ^= 0x55;
             }
-            replace(packets, data);
-        }));
+            return data;
+        });
+        for (var damage : damages.entrySet()) {
+            Throwing.Function<String, String> question = format -> decode(format, packets -> packets.set(DAMAGED,
+                    packets.get(DAMAGED).withData(damage.getValue().apply(packets.get(DAMAGED).data().clone()))));
+            if (family.alike()) {
+                members.same(damage.getKey(), question);
+            } else {
+                members.report(damage.getKey(), question);
+            }
+        }
         members.report("conceals", format -> with(format, decoder -> Boolean.toString(decoder.supportsConcealment())));
         members.report("integer-output", format -> with(format, decoder -> Boolean.toString(
                 decoder.supportsIntegerOutput())));
         members.report("double-output", format -> with(format, decoder -> Boolean.toString(
                 decoder.supportsDoubleOutput())));
-    }
-
-    private static void replace(List<Packet> packets, byte[] data) {
-        packets.set(DAMAGED, packets.get(DAMAGED).withData(data));
     }
 
     private static String with(String format, Throwing.Function<AudioDecoder,

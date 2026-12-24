@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.harness.extremes;
 
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.testkit.Codecs;
 import com.github.auties00.smalt.testkit.Scratch;
@@ -149,7 +148,7 @@ class WriteExtremesTest {
         var ticks = 40_000L;
         var accepted = new ArrayList<Packet>();
         var refusal = false;
-        try (var sink = MediaSink.of(file); var writer = VideoWriter.open(sink, input.container(), options)) {
+        try (var sink = new BoundedSink(file); var writer = VideoWriter.open(sink, input.container(), options)) {
             for (var rank = 0; rank < FRAMES; rank++) {
                 var at = input.timing().at(rank, ticks);
                 var lasts = input.timing().lasts(rank, ticks);
@@ -171,12 +170,15 @@ class WriteExtremesTest {
             }
             writer.finish();
             sink.finish();
+        } catch (BoundedSink.Overflow overflow) {
+            run.expect("bounded", false, overflow.getMessage());
+            return;
         } catch (MediaException | RuntimeException failed) {
             run.expect(refusal ? "usable" : "finish", false, "after " + accepted.size() + " accepted pictures: " + failed);
             run.expect("empty-file", Files.exists(file) && Files.size(file) > 0, "the file is lost");
             return;
         }
-        Judges.shown(run, input.container().format(), TrackKind.VIDEO, file, Judges.written(accepted, MICROS), MICROS);
+        Judges.shown(run, input.container().format(), TrackKind.VIDEO, file, Judges.written(accepted, MICROS, TrackKind.VIDEO), MICROS);
         Files.delete(file);
     }
 }

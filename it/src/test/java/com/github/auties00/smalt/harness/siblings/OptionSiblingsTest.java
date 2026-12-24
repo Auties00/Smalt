@@ -58,6 +58,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -68,6 +69,8 @@ import java.util.stream.Stream;
 @Tag("harness-siblings")
 @DisplayName("Siblings match: options and methods")
 class OptionSiblingsTest {
+    private static final Pattern CODEC = Pattern.compile("H264|Hevc|Vp8|Vp9|Av1|Aac|Eac3|Ac3|Mp3|Opus|Vorbis|Flac|Alac");
+
     /**
      * Classes that stand for the same thing.
      *
@@ -132,7 +135,7 @@ class OptionSiblingsTest {
                 missing.add(name + ": " + String.join(", ", shapes.entrySet().stream().filter(shape -> !shape.getValue()
                         .containsKey(name)).map(Map.Entry::getKey).toList()) + " lacks it");
             }
-            if (has.stream().map(shape -> neutral(shape.getKey(), shape.getValue().get(name))).distinct().count() > 1) {
+            if (has.stream().map(shape -> neutral(shape.getValue().get(name))).distinct().count() > 1) {
                 shapesDiffer.add(name + ": " + has.stream().map(shape -> shape.getKey() + " " + shape.getValue()
                         .get(name)).toList());
             }
@@ -141,10 +144,9 @@ class OptionSiblingsTest {
         run.measure("report.other-values", shapesDiffer);
     }
 
-    /** Returns the types an option takes without the name of the codec: a speed is a speed in all of them. */
-    private static String neutral(String type, Set<String> takes) {
-        var codec = type.replaceAll("(Encoder|Decoder|Animation).*", "");
-        return takes.toString().replace(codec, "");
+    /** Returns the types an option takes without the names of codecs: a speed is a speed in all of them. */
+    private static String neutral(Set<String> takes) {
+        return CODEC.matcher(takes.toString()).replaceAll("");
     }
 
     /** Returns the settings of a class of options, or the methods of a codec, with what they take. */
