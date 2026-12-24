@@ -70,17 +70,17 @@ public final class Albums {
         return Recipe.ffmpeg(extension, arguments.toArray(String[]::new));
     }
 
-    /** Makes an animated WebP of key frames alone, which cover the canvas and are not blended. */
+    /** Puts still WebP pictures into one animation, each over the whole canvas and without blending. */
     private static Recipe whole(int width) {
         var frames = new ArrayList<Recipe>();
-        var arguments = new ArrayList<>(List.of("-kmin", "0", "-kmax", "0", "-d", "200", "-lossy"));
+        var arguments = new ArrayList<String>();
         for (var frame = 0; frame < PICTURES; frame++) {
-            frames.add(Recipe.ffmpeg("png", "-f", "lavfi", "-i", source(width), "-vf", "select=eq(n\\," + frame + ")",
-                    "-frames:v", "1", "-pix_fmt", "rgb24"));
-            arguments.add("{" + frame + "}");
+            frames.add(Recipe.ffmpeg("webp", "-f", "lavfi", "-i", source(width), "-vf", "select=eq(n\\," + frame + ")",
+                    "-frames:v", "1", "-pix_fmt", "yuv420p", "-c:v", "libwebp"));
+            arguments.addAll(List.of("-frame", "{" + frame + "}", "+200+0+0+0-b"));
         }
         arguments.addAll(List.of("-o", "{out}"));
-        return Recipe.tool(Oracle.Tool.IMG2WEBP, "webp", frames, arguments.toArray(String[]::new));
+        return Recipe.tool(Oracle.Tool.WEBPMUX, "webp", frames, arguments.toArray(String[]::new));
     }
 
     private static Recipe pages(int width) {

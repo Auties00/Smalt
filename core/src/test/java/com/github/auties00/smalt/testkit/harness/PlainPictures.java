@@ -35,7 +35,8 @@ public final class PlainPictures {
     }
 
     /**
-     * States that the judge shows the same pictures. A picture coded without loss has to be the same in every pixel.
+     * States that the judge shows the same pictures. A picture coded without loss has to be the same in every pixel,
+     * and so has one that libwebp judges.
      *
      * @param run the run
      * @param file the file
@@ -73,8 +74,9 @@ public final class PlainPictures {
             return;
         }
         var pixels = theirs.toByteArray();
-        var exact = List.of("png", "apng", "gif", "bmp", "tiff").contains(image.format()) || image.options()
-                .equals("lossless");
+        // dwebp turns color into pixels as the format describes it, with the filter and the rounding Smalt has too
+        var exact = webp || List.of("png", "apng", "gif", "bmp", "tiff").contains(image.format())
+                || image.options().equals("lossless");
         var worst = Double.POSITIVE_INFINITY;
         for (var index = 0; index < Math.min(count, shown.size()); index++) {
             var ratio = ratio(shown.get(index).pixels(), pixels, offsets[index]);
