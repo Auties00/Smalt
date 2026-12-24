@@ -43,7 +43,7 @@ modules:
 
 | Cases | What is judged | By |
 |---|---|---|
-| `audio:`, `video:`, `packets:`, `probe:`, `image:` | memory, channels, short reads, one-way streams and HTTP servers with ranges, short parts, a redirect, no ranges and no length (`Ways`) | the path; ffmpeg judges the path itself: every sample, every picture of a video, the pictures of an image |
+| `audio:`, `video:`, `packets:`, `probe:`, `image:` | memory, channels, short reads, one-way streams and HTTP servers with ranges, short parts, a redirect, no ranges and no length (`Ways`) | the path; ffmpeg judges the path itself: every sample, every picture of a video, the pictures of an image (webpmux and dwebp those of an animated WebP) |
 | `endless:` | a stream that goes on after the file plays as the file | the file, ffmpeg on the same address |
 | `sound:`, `sound-endless:`, `imageio:` | the same through `AudioSystem` and `ImageIO`, from files, URLs and streams | the `File`, which ffmpeg judges |
 | `imageio-region:` | a region is that part of the picture | the whole picture |

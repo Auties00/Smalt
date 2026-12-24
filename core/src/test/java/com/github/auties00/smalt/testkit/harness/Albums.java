@@ -31,6 +31,7 @@ public final class Albums {
                 row("gif", "six-frames", width -> animation("gif", width, "bgr8", "gif")),
                 row("apng", "six-frames", width -> animation("apng", width, "rgba", "apng")),
                 row("webp", "six-frames", width -> animation("webp", width, "yuv420p", "libwebp_anim")),
+                row("webp", "six-frames-whole", Albums::whole),
                 row("avif", "six-frames", width -> animation("avif", width, "yuv420p", "libaom-av1", "-cpu-used",
                         "8")),
                 row("jxl", "six-frames", width -> Recipe.tool(Oracle.Tool.CJXL, "jxl", List.of(animation("apng",
@@ -54,16 +55,6 @@ public final class Albums {
         return new Case<>(format, name, new Stills.Image(format, name, size));
     }
 
-    /**
-     * Returns the pictures an animation is made of, coded without loss.
-     *
-     * @param width their width
-     * @return the recipe
-     */
-    static Recipe original(int width) {
-        return animation("apng", width, "rgba", "apng");
-    }
-
     private static Recipe jpeg(int width) {
         return Recipe.ffmpeg("jpg", "-f", "lavfi", "-i", source(width), "-frames:v", "1");
     }
@@ -77,6 +68,19 @@ public final class Albums {
                 Integer.toString(PICTURES), "-pix_fmt", pixels, "-c:v", encoder));
         arguments.addAll(List.of(options));
         return Recipe.ffmpeg(extension, arguments.toArray(String[]::new));
+    }
+
+    /** Makes an animated WebP of key frames alone, which cover the canvas and are not blended. */
+    private static Recipe whole(int width) {
+        var frames = new ArrayList<Recipe>();
+        var arguments = new ArrayList<>(List.of("-kmin", "0", "-kmax", "0", "-d", "200", "-lossy"));
+        for (var frame = 0; frame < PICTURES; frame++) {
+            frames.add(Recipe.ffmpeg("png", "-f", "lavfi", "-i", source(width), "-vf", "select=eq(n\\," + frame + ")",
+                    "-frames:v", "1", "-pix_fmt", "rgb24"));
+            arguments.add("{" + frame + "}");
+        }
+        arguments.addAll(List.of("-o", "{out}"));
+        return Recipe.tool(Oracle.Tool.IMG2WEBP, "webp", frames, arguments.toArray(String[]::new));
     }
 
     private static Recipe pages(int width) {

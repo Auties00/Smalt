@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The pictures of an image file as ffmpeg decodes them. */
+/** The pictures of an image file as ffmpeg decodes them, or libwebp where it is an animated WebP. */
 public final class PlainPictures {
     /**
      * A picture as an application sees it.
@@ -27,12 +27,6 @@ public final class PlainPictures {
      */
     private static final double AGREES = 45;
 
-    /**
-     * How well a frame agrees with the picture it was coded from, in decibels, where ffmpeg cannot read the file. The
-     * noise in the pictures is another in each, which keeps two of them below 20 dB.
-     */
-    private static final double RESEMBLES = 20;
-
     /** Makes ffmpeg interpolate color as the other decoders do, and round what it computes. */
     private static final String EXACT = "bilinear+accurate_rnd+full_chroma_int+full_chroma_inp";
 
@@ -41,7 +35,7 @@ public final class PlainPictures {
     }
 
     /**
-     * States that ffmpeg shows the same pictures. A picture coded without loss has to be the same in every pixel.
+     * States that the judge shows the same pictures. A picture coded without loss has to be the same in every pixel.
      *
      * @param run the run
      * @param file the file
@@ -51,12 +45,11 @@ public final class PlainPictures {
     public static void judge(CaseRun run, Path file, Stills.Image image, List<Shown> shown) throws Exception {
         var album = image.options().startsWith("six-");
         var webp = album && image.format().equals("webp");
-        var first = shown.getFirst();
         var count = album ? Albums.PICTURES : 1;
         var theirs = new ByteArrayOutputStream();
         if (webp) {
-            // ffmpeg reads no animated WebP: its frames are held to what they were coded from
-            theirs.writeBytes(decode(run, Corpus.file(Albums.original(first.width())), count));
+            // ffmpeg reads no animated WebP
+            theirs.writeBytes(WebpFrames.decode(run, file, image.options().endsWith("-whole")));
         } else if (album && image.format().equals("tiff")) {
             for (var page = 0; page < count; page++) {
                 // ffmpeg reads the first page: tiffcp takes each out into a file of its own
@@ -74,8 +67,8 @@ public final class PlainPictures {
             offsets[index + 1] = offsets[index] + picture.width() * picture.height() * 4;
         }
         run.expect("plain.shown", shown.size() >= count, "Smalt shows " + shown.size() + " pictures of " + count);
-        run.expect("plain.size", theirs.size() == offsets[count], "ffmpeg shows " + theirs.size() / 4 + " pixels, not "
-                + offsets[count] / 4);
+        run.expect("plain.size", theirs.size() == offsets[count], "the judge shows " + theirs.size() / 4
+                + " pixels, not " + offsets[count] / 4);
         if (theirs.size() != offsets[count]) {
             return;
         }
@@ -86,8 +79,8 @@ public final class PlainPictures {
         for (var index = 0; index < Math.min(count, shown.size()); index++) {
             var ratio = ratio(shown.get(index).pixels(), pixels, offsets[index]);
             worst = Math.min(worst, ratio);
-            var enough = exact ? Double.POSITIVE_INFINITY : webp ? RESEMBLES : AGREES;
-            run.expect("plain.pictures", ratio >= enough, "picture " + index + " agrees with ffmpeg's by " + ratio
+            var enough = exact ? Double.POSITIVE_INFINITY : AGREES;
+            run.expect("plain.pictures", ratio >= enough, "picture " + index + " agrees with the judge's by " + ratio
                     + " dB");
         }
         run.measure("plain.decibels", worst == Double.POSITIVE_INFINITY ? 999 : worst);
