@@ -21,9 +21,9 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * A local HTTP/1.1 server of in-memory resources for the HTTP source tests, which counts every request and the body
  * bytes it sends, honors single byte ranges and {@code If-Range} unless told not to, and injects transient statuses,
- * truncated and stalled bodies, capped parts, redirects and header checks on demand. It counts the bytes before it
- * sends them, those of a body without a range in pieces of 64 KiB: a client that has its body may go on to read or
- * reset the counts before the handler runs again.
+ * truncated, stalled and endless bodies, capped parts, redirects and header checks on demand. It counts the bytes
+ * before it sends them, those of a body without a range in pieces of 64 KiB: a client that has its body may go on to
+ * read or reset the counts before the handler runs again.
  */
 public final class FixtureServer implements AutoCloseable {
     /** One resource and how the server misbehaves when serving it. */
@@ -43,6 +43,12 @@ public final class FixtureServer implements AutoCloseable {
         public volatile boolean overDeliver;
         public volatile long rangeShift;
         public volatile int maxPart = Integer.MAX_VALUE;
+        /** What a body without a range goes on with after the data, over and over, or {@code null} for the end. */
+        public volatile byte[] tail;
+        /** The bytes of tails sent before the server gives up on a client that never has enough. */
+        public volatile long tailLimit = 64L << 20;
+        /** The bodies whose client took the whole limit. */
+        public final AtomicInteger exhausted = new AtomicInteger();
         final Deque<Integer> failures = new ArrayDeque<>();
         public final AtomicInteger truncations = new AtomicInteger();
         public final AtomicInteger stalls = new AtomicInteger();
@@ -229,7 +235,8 @@ public final class FixtureServer implements AutoCloseable {
                     data = compressed.toByteArray();
                 }
             }
-            exchange.sendResponseHeaders(200, resource.chunked ? 0 : data.length == 0 ? -1 : data.length);
+            var unsized = resource.chunked || resource.tail != null;
+            exchange.sendResponseHeaders(200, unsized ? 0 : data.length == 0 ? -1 : data.length);
             if (stall(resource, exchange, data, 0, data.length)) {
                 return;
             }
@@ -238,6 +245,14 @@ public final class FixtureServer implements AutoCloseable {
                 var length = Math.min(PIECE, data.length - offset);
                 bodyBytes.addAndGet(length);
                 exchange.getResponseBody().write(data, offset, length);
+            }
+            var tail = resource.tail;
+            if (tail != null) {
+                for (var sent = 0L; sent < resource.tailLimit; sent += tail.length) {
+                    bodyBytes.addAndGet(tail.length);
+                    exchange.getResponseBody().write(tail);
+                }
+                resource.exhausted.incrementAndGet();
             }
         } catch (IOException exception) {
             // the client closed the connection before the body was sent: expected for dropped responses

@@ -11,8 +11,10 @@ import org.opentest4j.TestAbortedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -204,5 +206,45 @@ class HarnessTest {
             run.expect("rule", true, "");
             run.judge(Oracle.Tool.FFPROBE, "-v", "error", "-f", "lavfi", "-i", "anullsrc=d=0.1");
         }), "verdict"));
+    }
+
+    @Test
+    @DisplayName("a program that fails is reported by its seed and cut down to what fails")
+    void programs() throws Exception {
+        var row = run((input, run) -> Programs.check(run, "fresh", 3, 40, random -> random.nextInt(10), program -> {
+            var seven = program.indexOf(7);
+            // fails once a 3 comes some time after a 7
+            return seven >= 0 && program.subList(seven, program.size()).contains(3) ? "3 after 7" : null;
+        }));
+        assertEquals("fail", Json.at(row, "verdict"));
+        assertEquals(3, Json.list(row, "details", "broken").size());
+        for (var broken : Json.list(row, "details", "broken")) {
+            var message = Json.at(broken, "message").toString();
+            assertTrue(message.matches("seed \\d+: \\[7, 3]: 3 after 7 .*"), message);
+        }
+        assertEquals("pass", Json.at(run((input, run) -> Programs.check(run, "fresh", 3, 40, random -> random
+                .nextInt(10), program -> null)), "verdict"));
+    }
+
+    @Test
+    @DisplayName("every way gives the bytes of the file, and only the servers that offer ranges are asked for them")
+    void ways() throws Exception {
+        var data = new byte[300_000];
+        new Random(1).nextBytes(data);
+        var file = Files.write(directory.resolve("file.bin"), data);
+        try (var ways = new Ways(file)) {
+            for (var way : Ways.Way.values()) {
+                try (var source = ways.open(way)) {
+                    var read = new byte[data.length];
+                    source.readFully(0, read, 0, read.length);
+                    assertTrue(Arrays.equals(data, read), way.id());
+                    var unknown = way == Ways.Way.HTTP_NO_LENGTH || way == Ways.Way.STREAM_NO_LENGTH
+                            || way == Ways.Way.SHORT_READS_NO_LENGTH;
+                    // a source may learn its length at the end of the file, which was just reached
+                    assertTrue(source.size() == data.length || unknown && source.size() == -1, way.id());
+                }
+            }
+            assertTrue(Arrays.equals(data, ways.reluctant().readAllBytes()));
+        }
     }
 }
