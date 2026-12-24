@@ -24,7 +24,7 @@ public final class ContinuityMeter {
         DAMAGED,
         /** Exact or nearly exact silence. */
         SILENT,
-        /** Parts from two places of the sound: the block a break falls into. */
+        /** Parts from two places of the sound, or the sound and silence: the block a break falls into. */
         BROKEN,
         /** Nothing of the sound. */
         FOREIGN
@@ -152,6 +152,11 @@ public final class ContinuityMeter {
                 verdicts[index] = Verdict.SILENT;
                 continue;
             }
+            if (halved(recording[0], at)) {
+                // the sound begins or ends here: the few frames of it would fit in more than one place
+                verdicts[index] = Verdict.BROKEN;
+                continue;
+            }
             var here = lag != Long.MIN_VALUE && near(recording, at, lag) ? lag : search(recording, at, block, lag);
             if (here == Long.MIN_VALUE) {
                 verdicts[index] = Verdict.FOREIGN;
@@ -207,8 +212,19 @@ public final class ContinuityMeter {
             last = index;
         }
         var counts = new EnumMap<Verdict, Integer>(Verdict.class);
+        // blocks at the ends that hold the sound, but damaged, count too, except the one it begins or ends in
+        var from = first;
+        while (from > 0 && verdicts[from - 1] == Verdict.DAMAGED) {
+            from--;
+        }
+        var to = last;
+        while (first >= 0 && to < verdicts.length - 1 && verdicts[to + 1] == Verdict.DAMAGED) {
+            to++;
+        }
+        from += from < first ? 1 : 0;
+        to -= to > last ? 1 : 0;
         // a recording without one right block is counted whole
-        for (var index = Math.max(0, first); index <= (first < 0 ? verdicts.length - 1 : last); index++) {
+        for (var index = Math.max(0, from); index <= (first < 0 ? verdicts.length - 1 : to); index++) {
             counts.merge(verdicts[index], 1, Integer::sum);
         }
         return new Report(first < 0 ? -1 : first * block, (last + 1) * block, first < 0 ? 0 : lags[first], counts, breaks,
@@ -217,6 +233,15 @@ public final class ContinuityMeter {
 
     private static boolean placed(Verdict verdict) {
         return verdict == Verdict.RIGHT || verdict == Verdict.LEVEL || verdict == Verdict.SWAPPED;
+    }
+
+    /** Returns whether one half of a block has less than a hundredth of the energy of the other. */
+    private boolean halved(float[] channel, int at) {
+        var halves = new double[2];
+        for (var frame = 0; frame < block; frame++) {
+            halves[2 * frame / block] += channel[at + frame] * (double) channel[at + frame];
+        }
+        return Math.min(halves[0], halves[1]) < Math.max(halves[0], halves[1]) / 100;
     }
 
     private boolean silent(float[][] recording, int at) {

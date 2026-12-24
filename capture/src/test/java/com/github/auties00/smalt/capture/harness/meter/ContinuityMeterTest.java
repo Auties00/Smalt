@@ -114,6 +114,13 @@ class ContinuityMeterTest {
             }
         }
         assertEquals(300, METER.judge(mixed).count(Verdict.DAMAGED), METER.judge(mixed).toString());
+        var late = recording();
+        for (var channel = 0; channel < 2; channel++) {
+            for (var frame = 0; frame < RATE; frame++) {
+                late[channel][frame] += other[channel][frame];
+            }
+        }
+        assertEquals(99, METER.judge(late).count(Verdict.DAMAGED), METER.judge(late).toString());
     }
 
     @Test

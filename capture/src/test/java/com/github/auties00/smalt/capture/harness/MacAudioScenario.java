@@ -141,7 +141,8 @@ public final class MacAudioScenario implements Supplier<Map<String, Object>> {
         // what is left out is a process that plays nothing
         var process = mode == ProcessLoopbackMode.INCLUDE_TREE ? PLAYER : PLAYER + 1;
         try (var session = backend.openProcessLoopback(process, mode, STEREO)) {
-            changed(new SimRecorder(session, this::tapped, null), change);
+            changed(new SimRecorder(session, this::tapped,
+                    frame -> SimMac.recordedAt(player.device == null ? speakers : player.device, frame)), change);
         }
     }
 

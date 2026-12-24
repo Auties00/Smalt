@@ -26,8 +26,8 @@ final class SimRecorder {
         long nanos(long frame);
     }
 
-    /** How far ahead of the last frame a frame is looked for, in frames: ten seconds. */
-    private static final int SEARCH = 480_000;
+    /** How far ahead of the last frame a frame is looked for, in frames: longer than the longest pause, a minute. */
+    private static final int SEARCH = 70 * 48_000;
 
     /** The frames in a row that must fit before a place in the sound counts as found. */
     private static final int ANCHOR = 24;
@@ -277,9 +277,10 @@ final class SimRecorder {
         result.put("stampErrorMicros", (long) stampError);
         result.put("delayErrorMicros", delayError);
         result.put("timeErrorMicros", timeError);
-        if (clock != null && firstFrame >= 0) {
-            result.put("startMillis", (clock.nanos(firstFrame) - openedNanos) / 1_000_000);
-            result.put("endMillis", (VirtualTime.nanoTime() - clock.nanos(next)) / 1_000_000);
+        if (clock != null) {
+            // a sound that never came starts and ends too late for any limit
+            result.put("startMillis", firstFrame < 0 ? Long.MAX_VALUE : (clock.nanos(firstFrame) - openedNanos) / 1_000_000);
+            result.put("endMillis", firstFrame < 0 ? Long.MAX_VALUE : (VirtualTime.nanoTime() - clock.nanos(next)) / 1_000_000);
         }
         result.put("quietMillis", heardNanos < 0 ? -1L : (VirtualTime.nanoTime() - heardNanos) / 1_000_000);
         result.put("failures", List.copyOf(failures));

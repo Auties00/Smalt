@@ -105,7 +105,7 @@ class ContinuityLiveTest {
         Runnable run(int attempt) throws Exception;
     }
 
-    /** Runs a case again only when the machine was measurably starved and something was lost, and says so. */
+    /** Runs a case again only when the machine was measurably starved, or the cable broke the sound, and says so. */
     private static void repeated(CaseRun run, Attempt attempt) throws Exception {
         for (var index = 1; index <= RUNS; index++) {
             var rules = attempt.run(index);
@@ -115,7 +115,8 @@ class ContinuityLiveTest {
                 return;
             }
         }
-        throw Skip.now("env:starved", "this machine held threads for longer than the device's buffer in each of " + RUNS + " runs");
+        throw Skip.now("env:starved", "this machine held threads for longer than the device's buffer, or the cable lost sound, in each of "
+                                           + RUNS + " runs");
     }
 
     private static Runnable record(LiveAudio cable, Path path, CaseRun run, int attempt) throws Exception {
@@ -141,6 +142,11 @@ class ContinuityLiveTest {
                 // a busy machine may lose sound, but the session has to tell
                 var untold = losses.stream().filter(gap -> !told(gap, recording, path.rate)).toList();
                 run.expect("loss-told", untold.isEmpty(), "lost or repeated without a word: " + untold);
+                return null;
+            }
+            if (path.rate != LiveAudio.RATE && !other.breaks().isEmpty()) {
+                // the cable itself lost or repeated sound, which moves the rest between the frames of the lower rate
+                run.measure("cable-broke" + suffix(attempt), other.breaks().size());
                 return null;
             }
             if (own.count(Verdict.DAMAGED) > 0) {

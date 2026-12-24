@@ -103,12 +103,13 @@ What the simulations take for granted is listed in `SimMac` and `SimWindows`, wi
 | `region:` | a region is that part of the source, to the pixel | the painted field, ffmpeg |
 | `process:` | a process loopback while its process moves to another output, starts late, ends | the sound played |
 | `device:`, `voice:` | the default, a device, its rate or the service changes; a call with voice processing. They change the machine, so they run only where `GITHUB_ACTIONS` and `SMALT_HARNESS_CHANGES_DEVICES` are both `true` | the sound played |
-| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job | ffmpeg |
+| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job, under the same two conditions | ffmpeg |
 
 Around each sound case the volumes, mutes, defaults and formats of all devices are read with the system's own tools and
 must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device
-buffers is repeated, twice at most, and only if something was lost; each run is in the report, and a machine that stays
-too busy skips the case (`env:starved`). Recordings stay in memory. The job of `capture.yml` runs these checks when it is
+buffers is repeated, twice at most, and only if something was lost; so is one of converted sound in which the second
+recorder shows that the cable itself broke the sound, as VB-Audio's does now and then. Each run is in the report, and a
+machine that stays too busy skips the case (`env:starved`). Recordings stay in memory. The job of `capture.yml` runs these checks when it is
 dispatched with `harness=true`.
 
 ## Legitimate differences
