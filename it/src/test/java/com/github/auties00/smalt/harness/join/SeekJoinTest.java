@@ -204,8 +204,11 @@ class SeekJoinTest {
             for (var i = 0; !media.exact() && i < allowed.length; i++) {
                 var sought = decode(run, file, channels, List.of("-ss", targets.get(i) + "us"));
                 var length = Math.min(sought[0].length, theirs[0].length);
-                allowed[i] = MARGIN * error(sought, sought[0].length - length, theirs, theirs[0].length - length,
-                        Math.min(rate, length)) + FLOOR * FLOOR;
+                var window = Math.min(rate, length);
+                var signal = error(theirs, theirs[0].length - length, new float[channels][window], 0, window);
+                // where ffmpeg is lost after its own seek it is no measure: half the signal at most
+                allowed[i] = Math.min(signal / 4, MARGIN * error(sought, sought[0].length - length, theirs,
+                        theirs[0].length - length, window)) + FLOOR * FLOOR;
             }
             seeks(run, file, targets, source -> new Reader() {
                 private final AudioReader reader = AudioReader.open(source);

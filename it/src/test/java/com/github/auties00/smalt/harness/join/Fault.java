@@ -15,7 +15,7 @@ import java.util.stream.IntStream;
  * @param packet the index of the packet it was done to
  * @param intactFrom the index from which on every packet arrives whole and in order
  * @param late whether the stream only starts late, so that nothing is missing in it
- * @param evident whether every decoder can see that something is missing: it runs out of data early in a picture
+ * @param evident whether every decoder can see that something is missing, before or in the first picture it spoils
  */
 record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intactFrom, boolean late, boolean evident) {
     /** The seed of the damaged bytes. */
@@ -41,7 +41,12 @@ record Fault(String name, List<CodedVideo.Coded> packets, int packet, int intact
     static Fault drop(CodedVideo video, int index) {
         var packets = new ArrayList<>(video.packets);
         packets.remove(index);
-        return new Fault("lost " + index, packets, index, index + 1, false, false);
+        // the frame numbers of H.264 (7.4.3) and the reference picture sets of HEVC (8.3.2) tell of a lost reference
+        // picture, unless it is one that starts the numbers anew
+        var unit = video.packets.get(index).unit();
+        var evident = video.nal() && !unit.droppable() && unit.start() != AccessUnits.Start.CLOSED
+                && unit.start() != AccessUnits.Start.OPEN;
+        return new Fault("lost " + index, packets, index, index + 1, false, evident);
     }
 
     /** Loses the last two thirds of the last slice of a packet, or of the packet for a codec without slices. */

@@ -40,10 +40,15 @@ final class VideoRules {
             run.expect("uncut.reference", hashes.equals(expected), "HM shows " + hashes.size() + " frames, Smalt "
                     + expected.size() + ", first difference at " + difference(hashes, expected));
             // HM lists the frames too, in their order
-            run.expect("uncut.times", hashes.equals(expected)
-                    || ours.stream().map(VideoJudges.Frame::pts).toList().equals(theirs.stream()
-                    .map(VideoJudges.Frame::pts).toList()), "ffmpeg shows " + theirs.size() + " frames, Smalt "
-                    + ours.size());
+            // where ffmpeg leaves out frames that HM shows, the others must still have ffmpeg's times
+            var known = new HashSet<>(hashes).containsAll(theirs.subList(0, theirs.size() - 1).stream()
+                    .map(VideoJudges.Frame::hash).toList());
+            var common = ours.stream().filter(frame -> theirs.stream().anyMatch(other -> other.pts() == frame.pts()))
+                    .toList();
+            run.expect("uncut.times", (ours.size() == theirs.size() || hashes.equals(expected)) && (known
+                    ? common.equals(theirs) : common.stream().map(VideoJudges.Frame::pts).toList().equals(theirs
+                    .stream().map(VideoJudges.Frame::pts).toList())), "ffmpeg shows " + theirs.size()
+                    + " frames, Smalt " + ours.size() + ", of which " + common.size() + " at the same times");
         } else {
             run.expect("uncut.reference", ours.equals(theirs), "ffmpeg shows " + theirs.size() + " frames, Smalt "
                     + ours.size() + ", first difference at " + difference(theirs, ours));
@@ -249,15 +254,17 @@ final class VideoRules {
         // what Smalt shows more is right or marked, and it leaves out none of ffmpeg's frames
         var honest = decoded.frames().stream().allMatch(frame -> excused || frame.damaged()
                 || exact(video, frame)) && !more.isEmpty() && ours.containsAll(theirs)
-                && new HashSet<>(ours).size() == ours.size();
+                && new HashSet<>(ours).size() == ours.size()
+                // the times are those of packets that arrived, and in order unless the packets were not
+                && fault.packets().stream().map(CodedVideo.Coded::pts).toList().containsAll(more)
+                && (fault.swapped() || ours.stream().sorted().toList().equals(ours));
         if (!fault.late() && honest) {
             // frames ffmpeg gives up
             tally.expect("times.marked", false, () -> message);
             return;
         }
-        if (fault.late() && honest && video.recovery(fault.intactFrom()).start() != AccessUnits.Start.OPEN
-                && video.packets.get(video.frames.get(ours.getFirst()).packet()).unit().start()
-                == AccessUnits.Start.NONE) {
+        var first = fault.late() && honest ? video.packets.get(video.frames.get(ours.getFirst()).packet()).unit() : null;
+        if (first != null && first.intra() && first.start() == AccessUnits.Start.NONE) {
             // Smalt starts at an I picture the stream promises nothing about, and marks what goes wrong after it
             tally.expect("times.intra-start", false, () -> message);
             return;

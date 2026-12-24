@@ -34,9 +34,10 @@ final class AccessUnits {
      * @param frameNumber the {@code frame_num} of H.264
      * @param slices the number of coded slices
      * @param droppable whether no other picture refers to it
+     * @param intra whether an H.264 picture starts with an I slice
      */
     record Unit(List<byte[]> units, Start start, int recovery, boolean exact, int frameNumber, int slices,
-                boolean droppable) {
+                boolean droppable, boolean intra) {
     }
 
     /** The fields of a sequence parameter set of H.264 the slice headers need. */
@@ -44,7 +45,7 @@ final class AccessUnits {
     }
 
     /** What a slice header of H.264 tells. */
-    private record Slice(boolean first, int frameNumber, boolean field, boolean bottom) {
+    private record Slice(boolean first, int frameNumber, boolean field, boolean bottom, boolean intra) {
     }
 
     private final boolean hevc;
@@ -137,7 +138,7 @@ final class AccessUnits {
                 parameters(unit);
             }
             if (coded(unit, hevc)) {
-                var next = hevc ? new Slice((unit[2] & 0x80) != 0, 0, false, false) : slice(unit);
+                var next = hevc ? new Slice((unit[2] & 0x80) != 0, 0, false, false, false) : slice(unit);
                 if (slice != null && next.first()) {
                     if (open == null && slice.field() && next.field() && next.bottom() != slice.bottom()
                             && next.frameNumber() == slice.frameNumber()) {
@@ -178,6 +179,7 @@ final class AccessUnits {
         var frameNumber = 0;
         var slices = 0;
         var droppable = true;
+        var intra = false;
         for (var unit : units) {
             var type = type(unit, hevc);
             if (coded(unit, hevc)) {
@@ -193,7 +195,9 @@ final class AccessUnits {
                     }
                 } else {
                     droppable &= (unit[0] & 0x60) == 0;
-                    frameNumber = slice(unit).frameNumber();
+                    var header = slice(unit);
+                    frameNumber = header.frameNumber();
+                    intra |= slices == 1 && header.intra();
                     if (type == 5) {
                         start = Start.CLOSED;
                     }
@@ -207,7 +211,7 @@ final class AccessUnits {
                 }
             }
         }
-        return new Unit(List.copyOf(units), start, recovery, exact, frameNumber, slices, droppable);
+        return new Unit(List.copyOf(units), start, recovery, exact, frameNumber, slices, droppable, intra);
     }
 
     /** Returns the distance and the exact flag of the recovery point message of an SEI unit, or {@code null}. */
@@ -301,7 +305,8 @@ final class AccessUnits {
     private Slice slice(byte[] unit) {
         var bits = Bits.payload(unit, 1);
         var first = bits.unsigned() == 0;
-        bits.unsigned();
+        // H.264 7.4.3: 2 is an I slice, 7 one of a picture that has no other
+        var intra = bits.unsigned() % 5 == 2;
         var sequence = sequences.get(pictures.get(bits.unsigned()));
         if (sequence == null) {
             throw new IllegalStateException("a slice before its parameter sets");
@@ -311,6 +316,6 @@ final class AccessUnits {
         }
         var frameNumber = bits.read(sequence.frameNumberBits());
         var field = !sequence.framesOnly() && bits.flag();
-        return new Slice(first, frameNumber, field, field && bits.flag());
+        return new Slice(first, frameNumber, field, field && bits.flag(), intra);
     }
 }

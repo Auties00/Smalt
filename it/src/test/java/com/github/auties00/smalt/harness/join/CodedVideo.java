@@ -123,7 +123,8 @@ final class CodedVideo {
                 return copy;
             });
         }
-        units.add(new AccessUnits.Unit(sentinel, AccessUnits.Start.CLOSED, 0, true, 0, first.slices(), false));
+        units.add(new AccessUnits.Unit(sentinel, AccessUnits.Start.CLOSED, 0, true, 0, first.slices(), false,
+                true));
         var packets = new ArrayList<Coded>();
         for (var i = 0; i < units.size(); i++) {
             packets.add(new Coded(join(codec, units.get(i).units()), units.get(i), i));
@@ -170,7 +171,7 @@ final class CodedVideo {
             var data = Arrays.copyOfRange(file, position + 12, position + 12 + size);
             position += 12 + size;
             var start = key(codec, data) ? AccessUnits.Start.CLOSED : AccessUnits.Start.NONE;
-            units.add(new AccessUnits.Unit(List.of(data), start, 0, true, 0, 1, temporalLayer(codec, data) > 0));
+            units.add(new AccessUnits.Unit(List.of(data), start, 0, true, 0, 1, temporalLayer(codec, data) > 0, false));
         }
         return units;
     }
@@ -260,7 +261,7 @@ final class CodedVideo {
     Coded with(Coded packet, List<byte[]> units) {
         return new Coded(join(codec, units), new AccessUnits.Unit(units, packet.unit().start(),
                 packet.unit().recovery(), packet.unit().exact(), packet.unit().frameNumber(), packet.unit().slices(),
-                packet.unit().droppable()), packet.pts());
+                packet.unit().droppable(), packet.unit().intra()), packet.pts());
     }
 
     /** Returns the packets from an index on, the first with the parameter sets that came before it. */
