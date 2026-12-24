@@ -157,7 +157,8 @@ class WriteExtremesTest {
                     var extreme = at < 0 || at > Timing.FRAMES * 2L * ticks || lasts != ticks;
                     run.measure("refused", rank + ": " + refused);
                     run.expect("refused.call", extreme, "picture " + rank + " of a usual time is refused: " + refused);
-                    run.expect("refused.value", !input.timing().storable(input.container().format(), MICROS, ticks,
+                    // VideoWriter documents that it takes no time before zero
+                    run.expect("refused.value", at < 0 || !input.timing().storable(input.container().format(), MICROS, ticks,
                             reordered), "the container stores every one of these times: " + refused);
                     refusal = true;
                     break;
