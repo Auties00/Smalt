@@ -74,6 +74,43 @@ them marks and its sibling does not, is a rule and fails. An option, a side datu
 sibling lacks is listed under `REPORT` in the output (`report.*` in the measures) and fails nothing: it is for the owner
 to judge.
 
+## Captured sound and pictures
+
+Two checks of the module `capture`. **`--check replay`** needs no device and runs on every system: it runs the real
+sessions of macOS, Windows and Linux on simulated systems (`capture.harness.sim`). A class loader sends the calls of
+Smalt's classes to the native linker, the clock and the waits to a simulation, and leaves everything else as it is; the
+simulated clock moves only while every thread waits, so a minute takes no time and every run is the same.
+
+| Cases | What is judged |
+|---|---|
+| `change:` | sessions while a device goes away, changes its rate or loses its service, the default switches, a process starts or ends: every frame arrives, or the sound is back within five seconds, or one read fails and the next reports the end |
+| `gate:`, `playback:` | a macOS loopback takes no gated sound for a broken tap; a playback plays every frame once and restarts only after a late cycle |
+| `voice:` | the state of the echo canceller against what the API documents |
+| `loss:` | frames Windows reports as lost are reported to the caller |
+| `screen:`, `volume:`, `devices:`, `permission:` | the thread of a screen session over a scripted grabber; the volume against the device's own control; lists and events; the permission prompt |
+| `control:`, `virtual-camera:` | a control has the value set or the change throws; pictures written = read + dropped |
+
+What the simulations take for granted is listed in `SimMac` and `SimWindows`, with its source.
+
+**`--check live`** plays and shows things, so it needs `SMALT_HARNESS_LIVE=true` and a virtual cable
+(`SMALT_TEST_AUDIO_LOOPBACK=<output>|<input>`; VB-Audio's is found by itself), and skips without them:
+
+| Cases | What is judged | By |
+|---|---|---|
+| `record:`, `leave-out:`, `beside-exclusive:` | every 10 ms block of input, loopback and process loopback: its place in the sound, both channels, the level within 0.5 dB, nothing lost or repeated without a report (`ContinuityMeter`) | the sound played by Java Sound in another process; its recorder tells losses of the cable from the session's |
+| `play:` | the same for a playback | two recorders of Java Sound |
+| `moving:`, `frozen:`, `change:`, `sound:` | pictures of a window that paints the time: none old, none out of order, stamps that keep pace; the window moved, resized, minimized, closed; its sound with its picture | the painted time |
+| `region:` | a region is that part of the source, to the pixel | the painted field, ffmpeg |
+| `process:` | a process loopback while its process moves to another output, starts late, ends | the sound played |
+| `device:`, `voice:` | the default, a device, its rate or the service changes; a call with voice processing. They change the machine, so they run only where `GITHUB_ACTIONS` and `SMALT_HARNESS_CHANGES_DEVICES` are both `true` | the sound played |
+| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job | ffmpeg |
+
+Around each sound case the volumes, mutes, defaults and formats of all devices are read with the system's own tools and
+must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device
+buffers is repeated, twice at most, and only if something was lost; each run is in the report, and a machine that stays
+too busy skips the case (`env:starved`). Recordings stay in memory. The job of `capture.yml` runs these checks when it is
+dispatched with `harness=true`.
+
 ## Legitimate differences
 
 `differences.tsv` lists where a rule does not hold for a reason that is not a bug. Such a case gets the verdict

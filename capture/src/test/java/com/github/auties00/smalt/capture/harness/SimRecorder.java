@@ -1,0 +1,201 @@
+package com.github.auties00.smalt.capture.harness;
+
+import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.harness.sim.VirtualTime;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Reads a session of a simulated world on a thread of its own, as an application does, and compares each frame with
+ * the sound the world plays.
+ */
+final class SimRecorder {
+    /** The sound of the world. */
+    @FunctionalInterface
+    interface Sound {
+        /** Returns the sample of a channel at a frame of the device. */
+        float sample(long frame, int channel);
+    }
+
+    /** How far ahead of the last frame a frame is looked for, in frames: ten seconds. */
+    private static final int SEARCH = 480_000;
+
+    /** The frames in a row that must fit before a place in the sound counts as found. */
+    private static final int ANCHOR = 24;
+
+    private final AudioCaptureSession session;
+
+    private final Sound sound;
+
+    private final List<String> failures = new ArrayList<>();
+
+    private final List<float[]> pending = new ArrayList<>();
+
+    private boolean ended;
+
+    private long frames;
+
+    private long right;
+
+    /** The frames that are not the sound's: zeros, and others. */
+    private long silent;
+
+    private long wrong;
+
+    /** The frames that are not silent, whatever they are, and when the last one came. */
+    private long heard;
+
+    private long heardNanos = -1;
+
+    private long lost;
+
+    private int breaks;
+
+    private long next = -1;
+
+    /** The stamp of a frame less its place in the sound, in microseconds. */
+    private double offset = Double.NaN;
+
+    private double stampError;
+
+    private long firstFrame = -1;
+
+    private long overruns;
+
+    SimRecorder(AudioCaptureSession session, Sound sound) {
+        this.session = session;
+        this.sound = sound;
+        Thread.ofPlatform().daemon().name("recorder").start(this::read);
+    }
+
+    private void read() {
+        var channels = session.channels();
+        var part = new float[session.periodFrames() * channels];
+        // a session that fails for ever does not end this loop by itself
+        while (failures.size() < 5) {
+            try {
+                var count = session.read(part, 0, session.periodFrames());
+                if (count < 0) {
+                    ended = true;
+                    return;
+                }
+                take(part, count, channels, session.timestampMicros());
+            } catch (CaptureException failure) {
+                failures.add(failure.getClass().getSimpleName());
+            } catch (InterruptedException impossible) {
+                throw new AssertionError(impossible);
+            }
+        }
+    }
+
+    private synchronized void take(float[] part, int count, int channels, long stamp) {
+        frames += count;
+        var before = next;
+        for (var frame = 0; frame < count; frame++) {
+            var sample = new float[channels];
+            System.arraycopy(part, frame * channels, sample, 0, channels);
+            pending.add(sample);
+            if (Math.abs(sample[0]) > 0.01) {
+                heard++;
+                heardNanos = VirtualTime.nanoTime();
+            }
+        }
+        while (!pending.isEmpty()) {
+            if (next >= 0 && fits(pending.getFirst(), next)) {
+                pending.removeFirst();
+                next++;
+                right++;
+                continue;
+            }
+            if (pending.size() < ANCHOR) {
+                break;
+            }
+            var found = search();
+            if (found < 0) {
+                if (pending.removeFirst()[0] == 0) {
+                    silent++;
+                } else {
+                    wrong++;
+                }
+                continue;
+            }
+            if (next >= 0) {
+                breaks++;
+                lost += found - next;
+            } else {
+                firstFrame = found;
+            }
+            next = found;
+        }
+        if (before >= 0 && firstFrame >= 0 && pending.isEmpty()) {
+            // the time of the first frame read, against its place in the sound
+            var expected = (next - count) * 1_000_000.0 / session.sampleRate();
+            if (Double.isNaN(offset)) {
+                offset = stamp - expected;
+            }
+            stampError = Math.max(stampError, Math.abs(stamp - expected - offset));
+        }
+        overruns = session.overruns();
+    }
+
+    private boolean fits(float[] frame, long position) {
+        for (var channel = 0; channel < frame.length; channel++) {
+            if (frame[channel] != sound.sample(position, channel)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Finds the place of the pending frames, the nearest one after the last frame. */
+    private long search() {
+        if (pending.stream().limit(ANCHOR).allMatch(frame -> frame[0] == 0)) {
+            return -1;
+        }
+        var from = Math.max(0, next);
+        for (var position = from; position < from + SEARCH; position++) {
+            var all = true;
+            for (var index = 0; index < ANCHOR && all; index++) {
+                all = fits(pending.get(index), position + index);
+            }
+            if (all) {
+                return position;
+            }
+        }
+        return -1;
+    }
+
+    /** {@return the frames of the sound that came so far} */
+    long right() {
+        return right;
+    }
+
+    /** {@return the frames that were not silent so far} */
+    long heard() {
+        return heard;
+    }
+
+    /** {@return whether the session gave its failure or its end} */
+    boolean over() {
+        return ended || !failures.isEmpty();
+    }
+
+    /** Puts what was recorded into a scenario's result. */
+    void report(Map<String, Object> result) {
+        result.put("frames", frames);
+        result.put("right", right);
+        result.put("wrong", wrong);
+        result.put("silent", silent);
+        result.put("heard", heard);
+        result.put("breaks", breaks);
+        result.put("lost", lost);
+        result.put("overruns", overruns);
+        result.put("stampErrorMicros", (long) stampError);
+        result.put("quietMillis", heardNanos < 0 ? -1L : (VirtualTime.nanoTime() - heardNanos) / 1_000_000);
+        result.put("failures", List.copyOf(failures));
+        result.put("ended", ended);
+    }
+}

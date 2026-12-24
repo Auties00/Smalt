@@ -52,6 +52,9 @@ on:
       debugger:
         description: true runs each Windows test JVM under cdb, which keeps a full dump and the native stacks of a crash on any thread
         default: 'false'
+      harness:
+        description: true runs the live checks of the harness (tools/harness/README.md) after the tests; they fail for the bugs they find
+        default: 'false'
 
 permissions:
   contents: read
@@ -547,6 +550,30 @@ jobs:
           PULSE_SERVER="$SMALT_TEST_PIPEWIRE_PULSE" mvn -B -ntp -pl capture -am test \
             -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseHeadsetLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseVoiceLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
+
+      # The checks play a known sound through the virtual devices, paint a clock in a window, and change the devices,
+      # the defaults and the sound service under running sessions; SMALT_HARNESS_CHANGES_DEVICES lets them. The second
+      # sink of Linux is the microphone of the call with voice processing and the other output of the switches.
+      - name: Live checks of the harness
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && inputs.harness == 'true' }}
+        shell: bash
+        env:
+          SMALT_HARNESS_LIVE: 'true'
+          SMALT_HARNESS_CHANGES_DEVICES: 'true'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            pactl load-module module-null-sink sink_name=smalt-second sink_properties=device.description=smalt-second
+          fi
+          python tools/harness/harness.py run --check live
+
+      - name: Upload the report of the harness
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && inputs.harness == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-capture-${{ matrix.os }}${{ env.SMALT_ATTEMPT }}
+          path: target/harness/results.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
 
       # At the end, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
       - name: Process tap with the permission never answered

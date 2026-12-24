@@ -12,8 +12,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
-# The modules that hold checks: it sees every codec, desktop is kept off its class path
-MODULES = ["it", "desktop"]
+# The modules that hold checks: it sees every codec, desktop is kept off its class path, and capture's checks reach
+# into its internal packages
+MODULES = ["it", "desktop", "capture"]
 
 RESULTS = ROOT / "target" / "harness" / "results.jsonl"
 
