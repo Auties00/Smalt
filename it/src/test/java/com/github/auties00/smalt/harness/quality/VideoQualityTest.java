@@ -209,11 +209,13 @@ class VideoQualityTest {
     /** Has ffmpeg decode a stream and compare every frame with that of the source. */
     private static Frames measure(VideoCoder coder, Path stream, Path source, int frames, CaseRun run)
             throws Exception {
-        // the frames pair by their order, since a raw stream has no times; each filter prints a line for a frame
-        var lines = new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-threads", "1", "-c:v", coder.decoder(),
-                "-i", stream.toString(), "-i", source.toString(), "-filter_complex_threads", "1", "-filter_complex",
+        // the frames pair by their order, since a raw stream has no times. Each filter prints a line for a frame; the
+        // first ends with the shorter input and the second with the longer, so that both counts show a wrong one
+        var lines = new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-threads", "1", "-c:v",
+                coder.decoder(), "-i", stream.toString(), "-i", source.toString(), "-filter_complex_threads", "1",
+                "-filter_complex",
                 "[0:v]" + Clips.SAMPLES + ",split[a][b];[1:v]" + Clips.SAMPLES + ",split[c][d];"
-                        + "[a][c]psnr=stats_file=-:shortest=1[x];[b][d]ssim=stats_file=-:shortest=1[y]",
+                        + "[a][c]psnr=stats_file=-:shortest=1[x];[b][d]ssim=stats_file=-[y]",
                 "-map", "[x]", "-map", "[y]", "-fps_mode", "passthrough", "-f", "null", "-"),
                 StandardCharsets.UTF_8);
         var measured = new Frames(new ArrayList<>(), new ArrayList<>());

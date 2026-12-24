@@ -164,8 +164,8 @@ class StillQualityTest {
     }
 
     /**
-     * Decodes a HEIC file to the samples that were coded, whatever range the file names: heif-enc names the full one for
-     * samples of the limited one, and a decoder that writes Y4M would scale them.
+     * Decodes a HEIC file to the samples that were coded, whatever range the file names: heif-enc names the full one
+     * for samples of the limited one, and a decoder that writes Y4M would scale them.
      */
     private static void samples(Path file, Path samples, Path decoded, CaseRun run) throws Exception {
         Files.write(samples, run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-i", file.toString(), "-f",

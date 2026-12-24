@@ -152,7 +152,7 @@ final class Rules {
         return Double.isFinite(value) ? Math.round(value * 1e4) / 1e4 : Math.copySign(1e9, value);
     }
 
-    /** Returns the recorded curve of a case; a case without one, of the same metrics, breaks the rule {@code recorded}. */
+    /** Returns the recorded curve of a case; a case without one of these metrics breaks the rule {@code recorded}. */
     private static synchronized Curve recorded(CaseRun run, String id, List<String> metrics) throws IOException {
         if (recorded == null) {
             var curves = new LinkedHashMap<String, Curve>();

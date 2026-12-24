@@ -41,8 +41,8 @@ final class Clips {
 
     /**
      * The filters every picture passes before ffmpeg compares it: paired by its order, since a raw stream has no times,
-     * and without its color description. ffmpeg converts pictures of different descriptions, and a source without one is
-     * different from a stream that names what the source is.
+     * and without its color description. ffmpeg converts pictures of different descriptions, and a source without one
+     * is different from a stream that names what the source is.
      */
     static final String SAMPLES = "settb=1/30,setpts=N,setparams=range=tv:color_primaries=unknown:color_trc=unknown"
             + ":colorspace=unknown";
@@ -190,7 +190,8 @@ final class Clips {
 
     private static Recipe photo(String vector) {
         return Recipe.tool(Oracle.Tool.FFMPEG, "png", List.of(Recipe.hosted(vector)), "-v", "error", "-y", "-i", "{0}",
-                "-vf", "crop=" + PICTURE_WIDTH + ":" + PICTURE_HEIGHT + ",format=rgb24", "-frames:v", "1", "-fflags", "+bitexact", "{out}");
+                "-vf", "crop=" + PICTURE_WIDTH + ":" + PICTURE_HEIGHT + ",format=rgb24", "-frames:v", "1",
+                "-fflags", "+bitexact", "{out}");
     }
 
     private static Recipe still(String source, String filters) {

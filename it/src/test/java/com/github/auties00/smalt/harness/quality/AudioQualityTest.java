@@ -145,11 +145,11 @@ class AudioQualityTest {
 
     /** Has ffmpeg measure the packets of a file and decode it, and compares the decode with the original. */
     private static Heard heard(AudioCoder coder, Path file, float[] original, CaseRun run) throws Exception {
-        var decoded = Sounds.floats(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-c:a", coder.decoder(), "-i",
-                file.toString(), "-ac", "2", "-ar", Integer.toString(Sounds.RATE), "-f", "f32le", "-"));
+        var decoded = Sounds.floats(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-xerror", "-c:a", coder.decoder(),
+                "-i", file.toString(), "-ac", "2", "-ar", Integer.toString(Sounds.RATE), "-f", "f32le", "-"));
         var lag = lag(original, decoded);
-        return new Heard(packets(file, run), decoded.length / 2 - lag, PerceptualDistortion.measureInterleaved(original, decoded, 2, lag,
-                Sounds.RATE), Spectra.compare(original, decoded, lag));
+        return new Heard(packets(file, run), decoded.length / 2 - lag, PerceptualDistortion.measureInterleaved(
+                original, decoded, 2, lag, Sounds.RATE), Spectra.compare(original, decoded, lag));
     }
 
     /** Returns the bytes of the packets of a file. */

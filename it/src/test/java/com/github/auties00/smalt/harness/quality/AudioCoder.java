@@ -127,8 +127,8 @@ record AudioCoder(String format, Codec codec, String decoder, List<Integer> sett
 
     /** Returns the file of the reference encoder. */
     Recipe reference(Recipe sound, int setting) {
-        var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-f", "f32le", "-ar", Integer.toString(RATE), "-ac",
-                "2", "-i", "{0}"));
+        var arguments = new ArrayList<>(List.of("-v", "error", "-y", "-f", "f32le", "-ar", Integer.toString(RATE),
+                "-ac", "2", "-i", "{0}"));
         arguments.addAll(reference.apply(setting));
         arguments.addAll(List.of("-fflags", "+bitexact", "{out}"));
         return Recipe.tool(Oracle.Tool.FFMPEG, "mka", List.of(sound), arguments.toArray(String[]::new));
