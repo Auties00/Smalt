@@ -100,12 +100,12 @@ class VideoQualityTest {
         var cases = new ArrayList<Case<Rate>>();
         var codecs = new HashSet<String>();
         for (var coder : VideoCoder.all()) {
-            // the rate control is the same at every speed: all of it at the first, which is the fastest, of each codec
+            // the rate control is the same at every speed, so the first of each codec, its fastest, stands for all
             if (codecs.add(coder.codec())) {
                 add(cases, coder, LOW, false);
+                add(cases, coder, HIGH, false);
                 add(cases, coder, HIGH, true);
             }
-            add(cases, coder, HIGH, false);
         }
         return Check.of(VideoQualityTest.class).cases("bitrate", cases, VideoQualityTest::bitrate);
     }
@@ -139,11 +139,11 @@ class VideoQualityTest {
 
         run.measure("target", target);
         run.measure("size", size);
-        // a decoder's buffer absorbs what the last pictures are over; a clip cannot be further off for longer
+        // what one pass spends too much the buffer has to hold at the end of the clip
         var allowed = input.aim.twoPass() ? SECOND_PASS : BUFFER / seconds;
         run.expect("bitrate", size <= target * (1 + allowed), String.format(Locale.ROOT,
-                "%d bytes, more than %.0f and the %.0f%% a buffer of %.0f s allows", size, target, 100 * allowed,
-                BUFFER));
+                "%d bytes, more than the %.0f asked for and %.0f%% (%s)", size, target, 100 * allowed,
+                input.aim.twoPass() ? "a second pass knows the clip" : "a buffer of one second"));
         // no rate control reaches that everywhere: where the reference's own falls behind it, too, that is the measure
         var rated = Corpus.file(coder.reference(Clips.mix(), input.aim));
         run.measure("size.reference", coder.size(rated));

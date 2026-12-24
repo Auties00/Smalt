@@ -113,9 +113,9 @@ python tools/harness/quality.py record    # record the last run, after a change 
 
 `record` refuses curves that got worse; `--accept-loss` is for a loss that was decided.
 
-Three shards of about ten minutes hold the check on a PC with AVX2 vectors, which `-- -Dsmalt.test.cpuArgs=-XX:UseAVX=2`
-turns on for Windows; the output of an encoder does not depend on them. The first run also makes the streams of the
-reference encoders, which the corpus keeps.
+On a quiet PC three shards take about ten minutes each with AVX2 vectors, which a Windows run turns on with
+`-- -Dsmalt.test.cpuArgs=-XX:UseAVX=2`; the output of an encoder does not depend on them. The first run also makes the
+streams of the reference encoders, which the corpus keeps.
 
 The tools it needs beside ffmpeg are avifenc, heif-enc, cjxl, djxl, ssimulacra2, avifdec, heif-dec, cjpeg, cwebp, flac and
 smalt-alacenc. The reference of HE-AAC is the encoder of Windows, through ffmpeg's `aac_mf`.
