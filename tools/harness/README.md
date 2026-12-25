@@ -99,7 +99,7 @@ What the simulations take for granted is listed in `SimMac` and `SimWindows`, wi
 |---|---|---|
 | `record:`, `leave-out:`, `beside-exclusive:` | every 10 ms block of input, loopback and process loopback: its place in the sound, both channels, the level within 0.5 dB, nothing lost or repeated without a report (`ContinuityMeter`) | the sound played by Java Sound in another process; its recorder tells losses of the cable from the session's |
 | `play:` | the same for a playback | two recorders of Java Sound |
-| `moving:`, `frozen:`, `change:`, `sound:` | pictures of a window that paints the time: none old, none out of order, stamps that keep pace; the window moved, resized, minimized, closed; its sound with its picture | the painted time |
+| `moving:`, `frozen:`, `change:`, `sound:` | pictures of a window that paints the time: none old, none out of order, stamps that keep pace, the right colors; the window moved, resized, minimized, closed; its sound with its picture | the painted time |
 | `region:` | a region is that part of the source, to the pixel | the painted field, ffmpeg |
 | `process:` | a process loopback while its process moves to another output, starts late, ends | the sound played |
 | `device:`, `voice:` | the default, a device, its rate or the service changes; a call with voice processing. They change the machine, so they run only where `GITHUB_ACTIONS` and `SMALT_HARNESS_CHANGES_DEVICES` are both `true` | the sound played |
@@ -109,7 +109,9 @@ Around each sound case the volumes, mutes, defaults and formats of all devices a
 must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device
 buffers is repeated, twice at most, and only if something was lost; so is one of converted sound in which the second
 recorder shows that the cable itself broke the sound, as VB-Audio's does now and then. Each run is in the report, and a
-machine that stays too busy skips the case (`env:starved`). Recordings stay in memory. The job of `capture.yml` runs these checks when it is
+machine that stays too busy skips the case (`env:starved`). Recordings stay in memory. The
+sounds differ from run to run; the report names the seed, and `SMALT_HARNESS_SEED` repeats it. One run at a time has the
+machine: another one waits (`~/.smalt/capture-live.lock`). The job of `capture.yml` runs these checks when it is
 dispatched with `harness=true`.
 
 ## Legitimate differences
