@@ -80,6 +80,7 @@ class DeviceChangeLiveTest {
         Thread.sleep(1_500);
         var gained = recording.frames() - from;
         run.measure(name + "-frames", gained);
+        recording.trace(run, name + "-tap");
         return right(judge(sound, recording.sound(Math.max(from, recording.frames() - LiveAudio.RATE)), run, name)) >= 95;
     }
 
@@ -188,8 +189,10 @@ class DeviceChangeLiveTest {
                 }
                 AudioCaptureSession session;
                 try {
-                    session = open(change.kind, cable, player);
+                    // the service ends every player, so there the loopback records the programs of this process, a new one too
+                    session = open(change.kind, cable, change.verb.equals("restart") ? ProcessHandle.current() : player.handle());
                 } catch (CaptureException refused) {
+                    run.measure("opens-later", opensLater(change.kind, cable, player));
                     run.expect("opens", false, "the session does not open: " + refused);
                     return;
                 }
@@ -198,12 +201,15 @@ class DeviceChangeLiveTest {
                     Thread.sleep(3_000);
                     run.expect("before", hears(recording, sound, run, "before"), "nothing is heard before the change");
                     apply(change.verb, changed);
-                    if (change.kind.equals("process-loopback") && change.verb.equals("restart")) {
-                        // the service ended the player's stream too, and Java Sound does not open it again by itself
-                        player.reopen(cable.output());
-                        Skip.unless(SystemState.plays(player.handle().pid()), "env:player-silent", "the system does not hear the player");
+                    if (change.verb.equals("default") && !change.kind.equals("process-loopback")) {
+                        if (Platform.current() == Platform.LINUX) {
+                            // PulseAudio takes the streams of the old default sink along, even those that asked for it
+                            player.move(cable.output());
+                        }
+                        Skip.unless(heardOutside(run, cable.output(), sound), "env:player-silent",
+                                "the second recorder does not hear the player there either");
                     }
-                    if (change.verb.equals("default") || change.kind.equals("process-loopback")) {
+                    if (change.verb.equals("default") || change.kind.equals("process-loopback") && !change.verb.equals("restart")) {
                         // the player goes on where it plays, or a program of the machine follows the change by itself
                         outcome(run, recording, sound, change.verb.equals("disable"));
                     } else if (change.verb.equals("disable")) {
@@ -234,11 +240,25 @@ class DeviceChangeLiveTest {
                 AudioDevices.inputs().stream().filter(input -> input.name().equals(PLUG)).findFirst().orElseThrow());
     }
 
-    private static AudioCaptureSession open(String kind, LiveAudio cable, SoundTool player) throws CaptureException, InterruptedException {
+    /** Tells a refusal that passes by itself from one that stays: what further attempts bring, a fifth of a second apart. */
+    private static List<String> opensLater(String kind, LiveAudio cable, SoundTool player) throws InterruptedException {
+        var attempts = new ArrayList<String>();
+        for (var attempt = 0; attempt < 10 && !attempts.contains("opened"); attempt++) {
+            Thread.sleep(200);
+            try (var _ = open(kind, cable, player.handle())) {
+                attempts.add("opened");
+            } catch (CaptureException refused) {
+                attempts.add(refused.getMessage());
+            }
+        }
+        return attempts;
+    }
+
+    private static AudioCaptureSession open(String kind, LiveAudio cable, ProcessHandle player) throws CaptureException, InterruptedException {
         return switch (kind) {
             case "capture" -> AudioDevices.openCapture(cable.input(), STEREO);
             case "loopback" -> AudioDevices.openLoopback(cable.output(), STEREO);
-            default -> AudioDevices.openProcessLoopback(player.handle(), ProcessLoopbackMode.INCLUDE_TREE, STEREO);
+            default -> AudioDevices.openProcessLoopback(player, ProcessLoopbackMode.INCLUDE_TREE, STEREO);
         };
     }
 

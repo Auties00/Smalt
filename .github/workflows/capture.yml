@@ -405,6 +405,12 @@ jobs:
             # of the two outputs, the one the tests play to is the default
             $env:SMALT_HARNESS_CHANGES_DEVICES = "true"
             powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 default ($output -replace " \(.*", "")
+            if ($LASTEXITCODE -ne 0) { throw "the default output was not set" }
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 prepare
+            if ($LASTEXITCODE -ne 0) { throw "the endpoints were not set to 48 kHz" }
+            # stops the job here when the driver did not take its registry values
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/windows-cable-check.ps1
+            if ($LASTEXITCODE -ne 0) { throw "the virtual cable does not pass sound unchanged; see the line before" }
           }
           New-Item -Force -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" | Out-Null
           New-ItemProperty -Force -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" -Name LetAppsAccessMicrophone -Value 1 -PropertyType DWord | Out-Null
@@ -577,6 +583,7 @@ jobs:
           elif [ "$RUNNER_OS" = Windows ]; then
             powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 prepare
             powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/windows-audio-state.ps1
+            powershell -NoProfile -Command 'Get-ItemProperty HKLM:/SOFTWARE/VB-Audio/Cable; Get-CimInstance Win32_PnPSignedDriver | Where-Object DeviceName -like "*VB-Audio*" | Format-List DeviceName, DriverVersion'
           else
             SwitchAudioSource -c -t output; SwitchAudioSource -c -t input
           fi

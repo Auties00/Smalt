@@ -13,10 +13,17 @@ $driverSha256 = "66fd0a4d9f4896ff41632b7e3d53892c085c4561f53e8ae8d0f0bc10eedd1cd
 $inf = "vbMmeCable64_win7.inf"
 $cat = "vbaudio_cable64_win7.cat"
 if ($TwoOutputs) {
+    if ($env:GITHUB_ACTIONS -ne "true") { throw "this machine must not be changed" }
     $driverUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip"
     $driverSha256 = "b950e39f01af1d04ea623c8f6d8eb9b6ea5c477c637295fabf20631c85116bfb"
     $inf = "vbMmeCable64_win10.inf"
     $cat = "vbaudio_cable64_win10.cat"
+    # what VB-Audio's own set-up writes and devcon does not: the driver reads its inner rate here, and without LoopBack
+    # the engine's loopback of its outputs records silence
+    New-Item -Force -Path "HKLM:\SOFTWARE\VB-Audio\Cable" | Out-Null
+    foreach ($value in @{ VBAudioCableWDM_SR = 48000; VBAudioCableWDM_Latency = 7168; VBAudioCableWDM_LoopBack = 1 }.GetEnumerator()) {
+        New-ItemProperty -Force -Path "HKLM:\SOFTWARE\VB-Audio\Cable" -Name $value.Key -Value $value.Value -PropertyType DWord | Out-Null
+    }
 }
 $devconUrl = "https://github.com/LABSN/sound-ci-helpers/raw/20a2b9bbd21fd005d8fe89933901506dba84ea4e/windows/devcon.exe"
 $devconSha256 = "97cff42f8c0fe4fbdf991273159516bf78090625a933c3983ebd6f62284e329a"

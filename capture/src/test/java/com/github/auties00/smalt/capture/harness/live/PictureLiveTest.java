@@ -22,6 +22,7 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -113,6 +114,8 @@ class PictureLiveTest {
     private static final class Watch {
         private int pictures;
         private int unreadable;
+        /** The number of the last picture without the window's time. */
+        private int lastUnreadable;
         private int backwards;
         private long oldest;
         private final List<Long> ages = new ArrayList<>();
@@ -140,7 +143,7 @@ class PictureLiveTest {
 
         @Override
         public String toString() {
-            return pictures + " pictures, " + unreadable + " not the window's, " + backwards + " backwards, nine of ten at most "
+            return pictures + " pictures, " + unreadable + " not the window's" + (unreadable == 0 ? "" : " (the last of them number " + lastUnreadable + ")") + ", " + backwards + " backwards, nine of ten at most "
                    + age() + " ms old, the oldest " + oldest + " ms, stamps off by " + stampDrift() + " ms, longest wait " + longestWait + " ms" + (ended ? ", ended" : "") + (failure == null ? "" : ", " + failure);
         }
     }
@@ -175,6 +178,7 @@ class PictureLiveTest {
             var time = ClockWindow.time(frame.picture());
             if (time < 0) {
                 watch.unreadable++;
+                watch.lastUnreadable = watch.pictures;
                 continue;
             }
             watch.colorError = Math.max(watch.colorError, ClockWindow.colorError(frame.picture()));
@@ -197,17 +201,34 @@ class PictureLiveTest {
     private record Moving(Way way, int rate) {
     }
 
-    /** Measures how late the screen of a hosted Mac is, which draws without a graphics card; elsewhere the limits stay. */
-    private static LateScreen late(ClockWindow window, CaseRun run) throws Exception {
+    /**
+     * Measures how late a hosted Mac shows a painting, which draws without a graphics card, with a capture that is not
+     * Smalt's; elsewhere the limits stay.
+     */
+    private static LateScreen late(ClockWindow window, int rate, CaseRun run) throws Exception {
         if (Platform.current() != Platform.MACOS || !"true".equals(System.getenv("GITHUB_ACTIONS"))) {
             return LateScreen.NONE;
         }
-        var shots = window.shots(60);
-        var late = LateScreen.of(shots);
-        run.measure("robot", shots.size() + " pictures, the middle one painted at least " + LateScreen.below(shots.stream()
-                .map(shot -> shot[0]).toList(), 0.5) + " and at most " + LateScreen.below(shots.stream().map(shot -> shot[1]).toList(), 0.5)
-                             + " ms before");
-        run.measure("limits-wider-by-ms", List.of(late.age(), late.drift()));
+        var command = new ArrayList<>(List.of("swift", SystemState.script("screen-age.swift").toString()));
+        Arrays.stream(window.where()).forEach(number -> command.add(Integer.toString(number)));
+        command.addAll(List.of(Integer.toString(rate), rate == RATE ? "4" : "8"));
+        var process = new ProcessBuilder(command).redirectErrorStream(true).start();
+        var said = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        process.waitFor();
+        var pictures = said.lines().filter(line -> line.startsWith("AGE ")).map(line -> line.split(" "))
+                .map(part -> new long[]{Long.parseLong(part[1]), Long.parseLong(part[2])}).toList();
+        // the first ones may have waited for the start
+        pictures = pictures.subList(Math.min(2, pictures.size()), pictures.size());
+        var late = LateScreen.of(pictures, 1_000 / rate, AGE_MILLIS, STAMP_MILLIS);
+        if (late == null) {
+            run.measure("outside", said.lines().filter(line -> !line.startsWith("AGE ")).limit(5).toList().toString());
+            throw Skip.now("env:late-screen-unproven", "no other capture tells how late this machine shows a painting: "
+                                                   + pictures.size() + " pictures");
+        }
+        var ages = pictures.stream().map(picture -> picture[1]).toList();
+        run.measure("outside", pictures.size() + " pictures, half at most " + LateScreen.below(ages, 0.5) + " ms old, nine of ten at most "
+                               + LateScreen.below(ages, 0.9) + " ms, the oldest " + LateScreen.below(ages, 1) + " ms");
+        run.measure("limits-wider-by-ms", List.of(late.age(), late.drift(), late.gap()));
         return late;
     }
 
@@ -228,9 +249,11 @@ class PictureLiveTest {
                     run.measure("api", Grabbers.name(session));
                 }
                 watch(session, rate == RATE ? 500 : 1_500);
-                var late = late(window, run);
+                var late = late(window, rate, run);
                 var oldest = AGE_MILLIS + late.age();
                 var drift = STAMP_MILLIS + late.drift();
+                // where the screen itself came later than a period, the last picture is repeated once before the next
+                var standstill = oldest + STARVED_MILLIS + (late.gap() > STARVED_MILLIS ? 1_000 / rate : 0);
                 // the pictures that waited meanwhile
                 watch(session, 200);
                 for (var attempt = 1; attempt <= 3; attempt++) {
@@ -241,7 +264,7 @@ class PictureLiveTest {
                         run.measure("seen" + suffix, seen.toString());
                         run.measure("longest-wait-ms" + suffix, starvation.millis());
                         var pace = seen.pictures >= 5 * rate * 9 / 10 && seen.pictures <= 5 * rate + 2;
-                        var kept = seen.age() <= oldest && seen.oldest <= oldest + STARVED_MILLIS
+                        var kept = seen.age() <= oldest && seen.oldest <= standstill
                                    && seen.stampDrift() <= drift && pace;
                         // only what the machine's own delay explains is tried again
                         if (starvation.millis() > STARVED_MILLIS && !kept && seen.age() <= oldest + starvation.millis()) {
@@ -260,7 +283,7 @@ class PictureLiveTest {
                         run.expect("rising", seen.backwards == 0, "pictures out of order: " + seen);
                         run.expect("fresh", seen.age() <= oldest, "pictures older than " + oldest + " ms: " + seen);
                         // one picture may wait as long as a machine that counts as fit makes a thread wait
-                        run.expect("no-standstill", seen.oldest <= oldest + STARVED_MILLIS, "the picture stood still: " + seen);
+                        run.expect("no-standstill", seen.oldest <= standstill, "the picture stood still: " + seen);
                         run.expect("stamps", seen.stampDrift() <= drift, "stamps and pictures drift apart: " + seen);
                         // a tenth of the ticks may fall out when the grab takes longer than its period
                         run.expect("pace", pace,
@@ -496,7 +519,9 @@ class PictureLiveTest {
     @TestFactory
     @DisplayName("the sound of a window comes with its picture")
     Stream<DynamicTest> sound() throws Exception {
-        return Check.of(PictureLiveTest.class).cases("sound", List.of(ways().getFirst()), (way, run) -> {
+        return Check.of(PictureLiveTest.class).cases("sound", Platform.current() == Platform.MACOS
+                // the screen's sound tells a stream without any from one that misses the window's
+                ? ways() : List.of(ways().getFirst()), (way, run) -> {
             var cable = LiveAudio.cable();
             var before = SystemState.read();
             LiveAudio.requireQuiet(before);

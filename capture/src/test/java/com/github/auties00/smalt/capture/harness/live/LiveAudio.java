@@ -5,6 +5,7 @@ import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.harness.meter.Noise;
 import com.github.auties00.smalt.capture.internal.Platform;
+import com.github.auties00.smalt.capture.internal.macos.TapTrace;
 import com.github.auties00.smalt.testkit.Skip;
 
 import java.io.IOException;
@@ -69,6 +70,9 @@ record LiveAudio(AudioDevice.Output output, AudioDevice.Input input) {
     /** Returns the cable, or skips the case without one. */
     static LiveAudio cable() throws CaptureException {
         requireLive();
+        if (Platform.current() == Platform.MACOS) {
+            TapTrace.on();
+        }
         var setting = Skip.setting("smalt.test.audioLoopback", "SMALT_TEST_AUDIO_LOOPBACK");
         var names = (setting.isBlank() && Platform.current() == Platform.WINDOWS ? "CABLE Input|CABLE Output" : setting).split("\\|");
         Skip.unlessDevice(names.length == 2, "audio-loopback", "no virtual cable: set SMALT_TEST_AUDIO_LOOPBACK");

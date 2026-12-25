@@ -1,6 +1,7 @@
 package com.github.auties00.smalt.capture.harness.live;
 
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
+import com.github.auties00.smalt.capture.audio.AudioDevice;
 import com.github.auties00.smalt.capture.audio.AudioDevices;
 import com.github.auties00.smalt.capture.audio.AudioShareMode;
 import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
@@ -72,9 +73,9 @@ class ContinuityLiveTest {
      * @param seed the seed of its sounds, less the number of the run: a device may still hold the end of the last case's
      * @param own whether this process plays the sound and is the second recorder too
      */
-    private record Path(int seed, Opening opening, int rate, int channels, boolean own) {
+    private record Path(int seed, Opening opening, int rate, int channels, boolean exclusive, boolean own) {
         Path(int seed, Opening opening, int rate, int channels) {
-            this(seed, opening, rate, channels, false);
+            this(seed, opening, rate, channels, false, false);
         }
     }
 
@@ -91,9 +92,9 @@ class ContinuityLiveTest {
                 new Case<>("input", "voice-format", new Path(110, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         AudioStreamOptions.builder().sampleRate(16_000).channels(1).build()), 16_000, 1)),
                 new Case<>("input", "exclusive", new Path(120, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
-                        options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2, alone)),
+                        options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2, true, alone)),
                 new Case<>("input", "own-sound", new Path(160, (cable, _, _) -> AudioDevices.openCapture(cable.input(), options().build()),
-                        LiveAudio.RATE, 2, true)),
+                        LiveAudio.RATE, 2, false, true)),
                 new Case<>("loopback", "device", new Path(130, (cable, _, _) -> AudioDevices.openLoopback(cable.output(),
                         options().build()), LiveAudio.RATE, 2)),
                 new Case<>("process-loopback", "include", new Path(140, (_, player, _) -> AudioDevices.openProcessLoopback(player,
@@ -109,6 +110,9 @@ class ContinuityLiveTest {
             var cable = LiveAudio.cable();
             var before = SystemState.read();
             LiveAudio.requireQuiet(before);
+            if (refused(run, cable.input(), path.exclusive, () -> path.opening.open(cable, ProcessHandle.current(), ProcessHandle.current()))) {
+                return;
+            }
             try {
                 repeated(run, attempt -> record(cable, path, run, attempt));
             } finally {
@@ -136,6 +140,24 @@ class ContinuityLiveTest {
                                            + RUNS + " runs");
     }
 
+    /** An opening that has to be refused. */
+    private interface Refused {
+        AutoCloseable open() throws CaptureException, InterruptedException;
+    }
+
+    /** Holds a device of a sound server of Linux to its documented refusal of the exclusive mode; others have one. */
+    private static boolean refused(CaseRun run, AudioDevice device, boolean exclusive, Refused opening) throws Exception {
+        if (!exclusive || !device.id().startsWith("pulse:")) {
+            return false;
+        }
+        try (var _ = opening.open()) {
+            run.expect("refused", false, "a sound server has no exclusive mode, and the session opens");
+        } catch (CaptureException refusal) {
+            run.expect("refused", refusal instanceof CaptureException.Unsupported, "another failure: " + refusal);
+        }
+        return true;
+    }
+
     private static Runnable record(LiveAudio cable, Path path, CaseRun run, int attempt) throws Exception {
         var seed = path.seed + attempt;
         var sound = LiveAudio.sound(seed, SECONDS + 5);
@@ -149,6 +171,7 @@ class ContinuityLiveTest {
             var idle = recording.idleMillis();
             var reference = second.recorded();
             var delay = starvation.millis();
+            recording.trace(run, "tap" + suffix(attempt));
             var own = path.rate == LiveAudio.RATE ? meter(sound).judge(heard) : resampled(sound, path.rate, heard);
             if (path.channels == 1 && own.count(Verdict.DAMAGED) > 0) {
                 // tells a recording of one channel from a damaged one
@@ -265,6 +288,7 @@ class ContinuityLiveTest {
                                 Thread.sleep(3_000);
                                 var own = recording.sound(0);
                                 var mixed = second.recorded();
+                                recording.trace(run, "tap" + suffix(attempt));
                                 var report = meter(heard).judge(own);
                                 // the second recorder hears both, each at 0.7 of the whole, and so tells how much there was
                                 var both = new ContinuityMeter(heard, LiveAudio.RATE, 0.6, 6).judge(mixed);
@@ -300,6 +324,9 @@ class ContinuityLiveTest {
             var cable = LiveAudio.cable();
             var before = SystemState.read();
             LiveAudio.requireQuiet(before);
+            if (refused(run, cable.output(), options.shareMode() == AudioShareMode.EXCLUSIVE, () -> AudioDevices.openPlayback(cable.output(), options))) {
+                return;
+            }
             try {
                 repeated(run, attempt -> play(cable, options, run, attempt));
             } finally {

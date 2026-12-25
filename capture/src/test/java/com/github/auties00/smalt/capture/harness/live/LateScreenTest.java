@@ -3,31 +3,32 @@ package com.github.auties00.smalt.capture.harness.live;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.function.IntUnaryOperator;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** Holds the allowance for late screens to what the pictures prove; it runs with the ordinary tests. */
+/** Holds the allowance for late screens to what another capture proves; it runs with the ordinary tests. */
 @DisplayName("Allowance for a late screen")
 class LateScreenTest {
-    private static LateScreen of(int count, long least, long most) {
-        return LateScreen.of(IntStream.range(0, count).mapToObj(_ -> new long[]{least, most}).toList());
+    private static LateScreen of(int count, IntUnaryOperator age) {
+        return LateScreen.of(IntStream.range(0, count).mapToObj(at -> new long[]{33L * at, age.applyAsInt(at)}).toList(), 33, 60, 66);
     }
 
     @Test
-    @DisplayName("grows by the proven delay only, and never by a slow picture-taker's own time")
+    @DisplayName("grows by what the other capture is late, and not at all where that keeps the limits")
     void proven() {
-        assertEquals(new LateScreen(47, 0), of(60, 90, 120));
-        assertEquals(LateScreen.NONE, of(60, 5, 400));
-        assertEquals(LateScreen.NONE, of(60, -20, 15));
-        assertEquals(LateScreen.NONE, of(5, 90, 120));
+        assertEquals(new LateScreen(50, 0, 0), of(60, _ -> 110));
+        assertEquals(LateScreen.NONE, of(60, _ -> 59));
+        assertEquals(new LateScreen(60, 34, 0), of(60, at -> at % 2 == 0 ? 20 : 120));
+        assertNull(of(5, _ -> 110));
     }
 
     @Test
     @DisplayName("never grows enough to hide a picture that waited half a second")
     void bounded() {
-        assertEquals(new LateScreen(100, 0), of(60, 990, 1_000));
-        var moving = LateScreen.of(IntStream.range(0, 60).mapToObj(shot -> new long[]{shot % 2 * 90, shot % 2 * 90 + 10}).toList());
-        assertEquals(37, moving.drift());
+        assertEquals(new LateScreen(100, 0, 0), of(60, _ -> 990));
+        assertEquals(new LateScreen(0, 100, 0), of(60, at -> at >= 56 ? 700 : 0));
     }
 }

@@ -133,13 +133,15 @@ class ContinuityMeterTest {
     @Test
     @DisplayName("a sound converted to another rate and back is found by its low tones, one at another speed is not")
     void convertedBack() {
-        var lower = Noise.resample(Noise.lowPass(SOUND, 0.44), RATE, 44_100);
-        var low = new ContinuityMeter(Noise.lowPass(SOUND, 0.3), RATE, 0.7, 3);
+        // two seconds: each block that is nowhere in the sound is looked for in all of it
+        var sound = Arrays.stream(SOUND).map(channel -> Arrays.copyOf(channel, 2 * RATE)).toArray(float[][]::new);
+        var lower = Noise.resample(Noise.lowPass(sound, 0.44), RATE, 44_100);
+        var low = new ContinuityMeter(Noise.lowPass(sound, 0.3), RATE, 0.7, 3);
         var back = Noise.lowPass(Noise.resample(lower, 44_100, RATE), 0.3);
         var found = low.aligned(back).judge(back);
         assertTrue(found.count(Verdict.RIGHT) >= back[0].length / 480 - 5, found.toString());
         // the frames of the lower rate taken for those of the higher one: the sound is a twelfth too fast
-        var fast = Noise.lowPass(lower, 0.3);
+        var fast = Arrays.stream(Noise.lowPass(lower, 0.3)).map(channel -> Arrays.copyOf(channel, RATE / 2)).toArray(float[][]::new);
         var wrong = low.aligned(fast).judge(fast);
         assertEquals(0, wrong.count(Verdict.RIGHT) + wrong.count(Verdict.LEVEL), wrong.toString());
     }

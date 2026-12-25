@@ -106,13 +106,20 @@ What the simulations take for granted is listed in `SimMac` and `SimWindows`, wi
 | `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job, under the same two conditions | ffmpeg, the kernel's own value of a control |
 
 After a change only frames that come from then on count, so that a session which delivers nothing any more fails. Sound
-that went through another rate is also looked for by its tones below 14 kHz.
+that went through another rate is also looked for by its tones below 14 kHz. PulseAudio moves the streams of the old
+default sink to the new one, so there the check moves its player back before it asks who hears it.
 
-A hosted Mac draws without a graphics card, and late. There, and only there, the limits for the age of a picture grow by
-the delay the JDK's `Robot` proves at the start of the case, by 100 ms at most (`LateScreen`); the report has both numbers.
+A hosted Mac draws without a graphics card, and late. There, and only there, `screen-age.swift` captures the same window
+with ScreenCaptureKit itself, and the limits for the age of a picture grow by what that capture is late, by 100 ms at most
+(`LateScreen`); without its pictures the case is skipped as unproven. The report has both numbers.
+
+In the call with voice processing the room is a program of its own that passes on what the loudspeaker plays, so the echo
+follows its sound. Between two virtual devices of macOS an echo that stays proves nothing, and the case is skipped as
+unproven with its numbers. The taps of macOS are traced: their callbacks and rebuilds are in the report.
 
 On CI the devices are set up for these checks first, all at 48 kHz: `change-linux.sh prepare`, `change-windows.ps1
-prepare`, and on Windows the newer VB-Audio driver, which has a second output.
+prepare`, and on Windows the newer VB-Audio driver, which has a second output and needs the registry values that its own
+set-up writes.
 
 Around each sound case the volumes, mutes, defaults and formats of all devices are read with the system's own tools and
 must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device
