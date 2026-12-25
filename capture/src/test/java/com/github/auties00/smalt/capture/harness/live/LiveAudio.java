@@ -113,6 +113,15 @@ record LiveAudio(AudioDevice.Output output, AudioDevice.Input input) {
                 + " play sound, which the recording would hold too");
     }
 
+    /** Returns the input a virtual output is heard on, or {@code null}: only the systems with two cables have a second one. */
+    static AudioDevice.Input heardOn(AudioDevice.Output output) throws CaptureException {
+        return switch (Platform.current()) {
+            case MACOS -> AudioDevices.inputs().stream().filter(input -> input.name().equals(output.name())).findFirst().orElse(null);
+            case LINUX -> AudioDevices.inputs().stream().filter(input -> input.id().equals(output.id() + ".monitor")).findFirst().orElse(null);
+            default -> null;
+        };
+    }
+
     /** Starts a player of the test sound, or skips the case where Java Sound has no such output. */
     SoundTool player(float[][] sound) throws IOException, InterruptedException {
         return SoundTool.player(output, sound, RATE);

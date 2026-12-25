@@ -74,6 +74,14 @@ final class Recording implements AutoCloseable {
         return frames;
     }
 
+    /** {@return the time of a frame by the stamp of its read, in microseconds} */
+    long micros(int frame) {
+        synchronized (reads) {
+            var read = reads.get(search(frame));
+            return read[1] + (frame - read[0]) * 1_000_000 / session.sampleRate();
+        }
+    }
+
     /** {@return whether a read reported the end} */
     boolean ended() {
         return ended;

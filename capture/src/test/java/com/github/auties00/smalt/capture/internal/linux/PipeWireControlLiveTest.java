@@ -26,10 +26,24 @@ class PipeWireControlLiveTest {
                     Skip.unlessDevice(PipeWire.graphAvailable(), "pipewire-camera", "libpipewire-0.3.so.0 is not installed");
                     try (var graph = PipeWireGraph.open(-1)) {
                         Skip.unlessDevice(graph != null && !graph.cameras().isEmpty(), "pipewire-camera", "no PipeWire camera");
+                        var posix = new Posix();
                         for (var node : graph.cameras()) {
                             var name = node.properties().getOrDefault("node.name", "camera " + node.id());
-                            ControlRules.takenOrRefused(run, name, PipeWireCameraControls.query(PipeWireCameraControls.of(graph, node),
-                                    node.properties(), graph.version()));
+                            var controls = PipeWireCameraControls.query(PipeWireCameraControls.of(graph, node), node.properties(), graph.version());
+                            // the kernel's own value: the daemon reports none for cameras with a control it cannot read
+                            var path = PipeWireCameraFormats.v4l2Path(node.properties());
+                            var fd = path == null ? -1 : posix.open(path, Posix.O_RDWR | Posix.O_CLOEXEC);
+                            if (fd < 0) {
+                                ControlRules.takenOrRefused(run, name, controls);
+                                continue;
+                            }
+                            try {
+                                var direct = V4l2Controls.query((V4l2Device) (request, argument) -> posix.ioctl(fd, request, argument));
+                                run.measure("controls " + path, controls.capabilities().size());
+                                ControlRules.takenOrRefused(run, path, controls, control -> direct.get(control).value());
+                            } finally {
+                                posix.close(fd);
+                            }
                         }
                     }
                 });

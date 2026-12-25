@@ -131,6 +131,20 @@ class ContinuityMeterTest {
     }
 
     @Test
+    @DisplayName("a sound converted to another rate and back is found by its low tones, one at another speed is not")
+    void convertedBack() {
+        var lower = Noise.resample(Noise.lowPass(SOUND, 0.44), RATE, 44_100);
+        var low = new ContinuityMeter(Noise.lowPass(SOUND, 0.3), RATE, 0.7, 3);
+        var back = Noise.lowPass(Noise.resample(lower, 44_100, RATE), 0.3);
+        var found = low.aligned(back).judge(back);
+        assertTrue(found.count(Verdict.RIGHT) >= back[0].length / 480 - 5, found.toString());
+        // the frames of the lower rate taken for those of the higher one: the sound is a twelfth too fast
+        var fast = Noise.lowPass(lower, 0.3);
+        var wrong = low.aligned(fast).judge(fast);
+        assertEquals(0, wrong.count(Verdict.RIGHT) + wrong.count(Verdict.LEVEL), wrong.toString());
+    }
+
+    @Test
     @DisplayName("a recording taken between the frames of the sound, at another rate, is right once aligned")
     void resampled() {
         var low = Noise.lowPass(SOUND, 0.12);
