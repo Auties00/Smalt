@@ -260,9 +260,11 @@ class ContinuityLiveTest {
                                     other.go();
                                 }
                                 Thread.sleep(3_000);
-                                var report = meter(heard).judge(recording.sound(0));
+                                var own = recording.sound(0);
+                                var mixed = second.recorded();
+                                var report = meter(heard).judge(own);
                                 // the second recorder hears both, each at 0.7 of the whole, and so tells how much there was
-                                var both = new ContinuityMeter(heard, LiveAudio.RATE, 0.6, 6).judge(second.recorded());
+                                var both = new ContinuityMeter(heard, LiveAudio.RATE, 0.6, 6).judge(mixed);
                                 run.measure("smalt" + suffix(attempt), report.toString());
                                 run.measure("java-sound" + suffix(attempt), both.toString());
                                 if (starvation.millis() > STARVED_MILLIS && !report.breaks().isEmpty()) {

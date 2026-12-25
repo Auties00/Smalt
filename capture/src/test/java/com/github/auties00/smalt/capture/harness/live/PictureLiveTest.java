@@ -247,6 +247,10 @@ class PictureLiveTest {
                         if (starvation.millis() > STARVED_MILLIS && !kept && seen.age() <= oldest + starvation.millis()) {
                             continue;
                         }
+                        if (!kept || seen.unreadable > 0) {
+                            // a locked or sleeping screen shows no window, and Windows then draws covered ones when it likes
+                            painted(run, window.where());
+                        }
                         run.expect("goes-on", seen.failure == null && !seen.ended, seen.toString());
                         run.expect("readable", seen.unreadable == 0, "pictures of something else: " + seen);
                         if (Platform.current() != Platform.MACOS) {
@@ -282,6 +286,9 @@ class PictureLiveTest {
                 run.expect("repeats", seen.pictures >= RATE && seen.failure == null && !seen.ended, seen.toString());
                 run.expect("new-stamps", Math.abs(seen.behind) <= STAMP_MILLIS, "the stamps of repeated pictures stay behind by "
                         + seen.behind + " ms");
+                if (seen.unreadable > 0) {
+                    painted(run, window.where());
+                }
                 run.expect("meter-sees-it", seen.oldest >= 1_500, "a window frozen for two seconds looks fresh: " + seen);
             }
         });
@@ -364,7 +371,14 @@ class PictureLiveTest {
         }
         var x = window[0] + region.x;
         var y = window[1] + ClockWindow.FIELD_Y + region.y;
-        var size = region.width + "x" + region.height;
+        var place = ClockWindow.place(desktop(run, x, y, region.width, region.height), region.width, region.x, region.y);
+        run.measure(name, List.of(place[0], place[1], place[2]));
+        Skip.unless(place[2] >= 990, "env:window-covered", "ffmpeg does not see the test window at its place either");
+    }
+
+    /** Has ffmpeg take one picture of a part of the desktop, in gray. */
+    private static byte[] desktop(CaseRun run, int x, int y, int width, int height) throws Exception {
+        var size = width + "x" + height;
         var source = Platform.current() == Platform.WINDOWS
                 ? List.of("-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + x, "-offset_y", "" + y,
                 "-video_size", size, "-i", "desktop")
@@ -373,10 +387,8 @@ class PictureLiveTest {
         var arguments = new ArrayList<>(List.of("-v", "error"));
         arguments.addAll(source);
         arguments.addAll(List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"));
-        var place = ClockWindow.place(Platform.current() == Platform.LINUX ? x11(arguments)
-                : run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new)), region.width, region.x, region.y);
-        run.measure(name, List.of(place[0], place[1], place[2]));
-        Skip.unless(place[2] >= 990, "env:window-covered", "ffmpeg does not see the test window at its place either");
+        return Platform.current() == Platform.LINUX ? x11(arguments)
+                : run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new));
     }
 
     /** Runs the system's ffmpeg: the pinned one of the other checks is built without x11grab. */
@@ -441,9 +453,7 @@ class PictureLiveTest {
                                 "minimized: " + minimized);
                         fixture.ask("RESTORE");
                     }
-                    if (Platform.current() == Platform.WINDOWS) {
-                        painted(run, fixture.where());
-                    }
+                    painted(run, fixture.where());
                     listed(run, fixture, fixture.find());
                     var back = watch(session, CHANGE_MILLIS);
                     run.measure("back", back.toString());
@@ -469,11 +479,12 @@ class PictureLiveTest {
 
     /** Has ffmpeg look at the window itself: a window that is not painted, or covered, says nothing of the library. */
     private static void painted(CaseRun run, int[] window) throws Exception {
+        if (Platform.current() == Platform.MACOS) {
+            return;
+        }
         var width = window[2] & ~1;
         var height = window[3] & ~1;
-        var luma = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + window[0],
-                "-offset_y", "" + window[1], "-video_size", width + "x" + height, "-i", "desktop", "-frames:v", "1",
-                "-f", "rawvideo", "-pix_fmt", "gray", "-");
+        var luma = desktop(run, window[0], window[1], width, height);
         var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
         for (var row = 0; row < height; row++) {
             System.arraycopy(luma, row * width, picture.y(), row * picture.yStride(), width);
