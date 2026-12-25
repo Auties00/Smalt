@@ -166,7 +166,9 @@ class ContinuityLiveTest {
              var recording = new Recording(path.opening.open(cable, player.handle(), second.handle()))) {
             second.go();
             player.go();
-            Thread.sleep(SECONDS * 1_000 + 500);
+            // the output of a busy server was seen to begin two seconds after its player
+            Thread.sleep(SECONDS * 1_000 + 2_000);
+            var overruns = recording.session().overruns();
             var heard = recording.sound(0);
             var idle = recording.idleMillis();
             var reference = second.recorded();
@@ -186,7 +188,7 @@ class ContinuityLiveTest {
             run.measure("smalt" + suffix(attempt), own.toString());
             run.measure("java-sound" + suffix(attempt), other.toString());
             run.measure("longest-wait-ms" + suffix(attempt), delay);
-            run.measure("overruns" + suffix(attempt), recording.session().overruns());
+            run.measure("overruns" + suffix(attempt), overruns);
             if (delay > STARVED_MILLIS && !own.breaks().isEmpty()) {
                 // a busy machine may lose sound, but the session has to tell
                 var untold = losses.stream().filter(gap -> !told(gap, recording, path.rate)).toList();
@@ -209,12 +211,26 @@ class ContinuityLiveTest {
                 var late = Math.max(0, other.first() < 0 ? 0 : (other.first() + other.lag()) * path.rate / LiveAudio.RATE);
                 run.expect("from-start", own.first() >= 0 && own.first() + own.lag() <= late + 2 * path.rate / 100,
                         "the start of the sound is missing: frame " + (own.first() + own.lag()) + " came first");
-                // the player has played for half a second more than this, and its device starts within that
-                run.expect("to-end", own.last() + own.lag() >= (long) SECONDS * path.rate && idle <= 200,
-                        "the sound ends at its frame " + (own.last() + own.lag()) + ", and the last read was " + idle + " ms ago");
+                var heardLast = other.last() < 0 ? -1 : other.last() + other.lag();
+                run.expect("to-end", toEnd(own.last() + own.lag(), path.rate, heardLast) && idle <= 200,
+                        "the sound ends at its frame " + (own.last() + own.lag()) + " of " + path.rate + " Hz, the second recorder's at "
+                                + heardLast + " of " + LiveAudio.RATE + ", and the last read was " + idle + " ms ago");
                 run.expect("no-loss", losses.isEmpty(), "lost or repeated by the session alone, on a machine that kept up: " + losses);
             };
         }
+    }
+
+    /**
+     * Returns whether a recording has the sound to its end: the seconds judged, or, where the player began late, as much as
+     * the second recorder heard. That one is asked a moment later, and each has up to a tenth of a second under way.
+     *
+     * @param end the frame after the last one heard
+     * @param rate the rate of the recording
+     * @param other the same of the second recorder, at {@link LiveAudio#RATE}, or -1 if it heard nothing
+     */
+    static boolean toEnd(long end, int rate, long other) {
+        var whole = (long) SECONDS * rate;
+        return end >= (other < 0 ? whole : Math.min(whole, other * rate / LiveAudio.RATE - rate / 4));
     }
 
     private static String suffix(int attempt) {
