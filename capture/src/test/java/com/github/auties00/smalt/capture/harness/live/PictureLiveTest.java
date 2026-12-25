@@ -1,0 +1,504 @@
+package com.github.auties00.smalt.capture.harness.live;
+
+import com.github.auties00.smalt.capture.CaptureDevice;
+import com.github.auties00.smalt.capture.ScreenCaptureOptions;
+import com.github.auties00.smalt.capture.VideoCaptureSession;
+import com.github.auties00.smalt.capture.VideoDevices;
+import com.github.auties00.smalt.capture.audio.AudioStreamOptions;
+import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.Platform;
+import com.github.auties00.smalt.capture.internal.windows.Grabbers;
+import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.image.ColorInfo;
+import com.github.auties00.smalt.image.YuvPicture;
+import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Skip;
+import com.github.auties00.smalt.testkit.harness.Case;
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+import com.github.auties00.smalt.testkit.harness.Check;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.TestFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.stream.Stream;
+
+/**
+ * Captures a window that paints the time, with every way of the system to capture it, while it moves, changes its size,
+ * is minimized and closed; compares its sound with its picture; and holds a region to the pixel.
+ */
+@Tag("harness")
+@Tag("harness-live")
+@DisplayName("Moving pictures")
+class PictureLiveTest {
+    private static final int RATE = 30;
+
+    /**
+     * The oldest a picture may be when it is read, in milliseconds, whatever the rate of the capture, since a reader gets
+     * the newest picture (README, slow readers): the ten between two paintings, two refreshes at 60 Hz until the
+     * compositor shows one, and one more for its conversion and the thread that hands it over.
+     */
+    private static final long AGE_MILLIS = 10 + 3 * 1_000 / 60;
+
+    /** How far a stamp may move against the time in its picture: the compositor's two refreshes, and a repeated picture. */
+    private static final long STAMP_MILLIS = 2 * 1_000 / 60 + 1_000 / RATE;
+
+    /** The longest wait of a thread on a machine fit to judge the age of pictures: a period of the capture. */
+    private static final long STARVED_MILLIS = 1_000 / RATE;
+
+    /** How long a session may take to go on after a change of the window, in milliseconds. */
+    private static final long CHANGE_MILLIS = 1_000;
+
+    /**
+     * How far the sound may be ahead of the picture and behind it, in milliseconds: the distances from which on viewers
+     * notice them (ITU-R BT.1359-1, 45 and 125).
+     */
+    private static final int SOUND_AHEAD_MILLIS = 45;
+
+    private static final int SOUND_BEHIND_MILLIS = 125;
+
+    /**
+     * How well the test window knows when its own sound plays and its picture shows, in milliseconds: Java Sound tells its
+     * place in steps of 10, the window paints every 10, and the screen shows it at its next refresh.
+     */
+    private static final int WINDOW_MILLIS = 10 + 10 + 1_000 / 60;
+
+    /** A way to capture the test window. */
+    private interface Way {
+        VideoCaptureSession open(CaptureDevice.Window window, ScreenCaptureOptions.Builder options)
+                throws CaptureException, InterruptedException;
+    }
+
+    private static List<Case<Way>> ways() {
+        var ways = new ArrayList<Case<Way>>();
+        ways.add(new Case<>("window", "default", (window, options) -> VideoDevices.openCapture(window, options.build())));
+        ways.add(new Case<>("screen", "default", (window, options) -> VideoDevices.openCapture(screen(window),
+                options.region(place(window)[0], place(window)[1], window.width(), window.height()).build())));
+        if (Platform.current() == Platform.WINDOWS) {
+            ways.add(new Case<>("window", "print-window", (window, options) -> Grabbers.print(window, options.build())));
+            ways.add(new Case<>("screen", "gdi", (window, options) -> Grabbers.gdi(screen(window),
+                    options.region(place(window)[0], place(window)[1], window.width(), window.height()).build())));
+        }
+        return ways;
+    }
+
+    private static CaptureDevice.Screen screen(CaptureDevice.Window window) throws CaptureException {
+        return VideoDevices.screens().stream().filter(screen -> window.x() >= screen.x() && window.y() >= screen.y()
+                && window.x() < screen.x() + screen.width() && window.y() < screen.y() + screen.height()).findFirst().orElseThrow();
+    }
+
+    /** Returns the place of a window on its screen. */
+    private static int[] place(CaptureDevice.Window window) throws CaptureException {
+        var screen = screen(window);
+        return new int[]{window.x() - screen.x(), window.y() - screen.y()};
+    }
+
+    private static ClockWindow window() throws Exception {
+        LiveAudio.requireLive();
+        Skip.unlessDevice(!VideoDevices.screens().isEmpty(), "window", "no display to show a window on");
+        // a corner of the primary screen, off the middle where somebody works, with room for the larger size
+        var screen = VideoDevices.primaryScreen().orElseThrow();
+        return ClockWindow.show(screen.x() + screen.width() - ClockWindow.LARGE_WIDTH - 40, screen.y() + 60);
+    }
+
+    /** What the pictures of a session showed for a while. */
+    private static final class Watch {
+        private int pictures;
+        private int unreadable;
+        private int backwards;
+        private long oldest;
+        private final List<Long> ages = new ArrayList<>();
+        private final List<Long> offsets = new ArrayList<>();
+        private long latest = -1;
+        /** When the first picture came that was painted after the watch began, in milliseconds from then. */
+        private long firstNew = -1;
+        private int colorError;
+        /** How far the stamps went less far than the time between the first and the last read, in milliseconds. */
+        private long behind;
+        private boolean ended;
+        private String failure;
+
+        /** Returns the value a share of a list stays below. */
+        private static long below(List<Long> values, double share) {
+            return values.isEmpty() ? 0 : values.stream().sorted().skip((long) (share * (values.size() - 1))).findFirst().orElseThrow();
+        }
+
+        /** {@return the age nine of ten pictures stay below, which a single slow one does not move} */
+        private long age() {
+            return below(ages, 0.9);
+        }
+
+        /** {@return how far the stamps moved against the painted times, but for a tenth of the pictures} */
+        private long stampDrift() {
+            return below(offsets, 0.95) - below(offsets, 0.05);
+        }
+
+        @Override
+        public String toString() {
+            return pictures + " pictures, " + unreadable + " not the window's, " + backwards + " backwards, nine of ten at most "
+                   + age() + " ms old, the oldest " + oldest + " ms, stamps off by " + stampDrift() + " ms" + (ended ? ", ended" : "") + (failure == null ? "" : ", " + failure);
+        }
+    }
+
+    /** Reads a session for a while. */
+    private static Watch watch(VideoCaptureSession session, long millis) throws InterruptedException {
+        var watch = new Watch();
+        var start = System.nanoTime();
+        var firstNanos = 0L;
+        var firstStamp = 0L;
+        while (System.nanoTime() - start < millis * 1_000_000) {
+            VideoCaptureSession.Frame frame;
+            try {
+                frame = session.read();
+            } catch (CaptureException failure) {
+                watch.failure = failure.toString();
+                return watch;
+            }
+            var now = System.nanoTime();
+            if (frame == null) {
+                watch.ended = true;
+                return watch;
+            }
+            if (watch.pictures++ == 0) {
+                firstNanos = now;
+                firstStamp = frame.timestampMicros();
+            }
+            watch.behind = (now - firstNanos) / 1_000_000 - (frame.timestampMicros() - firstStamp) / 1_000;
+            var time = ClockWindow.time(frame.picture());
+            if (time < 0) {
+                watch.unreadable++;
+                continue;
+            }
+            watch.colorError = Math.max(watch.colorError, ClockWindow.colorError(frame.picture()));
+            var age = ClockWindow.age(time, now);
+            if (watch.firstNew < 0 && age <= (now - start) / 1_000_000) {
+                watch.firstNew = (now - start) / 1_000_000;
+            }
+            // the painted time counts modulo four hours: a step of more than half of that is one back
+            if (watch.latest >= 0 && (time - watch.latest & 0xFFFFFF) > 0x7FFFFF) {
+                watch.backwards++;
+            }
+            watch.latest = time;
+            watch.oldest = Math.max(watch.oldest, age);
+            watch.ages.add(age);
+            watch.offsets.add(frame.timestampMicros() / 1_000 - time);
+        }
+        return watch;
+    }
+
+    private record Moving(Way way, int rate) {
+    }
+
+    @TestFactory
+    @DisplayName("every picture shows the time it was taken, none is old, and the stamps keep pace")
+    Stream<DynamicTest> moving() throws Exception {
+        var cases = new ArrayList<Case<Moving>>();
+        for (var way : ways()) {
+            // two pictures a second leave the system time to queue older ones
+            for (var rate : new int[]{RATE, 2}) {
+                cases.add(new Case<>(way.format(), way.name() + "-" + rate + "fps", new Moving(way.input(), rate)));
+            }
+        }
+        return Check.of(PictureLiveTest.class).cases("moving", cases, (moving, run) -> {
+            var rate = moving.rate;
+            try (var window = window(); var session = moving.way.open(window.find(), ScreenCaptureOptions.builder().frameRate(rate).cursor(false))) {
+                if (Platform.current() == Platform.WINDOWS) {
+                    run.measure("api", Grabbers.name(session));
+                }
+                watch(session, rate == RATE ? 500 : 1_500);
+                for (var attempt = 1; attempt <= 3; attempt++) {
+                    // the work of a picture of the window, on a thread as the session's is
+                    try (var starvation = new Starvation(Thread.NORM_PRIORITY, 4 * ClockWindow.WIDTH * ClockWindow.HEIGHT)) {
+                        var seen = watch(session, 5_000);
+                        var suffix = attempt == 1 ? "" : "." + attempt;
+                        run.measure("seen" + suffix, seen.toString());
+                        run.measure("longest-wait-ms" + suffix, starvation.millis());
+                        var pace = seen.pictures >= 5 * rate * 9 / 10 && seen.pictures <= 5 * rate + 2;
+                        var kept = seen.age() <= AGE_MILLIS && seen.oldest <= AGE_MILLIS + STARVED_MILLIS
+                                   && seen.stampDrift() <= STAMP_MILLIS && pace;
+                        // only what the machine's own delay explains is tried again
+                        if (starvation.millis() > STARVED_MILLIS && !kept && seen.age() <= AGE_MILLIS + starvation.millis()) {
+                            continue;
+                        }
+                        run.expect("goes-on", seen.failure == null && !seen.ended, seen.toString());
+                        run.expect("readable", seen.unreadable == 0, "pictures of something else: " + seen);
+                        if (Platform.current() != Platform.MACOS) {
+                            // macOS converts to the colors of the display; elsewhere three steps are the rounding of 8 bits twice
+                            run.expect("colors", seen.colorError <= 3, "the colored patches are off by " + seen.colorError);
+                        }
+                        run.expect("rising", seen.backwards == 0, "pictures out of order: " + seen);
+                        run.expect("fresh", seen.age() <= AGE_MILLIS, "pictures older than " + AGE_MILLIS + " ms: " + seen);
+                        // one picture may wait as long as a machine that counts as fit makes a thread wait
+                        run.expect("no-standstill", seen.oldest <= AGE_MILLIS + STARVED_MILLIS, "the picture stood still: " + seen);
+                        run.expect("stamps", seen.stampDrift() <= STAMP_MILLIS, "stamps and pictures drift apart: " + seen);
+                        // a tenth of the ticks may fall out when the grab takes longer than its period
+                        run.expect("pace", pace,
+                                "not " + rate + " pictures a second: " + seen);
+                        return;
+                    }
+                }
+                throw Skip.now("env:starved", "this machine held threads for longer than " + STARVED_MILLIS + " ms in every run");
+            }
+        });
+    }
+
+    @TestFactory
+    @DisplayName("a frozen window gives the last picture again and again, with new stamps")
+    Stream<DynamicTest> frozen() throws Exception {
+        // the control of this meter: its own measure has to see a picture that stands still
+        return Check.of(PictureLiveTest.class).cases("frozen", ways(), (way, run) -> {
+            try (var window = window(); var session = way.open(window.find(), ScreenCaptureOptions.builder().frameRate(RATE).cursor(false))) {
+                watch(session, 500);
+                window.ask("FREEZE");
+                var seen = watch(session, 2_000);
+                run.measure("seen", seen.toString());
+                run.expect("repeats", seen.pictures >= RATE && seen.failure == null && !seen.ended, seen.toString());
+                run.expect("new-stamps", Math.abs(seen.behind) <= STAMP_MILLIS, "the stamps of repeated pictures stay behind by "
+                        + seen.behind + " ms");
+                run.expect("meter-sees-it", seen.oldest >= 1_500, "a window frozen for two seconds looks fresh: " + seen);
+            }
+        });
+    }
+
+    private record Region(Way way, boolean screen, int x, int y, int width, int height) {
+    }
+
+    @TestFactory
+    @DisplayName("a region is that part of the source, to the pixel")
+    Stream<DynamicTest> regions() throws Exception {
+        var cases = new ArrayList<Case<Region>>();
+        for (var way : ways()) {
+            for (var region : new int[][]{{0, 0, 64, 48}, {13, 7, 64, 48}, {130, 45, 66, 50}}) {
+                cases.add(new Case<>(way.format(), way.name() + "-" + region[0] + "-" + region[1],
+                        new Region(way.input(), way.format().equals("screen"), region[0], region[1], region[2], region[3])));
+            }
+        }
+        return Check.of(PictureLiveTest.class).cases("region", cases, (region, run) -> {
+            try (var fixture = window()) {
+                var window = fixture.find();
+                // a screen is asked for a part of itself, at the place of the part of the window
+                listed(run, fixture, window);
+                var part = new CaptureDevice.Window(window.id(), window.name(), window.application(), window.x() + region.x,
+                        window.y() + ClockWindow.FIELD_Y + region.y, region.width, region.height);
+                var options = ScreenCaptureOptions.builder().frameRate(RATE).cursor(false)
+                        .region(region.x, ClockWindow.FIELD_Y + region.y, region.width, region.height);
+                try (var session = region.way.open(region.screen ? part : window, options)) {
+                    session.read();
+                    var frame = session.read();
+                    var place = ClockWindow.place(ClockWindow.luma(frame.picture()), region.width, region.x, region.y);
+                    run.measure("place", List.of(place[0], place[1], place[2]));
+                    outside(run, fixture.where(), region);
+                    run.expect("size", session.width() == region.width && session.height() == region.height,
+                            session.width() + "x" + session.height());
+                    run.expect("place", place[0] == 0 && place[1] == 0 && place[2] >= 990, "off by " + place[0] + ", " + place[1]
+                            + ", " + place[2] + " of 1000 pixels fit");
+                }
+            }
+        });
+    }
+
+    /** Holds the listed place and size of the window to its own word. */
+    private static void listed(CaseRun run, ClockWindow fixture, CaptureDevice.Window window) throws Exception {
+        if (Platform.current() != Platform.MACOS) {
+            // macOS lists the sizes in pixels and the places in points
+            var own = List.of(fixture.where()[0], fixture.where()[1], fixture.where()[2], fixture.where()[3]);
+            var place = List.of(window.x(), window.y(), window.width(), window.height());
+            run.expect("listed", place.equals(own), "listed at " + place + ", the window says " + own);
+        }
+    }
+
+    /** Asks ffmpeg for the same part of the desktop, which tells whether the window is where it should be, uncovered. */
+    private static void outside(CaseRun run, int[] window, Region region) throws Exception {
+        if (Platform.current() == Platform.MACOS) {
+            // ffmpeg would capture the whole screen there, and needs a permission of its own
+            return;
+        }
+        var x = window[0] + region.x;
+        var y = window[1] + ClockWindow.FIELD_Y + region.y;
+        var size = region.width + "x" + region.height;
+        var source = Platform.current() == Platform.WINDOWS
+                ? List.of("-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + x, "-offset_y", "" + y,
+                "-video_size", size, "-i", "desktop")
+                : List.of("-f", "x11grab", "-draw_mouse", "0", "-video_size", size, "-i",
+                System.getenv("DISPLAY") + "+" + x + "," + y);
+        var arguments = new ArrayList<>(List.of("-v", "error"));
+        arguments.addAll(source);
+        arguments.addAll(List.of("-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "gray", "-"));
+        var place = ClockWindow.place(run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new)), region.width, region.x, region.y);
+        run.measure("ffmpeg", List.of(place[0], place[1], place[2]));
+        Skip.unless(place[2] >= 990, "env:window-covered", "ffmpeg does not see the test window at its place either");
+    }
+
+    private record Change(Way way, String command) {
+    }
+
+    @TestFactory
+    @DisplayName("a window that moves, changes its size or comes back is followed, and one that closes ends the session")
+    Stream<DynamicTest> changes() throws Exception {
+        var cases = new ArrayList<Case<Change>>();
+        for (var way : ways()) {
+            if (way.format().equals("window")) {
+                for (var command : List.of("MOVE", "SIZE", "MINIMIZE", "DISPOSE", "KILL")) {
+                    cases.add(new Case<>("window", way.name() + "-" + command.toLowerCase(java.util.Locale.ROOT),
+                            new Change(way.input(), command)));
+                }
+            }
+        }
+        return Check.of(PictureLiveTest.class).cases("change", cases, (change, run) -> {
+            try (var fixture = window()) {
+                var window = fixture.find();
+                try (var session = change.way.open(window, ScreenCaptureOptions.builder().frameRate(RATE).cursor(false))) {
+                    watch(session, 500);
+                    switch (change.command) {
+                        case "MOVE" -> fixture.ask("MOVE " + (window.x() - 150) + " " + (window.y() + 90));
+                        // larger and of another shape: later sizes are rescaled to the size at the opening
+                        case "SIZE" -> fixture.ask("SIZE " + ClockWindow.LARGE_WIDTH + " 260");
+                        case "KILL" -> fixture.kill();
+                        default -> fixture.ask(change.command);
+                    }
+                    if (change.command.equals("DISPOSE") || change.command.equals("KILL")) {
+                        var seen = watch(session, CHANGE_MILLIS + 4_000);
+                        run.measure("seen", seen.toString());
+                        run.expect("ends", seen.ended && seen.failure == null && seen.pictures <= CHANGE_MILLIS * RATE / 1_000,
+                                "a closed window does not end the session within " + CHANGE_MILLIS + " ms: " + seen);
+                        return;
+                    }
+                    if (change.command.equals("MINIMIZE")) {
+                        // the grabbers document that a minimized window repeats its last picture
+                        var minimized = watch(session, 1_500);
+                        run.measure("minimized", minimized.toString());
+                        run.expect("repeats", minimized.failure == null && !minimized.ended && minimized.pictures >= RATE,
+                                "minimized: " + minimized);
+                        fixture.ask("RESTORE");
+                    }
+                    if (Platform.current() == Platform.WINDOWS) {
+                        painted(run, fixture.where());
+                    }
+                    listed(run, fixture, fixture.find());
+                    var back = watch(session, CHANGE_MILLIS);
+                    run.measure("back", back.toString());
+                    run.expect("follows", back.firstNew >= 0, "nothing the window painted since within " + CHANGE_MILLIS + " ms: " + back);
+                    long wait;
+                    Watch seen;
+                    try (var starvation = new Starvation()) {
+                        seen = watch(session, 2_000);
+                        wait = starvation.millis();
+                    }
+                    run.measure("seen", seen.toString());
+                    run.measure("longest-wait-ms", wait);
+                    run.expect("goes-on", seen.failure == null && !seen.ended && seen.unreadable == 0 && seen.backwards == 0,
+                            seen.toString());
+                    // here only the change is judged; the moving cases hold the age of the pictures to its limit
+                    run.expect("fresh", seen.oldest <= CHANGE_MILLIS + wait, "old pictures: " + seen);
+                    run.expect("size", session.width() == window.width() && session.height() == window.height(),
+                            "the size changed: " + session.width() + "x" + session.height());
+                }
+            }
+        });
+    }
+
+    /** Has ffmpeg look at the window itself: a window that is not painted, or covered, says nothing of the library. */
+    private static void painted(CaseRun run, int[] window) throws Exception {
+        var width = window[2] & ~1;
+        var height = window[3] & ~1;
+        var luma = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-f", "gdigrab", "-draw_mouse", "0", "-offset_x", "" + window[0],
+                "-offset_y", "" + window[1], "-video_size", width + "x" + height, "-i", "desktop", "-frames:v", "1",
+                "-f", "rawvideo", "-pix_fmt", "gray", "-");
+        var picture = YuvPicture.allocate(width, height, ChromaFormat.YUV420, false, ColorInfo.BT601_LIMITED);
+        for (var row = 0; row < height; row++) {
+            System.arraycopy(luma, row * width, picture.y(), row * picture.yStride(), width);
+        }
+        run.measure("ffmpeg", ClockWindow.time(picture) >= 0 ? "reads the window" : "does not read the window");
+        Skip.unless(ClockWindow.time(picture) >= 0, "env:window-covered", "ffmpeg does not see the test window either");
+    }
+
+    @TestFactory
+    @DisplayName("the sound of a window comes with its picture")
+    Stream<DynamicTest> sound() throws Exception {
+        return Check.of(PictureLiveTest.class).cases("sound", List.of(ways().getFirst()), (way, run) -> {
+            var cable = LiveAudio.cable();
+            var before = SystemState.read();
+            LiveAudio.requireQuiet(before);
+            try (var fixture = window()) {
+                fixture.ask("BEEP " + SoundTool.javaName(cable.output()));
+                var window = fixture.find();
+                var options = ScreenCaptureOptions.builder().frameRate(RATE).cursor(false).capturesAudio(true)
+                        .audioOptions(AudioStreamOptions.builder().sampleRate(LiveAudio.RATE).channels(2).build());
+                try (var session = way.open(window, options); var starvation = new Starvation()) {
+                    var bursts = new ArrayList<Long>();
+                    var sound = session.audio().orElseThrow();
+                    var listener = Thread.ofPlatform().daemon().start(() -> listen(sound, bursts));
+                    var flashes = new ArrayList<Long>();
+                    var lit = true;
+                    for (var picture = 0; picture < 8 * RATE; picture++) {
+                        var frame = session.read();
+                        var flash = ClockWindow.flash(frame.picture());
+                        if (flash && !lit) {
+                            flashes.add(frame.timestampMicros());
+                        }
+                        lit = flash;
+                    }
+                    sound.close();
+                    listener.join(2_000);
+                    var shift = shift(flashes, bursts);
+                    run.measure("sound-after-picture-ms", shift);
+                    run.measure("longest-wait-ms", starvation.millis());
+                    run.expect("pairs", flashes.size() >= 5 && shift != Long.MIN_VALUE, "no one distance fits the flashes at "
+                            + flashes + " and the bursts at " + bursts);
+                    run.expect("together", shift >= -SOUND_AHEAD_MILLIS - WINDOW_MILLIS && shift <= SOUND_BEHIND_MILLIS + WINDOW_MILLIS,
+                            "the sound is " + shift + " ms after the picture");
+                }
+            } finally {
+                SystemState.unchanged(run, before);
+            }
+        });
+    }
+
+    /**
+     * Returns the one distance in milliseconds at which nearly all flashes have a burst, or {@link Long#MIN_VALUE}: the
+     * pauses differ, so that a wrong burst fits a flash by chance but not several.
+     */
+    private static long shift(List<Long> flashes, List<Long> bursts) {
+        var best = Long.MIN_VALUE;
+        var most = 0;
+        for (var flash : flashes) {
+            for (var burst : bursts) {
+                var tried = burst - flash;
+                // a picture comes every thirtieth of a second, so the distances differ by as much
+                var fits = flashes.stream().map(at -> bursts.stream().map(other -> other - at - tried)
+                        .filter(rest -> Math.abs(rest) <= 1_000_000 / RATE).findFirst()).flatMap(java.util.Optional::stream).toList();
+                if (fits.size() > most) {
+                    most = fits.size();
+                    best = (tried + fits.stream().sorted().skip(fits.size() / 2).findFirst().orElseThrow()) / 1_000;
+                }
+            }
+        }
+        // the first and the last flash may have their burst outside the recording
+        return most >= flashes.size() - 2 && most >= 4 ? best : Long.MIN_VALUE;
+    }
+
+    /** Notes the time of the first frame of each burst. */
+    private static void listen(com.github.auties00.smalt.capture.audio.AudioCaptureSession sound, List<Long> bursts) {
+        var part = new float[sound.periodFrames() * sound.channels()];
+        var quiet = 0;
+        try {
+            for (var count = sound.read(part, 0, sound.periodFrames()); count > 0; count = sound.read(part, 0, sound.periodFrames())) {
+                for (var frame = 0; frame < count; frame++) {
+                    if (Math.abs(part[frame * sound.channels()]) < 1e-3) {
+                        quiet++;
+                    } else {
+                        // the noise crosses zero now and then, but not for a hundredth of a second
+                        if (quiet > LiveAudio.RATE / 100) {
+                            bursts.add(sound.timestampMicros() + frame * 1_000_000L / sound.sampleRate());
+                        }
+                        quiet = 0;
+                    }
+                }
+            }
+        } catch (CaptureException | InterruptedException stopped) {
+            // the case counts the bursts
+        }
+    }
+}
