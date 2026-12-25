@@ -36,6 +36,10 @@ namespace SmaltCable {
         for (int f = 0; f < frames; f++, seen++) { if (seen < rate / 2) continue; count++; if ((flags & 2) != 0) continue; Marshal.Copy(IntPtr.Add(data, f * channels * 4), one, 0, 1); energy += (double) one[0] * one[0]; }
         capture.ReleaseBuffer(frames); }
       client.Stop(); Marshal.FreeCoTaskMem(format); return count == 0 ? -200 : 10 * Math.Log10(energy / count + 1e-20); }
+    static double Heard(string end, string id, bool loopback) {
+      try { return Record(id, loopback); }
+      catch (UnauthorizedAccessException) { throw new Exception("CABLE CHECK: Windows denies " + end + " of the cable: the policy LetAppsAccessMicrophone has to be written first"); }
+      catch (Exception e) { throw new Exception("CABLE CHECK: " + end + " of the cable does not open: " + e.Message, e); } }
     public static double[] Levels(string output, string input) {
       var wave = new MemoryStream(); var writer = new BinaryWriter(wave); int frames = 48000 * 6;
       writer.Write(new[] {'R','I','F','F'}); writer.Write(36 + frames * 4); writer.Write(new[] {'W','A','V','E','f','m','t',' '}); writer.Write(16);
@@ -43,7 +47,7 @@ namespace SmaltCable {
       writer.Write(new[] {'d','a','t','a'}); writer.Write(frames * 4);
       for (int f = 0; f < frames; f++) { var sample = (short) (3277 * Math.Sin(2 * Math.PI * 15000 * f / 48000.0)); writer.Write(sample); writer.Write(sample); }
       writer.Flush(); wave.Position = 0;
-      using (var player = new SoundPlayer(wave)) { player.Play(); Thread.Sleep(500); try { return new[] { Record(output, true), Record(input, false) }; } finally { player.Stop(); } } }
+      using (var player = new SoundPlayer(wave)) { player.Play(); Thread.Sleep(500); try { return new[] { Heard("the loopback", output, true), Heard("the input", input, false) }; } finally { player.Stop(); } } }
   }
 }
 '@

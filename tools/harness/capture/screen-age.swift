@@ -1,5 +1,6 @@
 // How late a hosted Mac shows what is painted, seen without Smalt: captures the display with ScreenCaptureKit itself and
-// prints for each new picture how old the time painted in the test window is when the picture arrives, in milliseconds.
+// prints for each new picture when it arrives, how old the time painted in the test window is then, and how old it is by
+// the picture's own stamp, in milliseconds.
 // screen-age.swift <x> <y> <width> <height> <pictures a second> <seconds>
 import CoreMedia
 import CoreVideo
@@ -25,7 +26,10 @@ final class Reader: NSObject, SCStreamOutput {
         }
         // the clock of the JVM's System.nanoTime
         let now = Int(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1_000_000)
-        print("AGE \(now) \((now - time) & 0xFFFFFF)")
+        // the stamp is on that clock too
+        let stamp = Int(CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sample)) * 1_000)
+        // a stamp may lie a little before the painting
+        print("AGE \(now) \((now - time) & 0xFFFFFF) \(((stamp - time + 0x800000) & 0xFFFFFF) - 0x800000)")
     }
 }
 

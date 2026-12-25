@@ -3,10 +3,21 @@
 # Microsoft's devcon tool are downloaded and pinned by SHA-256 (VB-CABLE is donationware: it is downloaded at CI
 # time, never committed). The method is the one of LABSN/sound-ci-helpers and Mozilla cubeb's CI.
 # -TwoOutputs installs the newer pack, whose driver has a second render endpoint, "CABLE In 16ch", for the live checks
-# of the harness; its inf and catalog are those of Windows 10.
-param([switch] $TwoOutputs)
+# of the harness; its inf and catalog are those of Windows 10. -Remove takes the driver installed before away again, with
+# its package, so that the other pack can follow.
+param([switch] $TwoOutputs, [switch] $Remove)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2.0
+
+if ($Remove) {
+    if ($env:GITHUB_ACTIONS -ne "true") { throw "this machine must not be changed" }
+    $packages = @(Get-CimInstance Win32_PnPSignedDriver | Where-Object { $_.HardWareID -eq "VBAudioVACWDM" } | ForEach-Object { $_.InfName } | Sort-Object -Unique)
+    & (Join-Path $env:RUNNER_TEMP "vbcable\devcon.exe") remove "VBAudioVACWDM"
+    foreach ($package in $packages) { & pnputil.exe /delete-driver $package /uninstall /force }
+    Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP "vbcable")
+    $global:LASTEXITCODE = 0
+    return
+}
 
 $driverUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip"
 $driverSha256 = "66fd0a4d9f4896ff41632b7e3d53892c085c4561f53e8ae8d0f0bc10eedd1cdd"

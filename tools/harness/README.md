@@ -110,16 +110,19 @@ that went through another rate is also looked for by its tones below 14 kHz. Pul
 default sink to the new one, so there the check moves its player back before it asks who hears it.
 
 A hosted Mac draws without a graphics card, and late. There, and only there, `screen-age.swift` captures the same window
-with ScreenCaptureKit itself, and the limits for the age of a picture grow by what that capture is late, by 100 ms at most
-(`LateScreen`); without its pictures the case is skipped as unproven. The report has both numbers.
+with ScreenCaptureKit itself, and the limits for the age of a picture grow by what that capture is late and one refresh, by
+100 ms at most (`LateScreen`); without its pictures the case is skipped as unproven. The report has both numbers. In the
+same way `screen-sound.swift` listens to the screen when Smalt's session hears none of the window's sound: the case fails
+if that program hears it, and is skipped as unproven if it does not.
 
-In the call with voice processing the room is a program of its own that passes on what the loudspeaker plays, so the echo
-follows its sound. Between two virtual devices of macOS an echo that stays proves nothing, and the case is skipped as
-unproven with its numbers. The taps of macOS are traced: their callbacks and rebuilds are in the report.
+The call with voice processing has no echo: it holds only that the voice at the microphone comes through and that the
+state of the processing is steady. Three rooms made of virtual devices gave no echo that follows its sound by a steady
+time. The taps of macOS are traced: their callbacks and rebuilds are in the report.
 
 On CI the devices are set up for these checks first, all at 48 kHz: `change-linux.sh prepare`, `change-windows.ps1
 prepare`, and on Windows the newer VB-Audio driver, which has a second output and needs the registry values that its own
-set-up writes.
+set-up writes. If a tone does not come through that one unchanged (`windows-cable-check.ps1`), the job warns, installs the
+older driver, and the cases that need a second output are skipped.
 
 Around each sound case the volumes, mutes, defaults and formats of all devices are read with the system's own tools and
 must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device
@@ -129,6 +132,15 @@ machine that stays too busy skips the case (`env:starved`). Recordings stay in m
 sounds differ from run to run; the report names the seed, and `SMALT_HARNESS_SEED` repeats it. One run at a time has the
 machine: another one waits (`~/.smalt/capture-live.lock`). The job of `capture.yml` runs these checks when it is
 dispatched with `harness=true`.
+
+**What a person has to test**, because no hosted machine can. Use a loudspeaker and a microphone, not a headset:
+
+- Echo cancelling (`voice:capture/echo`), on macOS, on Linux with PulseAudio and with PipeWire, and on Windows. Play a
+  recorded voice on the default output, talk now and then, and record with `voiceProcessing(true)` and again without. Where
+  the session says `APPLIED`, the recorded voice must be hardly heard, and your own must stay whole, also while both talk.
+  Play it from the program that records and then from another, such as a browser.
+- After such a recording the volume of the microphone in the system's settings is the one from before. PulseAudio's echo
+  canceller leaves the source it records at 33 %, with any program.
 
 ## Legitimate differences
 

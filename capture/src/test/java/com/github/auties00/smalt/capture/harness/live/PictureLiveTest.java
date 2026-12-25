@@ -216,7 +216,7 @@ class PictureLiveTest {
         var said = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         process.waitFor();
         var pictures = said.lines().filter(line -> line.startsWith("AGE ")).map(line -> line.split(" "))
-                .map(part -> new long[]{Long.parseLong(part[1]), Long.parseLong(part[2])}).toList();
+                .map(part -> new long[]{Long.parseLong(part[1]), Long.parseLong(part[2]), Long.parseLong(part[3])}).toList();
         // the first ones may have waited for the start
         pictures = pictures.subList(Math.min(2, pictures.size()), pictures.size());
         var late = LateScreen.of(pictures, 1_000 / rate, AGE_MILLIS, STAMP_MILLIS);
@@ -226,8 +226,9 @@ class PictureLiveTest {
                                                    + pictures.size() + " pictures");
         }
         var ages = pictures.stream().map(picture -> picture[1]).toList();
+        var stamps = pictures.stream().map(picture -> picture[2]).toList();
         run.measure("outside", pictures.size() + " pictures, half at most " + LateScreen.below(ages, 0.5) + " ms old, nine of ten at most "
-                               + LateScreen.below(ages, 0.9) + " ms, the oldest " + LateScreen.below(ages, 1) + " ms");
+                               + LateScreen.below(ages, 0.9) + " ms, the oldest " + LateScreen.below(ages, 1) + " ms, stamps off by " + (LateScreen.below(stamps, 0.95) - LateScreen.below(stamps, 0.05)) + " ms");
         run.measure("limits-wider-by-ms", List.of(late.age(), late.drift(), late.gap()));
         return late;
     }
@@ -252,8 +253,7 @@ class PictureLiveTest {
                 var late = late(window, rate, run);
                 var oldest = AGE_MILLIS + late.age();
                 var drift = STAMP_MILLIS + late.drift();
-                // where the screen itself came later than a period, the last picture is repeated once before the next
-                var standstill = oldest + STARVED_MILLIS + (late.gap() > STARVED_MILLIS ? 1_000 / rate : 0);
+                var standstill = late.oldest(AGE_MILLIS, STARVED_MILLIS, 1_000 / rate);
                 // the pictures that waited meanwhile
                 watch(session, 200);
                 for (var attempt = 1; attempt <= 3; attempt++) {
@@ -533,8 +533,9 @@ class PictureLiveTest {
                 try (var outside = cable.recorder(); var session = way.open(window, options); var starvation = new Starvation()) {
                     outside.go();
                     var bursts = new ArrayList<Long>();
+                    var got = new double[2];
                     var sound = session.audio().orElseThrow();
-                    var listener = Thread.ofPlatform().daemon().start(() -> listen(sound, bursts));
+                    var listener = Thread.ofPlatform().daemon().start(() -> listen(sound, bursts, got));
                     var flashes = new ArrayList<Long>();
                     var lit = true;
                     for (var picture = 0; picture < 8 * RATE; picture++) {
@@ -549,7 +550,13 @@ class PictureLiveTest {
                     listener.join(2_000);
                     var played = bursts(outside.recorded());
                     run.measure("bursts", bursts.size() + ", java-sound " + played);
+                    run.measure("sound", String.format(java.util.Locale.ROOT, "%.0f frames, the loudest sample %.4f", got[0], got[1]));
                     Skip.unless(played >= 5, "env:player-silent", "the second recorder does not hear the window's bursts either");
+                    if (bursts.isEmpty() && Platform.current() == Platform.MACOS) {
+                        // tells a session that drops the sound from a system that gives a screen capture none
+                        session.close();
+                        outsideSound(run, session.device() instanceof CaptureDevice.Window ? window.id() : "0");
+                    }
                     var shift = shift(flashes, bursts);
                     run.measure("sound-after-picture-ms", shift);
                     run.measure("longest-wait-ms", starvation.millis());
@@ -602,13 +609,28 @@ class PictureLiveTest {
         return bursts;
     }
 
-    /** Notes the time of the first frame of each burst. */
-    private static void listen(com.github.auties00.smalt.capture.audio.AudioCaptureSession sound, List<Long> bursts) {
+    /** Skips the case when another capture of the same screen or window with ScreenCaptureKit does not hear the bursts either. */
+    private static void outsideSound(CaseRun run, String window) throws Exception {
+        var process = new ProcessBuilder("swift", SystemState.script("screen-sound.swift").toString(), window, "6")
+                .redirectErrorStream(true).start();
+        var said = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        process.waitFor();
+        run.measure("outside", said.strip());
+        var heard = said.lines().filter(line -> line.startsWith("SOUND ")).map(line -> line.split(" ")).findFirst();
+        // a burst comes every second or so
+        Skip.unless(heard.isPresent() && Integer.parseInt(heard.get()[3]) >= 3, "env:screen-sound-unproven",
+                "another capture of this Mac's screen hears no bursts either: " + said.lines().limit(3).toList());
+    }
+
+    /** Notes the time of the first frame of each burst, the number of frames and the loudest sample. */
+    private static void listen(com.github.auties00.smalt.capture.audio.AudioCaptureSession sound, List<Long> bursts, double[] got) {
         var part = new float[sound.periodFrames() * sound.channels()];
         var quiet = 0;
         try {
             for (var count = sound.read(part, 0, sound.periodFrames()); count > 0; count = sound.read(part, 0, sound.periodFrames())) {
+                got[0] += count;
                 for (var frame = 0; frame < count; frame++) {
+                    got[1] = Math.max(got[1], Math.abs(part[frame * sound.channels()]));
                     if (Math.abs(part[frame * sound.channels()]) < 1e-3) {
                         quiet++;
                     } else {

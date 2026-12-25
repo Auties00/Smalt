@@ -18,9 +18,12 @@ import java.util.Locale;
 import java.util.stream.Stream;
 
 /**
- * Holds a call in a virtual room: one voice plays on the default output, and the microphone, a second virtual cable,
- * hears its echo and another voice. The voice in the room has to come through, and the echo has to go where the
- * session says that it is cancelled.
+ * Holds a call between two virtual cables: one voice plays on the default output, and another at the microphone, the
+ * second cable. No echo joins them. The voice at the microphone has to come through, alone and while the other plays.
+ *
+ * <p>Whether an echo is cancelled is not judged: three rooms made of virtual devices gave the canceller no echo that
+ * follows its sound by a steady time, as a real one does, so that nothing followed from an echo that stayed. It takes a
+ * loudspeaker and a microphone (tools/harness/README.md, "What a person has to test").
  *
  * <p>It asks for the system's processing of calls, which lowers other programs on Windows and may leave its own volume
  * behind on Linux, so it runs on CI machines only.
@@ -31,24 +34,19 @@ import java.util.stream.Stream;
 class VoiceLiveTest {
     private static final int RATE = LiveAudio.RATE;
 
-    /** The seconds of the call: the far voice alone, the near one alone, both, and nobody. */
-    private static final int ALONE = 8;
+    /** The seconds of the call: the near voice alone, and both. */
+    private static final int NEAR = 6;
 
-    private static final int NEAR = 5;
-
-    private static final int BOTH = 5;
-
-    /** The latest an echo of the room may come and still be one, in milliseconds. */
-    private static final int ECHO_MILLIS = 500;
+    private static final int BOTH = 6;
 
     /**
-     * The most the level of the near voice may change, in decibels. Provisional: a gain control moves it on purpose, and
-     * no run has shown yet by how much.
+     * The most the level of the near voice may change, in decibels. Provisional: a gain control moves it on purpose, by
+     * 5.9 on macOS 15.
      */
     private static final double NEAR_DECIBELS = 6;
 
-    /** The least an echo is lowered by where a canceller runs, in decibels. Provisional, to be set from a first run. */
-    private static final double ECHO_DECIBELS = 10;
+    /** The least level of a voice that is there: it is sent at about -27 decibels. */
+    private static final double SILENT_DECIBELS = -60;
 
     /** Returns a voice: pulses of a pitch through two resonances, in syllables. */
     private static float[] voice(double pitch, double first, double second, int frames) {
@@ -89,20 +87,15 @@ class VoiceLiveTest {
         }
     }
 
-    /** What a capture heard in each part of the call, in decibels of full scale, and how much of it is exactly zero. */
-    private record Heard(double far, double near, double both, double zeros, long echoMillis, VoiceProcessingState state) {
-        /**
-         * Returns by how much an echo was lowered beside this call, in decibels, more than the near voice was: a gain control
-         * moves both.
-         */
-        double lowered(Heard processed) {
-            return far - processed.far + processed.near - near;
-        }
-
+    /**
+     * What a capture heard in each part of the call, in decibels of full scale, and how much of it is exactly zero.
+     *
+     * @param outside the near voice alone as Java Sound recorded it, or NaN where it did not listen
+     */
+    private record Heard(double near, double both, double zeros, double outside, VoiceProcessingState state, boolean steady) {
         @Override
         public String toString() {
-            return String.format(Locale.ROOT, "far voice alone %.1f dB, near voice alone %.1f dB, both %.1f dB, %.0f %% exact zeros, echo %d ms after the loudspeaker, %s",
-                    far, near, both, 100 * zeros, echoMillis, state);
+            return String.format(Locale.ROOT, "near voice alone %.1f dB, both %.1f dB, %.0f %% exact zeros, %s", near, both, 100 * zeros, state);
         }
     }
 
@@ -117,90 +110,73 @@ class VoiceLiveTest {
     }
 
     private static Heard call(LiveAudio cable, AudioDevice.Output room, AudioDevice.Input microphone, float[] far, float[] near,
-                              boolean processed, boolean own) throws Exception {
+                              boolean processed) throws Exception {
         var options = AudioStreamOptions.builder().sampleRate(RATE).channels(1).voiceProcessing(processed).build();
-        try (var loudspeaker = own ? OwnSound.open(cable.output(), new float[][]{far, far}, RATE)
-                : SoundTool.player(cable.output(), new float[][]{far, far}, RATE);
-             var played = new Recording(AudioDevices.openCapture(cable.input(), AudioStreamOptions.builder().sampleRate(RATE).channels(2).build()));
-             var _ = RoomTool.open(cable.input(), room, near, RATE);
+        try (var loudspeaker = SoundTool.player(cable.output(), new float[][]{far, far}, RATE);
+             var voice = SoundTool.player(room, new float[][]{near, near}, RATE);
+             var second = processed ? null : SoundTool.recorder(microphone, RATE);
              var recording = new Recording(AudioDevices.openCapture(microphone, options))) {
             Thread.sleep(1_000);
+            if (second != null) {
+                second.go();
+            }
             var start = recording.frames();
-            var before = played.frames();
             loudspeaker.go();
-            Thread.sleep((ALONE + NEAR + BOTH) * 1_000L);
+            voice.go();
+            // the state once the voice has begun, and at the end
+            Thread.sleep(2_000);
+            var early = recording.session().voiceProcessing();
+            Thread.sleep((NEAR + BOTH - 2) * 1_000L);
             var state = recording.session().voiceProcessing();
             var sound = recording.sound(start)[0];
             var zeros = 0;
             for (var sample : sound) {
                 zeros += sample == 0 ? 1 : 0;
             }
-            // the far voice begins the call, so the first sound at the microphone is its echo
-            var echo = onset(recording, start);
-            var voice = onset(played, before);
-            var after = echo < 0 || voice < 0 ? Long.MIN_VALUE : (recording.micros(echo) - played.micros(voice)) / 1_000;
             // the ends of each part are left out: the players start a moment apart, and a canceller has to learn first
-            return new Heard(level(sound, ALONE - 3, ALONE - 0.5), level(sound, ALONE + 1, ALONE + NEAR - 0.5),
-                    level(sound, ALONE + NEAR + 1, ALONE + NEAR + BOTH - 0.5), (double) zeros / sound.length, after, state);
+            return new Heard(level(sound, 2, NEAR - 0.5), level(sound, NEAR + 1.5, NEAR + BOTH - 0.5), (double) zeros / sound.length,
+                    second == null ? Double.NaN : level(second.recorded()[0], 2, NEAR - 0.5), state, early == state);
         }
-    }
-
-    /** Returns the first frame from one on that is as loud as a voice, or -1. */
-    private static int onset(Recording recording, int from) {
-        var sound = recording.sound(from)[0];
-        for (var frame = 0; frame < sound.length; frame++) {
-            if (Math.abs(sound[frame]) > 0.02) {
-                return from + frame;
-            }
-        }
-        return -1;
     }
 
     @TestFactory
-    @DisplayName("the near voice comes through, and the echo goes where the session says it is cancelled (CI)")
+    @DisplayName("the voice at the microphone comes through, and the state of the processing holds (CI)")
     Stream<DynamicTest> call() throws Exception {
-        return Check.of(VoiceLiveTest.class).cases("voice", List.of(new Case<>("capture", "call", false),
-                // the system may cancel only what this process plays: the documentation names all of the default output
-                new Case<>("capture", "call-own-sound", true)), (own, run) -> {
+        return Check.of(VoiceLiveTest.class).cases("voice", List.of(new Case<>("capture", "near-voice", true),
+                new Case<>("capture", "echo", false)), (judged, run) -> {
+            Skip.unless(judged, "device:loudspeaker-and-microphone", "whether an echo is cancelled takes a loudspeaker "
+                    + "and a microphone: a person has to test it");
             LiveAudio.requireChangeable();
             var cable = LiveAudio.cable();
-            // on Windows there is one cable: its canceller, had it one, would hear the whole room as echo
+            // on Windows there is one cable: its microphone would hear the loudspeaker's voice as well
             Skip.when(Platform.current() == Platform.WINDOWS, "device:second-input", "Windows runners have one virtual input");
             var room = cable.second();
             var microphone = LiveAudio.heardOn(room);
             Skip.unlessDevice(microphone != null, "second-input", "no input of " + room.name());
-            var frames = (ALONE + NEAR + BOTH + 2) * RATE;
+            var frames = (NEAR + BOTH + 3) * RATE;
             var far = voice(210, 600, 1_700, frames);
-            silence(far, ALONE, ALONE + NEAR);
+            silence(far, 0, NEAR);
             var near = voice(125, 450, 1_200, frames);
-            silence(near, 0, ALONE);
             var before = SystemState.read();
             try {
-                var plain = call(cable, room, microphone, far, near, false, own);
-                var processed = call(cable, room, microphone, far, near, true, own);
+                var plain = call(cable, room, microphone, far, near, false);
+                var processed = call(cable, room, microphone, far, near, true);
                 run.measure("plain", plain.toString());
+                run.measure("plain-java-sound", String.format(Locale.ROOT, "near voice alone %.1f dB", plain.outside));
                 run.measure("processed", processed.toString());
-                run.measure("echo-lowered-db", plain.lowered(processed));
-                if (plain.far <= -60 || plain.echoMillis <= 0 || plain.echoMillis > ECHO_MILLIS) {
+                if (plain.outside <= SILENT_DECIBELS) {
                     // an error of the check, no failure of the library
-                    throw new IllegalStateException("BROKEN RIG: without processing the microphone has no echo that follows the "
-                                                    + "loudspeaker within " + ECHO_MILLIS + " ms: " + plain);
+                    throw new IllegalStateException("BROKEN RIG: Java Sound does not hear the near voice at the microphone either: " + plain);
                 }
                 run.expect("off", plain.state == VoiceProcessingState.OFF, "without voice processing: " + plain);
-                run.expect("heard", plain.near > -60 && plain.far > -60, "the room is silent: " + plain);
+                run.expect("state", processed.state != VoiceProcessingState.OFF && processed.steady,
+                        "asked for, voice processing is off, or its state changes while nothing else does: " + processed);
+                run.expect("heard", plain.near > SILENT_DECIBELS, "the microphone is silent, and Java Sound hears the voice: " + plain);
                 // the answer to macOS's exact zeros: a canceller may silence an echo, never a voice
                 run.expect("near-voice", processed.near > plain.near - NEAR_DECIBELS && processed.near < plain.near + NEAR_DECIBELS,
                         "the near voice does not come through: " + processed + "; without processing " + plain);
-                run.expect("double-talk", processed.both > plain.near - 2 * NEAR_DECIBELS,
+                run.expect("double-talk", processed.both > plain.both - 2 * NEAR_DECIBELS,
                         "the near voice is lost while both talk: " + processed + "; without processing " + plain);
-                // a tone in the same virtual device is cancelled there, so only a real room can tell why this echo is not
-                Skip.when(Platform.current() == Platform.MACOS && processed.state == VoiceProcessingState.APPLIED
-                          && plain.lowered(processed) < ECHO_DECIBELS, "env:virtual-room-unproven", String.format(Locale.ROOT,
-                        "the echo is lowered by %.1f dB between two virtual devices: ", plain.lowered(processed)) + processed);
-                if (processed.state == VoiceProcessingState.APPLIED) {
-                    run.expect("echo", plain.lowered(processed) >= ECHO_DECIBELS, String.format(Locale.ROOT,
-                            "reported as applied, the echo is lowered by %.1f dB: ", plain.lowered(processed)) + processed + "; without processing " + plain);
-                }
             } finally {
                 // a gain control that leaves the microphone at a third of its volume shows here
                 SystemState.unchanged(run, before);

@@ -35,6 +35,8 @@ class PulseVoiceLiveTest {
 
     private static final Pattern OUTPUT = Pattern.compile("^Source Output #(\\d+)");
 
+    private static final Pattern PERCENT = Pattern.compile("\\d+%");
+
     private static final Pattern NAME = Pattern.compile("(?m)^\\s*Name: (\\S+)$");
 
     /**
@@ -179,6 +181,7 @@ class PulseVoiceLiveTest {
         var before = PulseLiveTest.snapshot();
         var pipewire = before.server().contains("PipeWire");
         assertTimeoutPreemptively(Duration.ofSeconds(90), () -> {
+            var volume = PulseLiveTest.pactl("get-source-volume", MONITOR);
             var reference = PulseLiveTest.pactl("load-module", "module-null-sink", "sink_name=" + REFERENCE).trim();
             String module = null;
             try {
@@ -226,6 +229,11 @@ class PulseVoiceLiveTest {
                     awaitSource(CANCELLER, false);
                 }
                 PulseLiveTest.pactl("unload-module", reference);
+                // the gain control of PulseAudio's module sets its source to a third of its volume and leaves it there,
+                // which the loopback tests, whose turn may come after this one, would take for a quiet capture
+                var level = PERCENT.matcher(volume);
+                assertTrue(level.find(), volume);
+                PulseLiveTest.pactl("set-source-volume", MONITOR, level.group());
             }
         });
     }
