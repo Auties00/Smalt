@@ -47,7 +47,7 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.cache.outputs.hit != 'true'
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: ${{ env.JAVA_VERSION }}
 
       - name: Resolve what the workflows need

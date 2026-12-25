@@ -36,7 +36,7 @@ jobs:
 
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: ${{ env.JAVA_VERSION }}
 
       - uses: ./.github/actions/maven-cache
@@ -66,7 +66,7 @@ jobs:
 
       - uses: actions/setup-java@v4
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: ${{ env.JAVA_VERSION }}
 
       - uses: ./.github/actions/maven-cache
