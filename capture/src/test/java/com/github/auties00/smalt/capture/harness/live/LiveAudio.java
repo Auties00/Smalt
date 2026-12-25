@@ -8,6 +8,11 @@ import com.github.auties00.smalt.capture.internal.Platform;
 import com.github.auties00.smalt.testkit.Skip;
 
 import java.io.IOException;
+import java.nio.channels.FileChannel;
+import java.nio.channels.FileLock;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Optional;
 
@@ -24,6 +29,9 @@ record LiveAudio(AudioDevice.Output output, AudioDevice.Input input) {
      */
     static final double AMPLITUDE = 0.03;
 
+    /** What keeps other runs of the live checks off this machine. */
+    private static FileLock machine;
+
     /** The rate the cables run at. */
     static final int RATE = 48_000;
 
@@ -31,6 +39,20 @@ record LiveAudio(AudioDevice.Output output, AudioDevice.Input input) {
     static void requireLive() {
         Skip.unless(Boolean.parseBoolean(Skip.setting("smalt.harness.live", "SMALT_HARNESS_LIVE")), "opt-in:capture-live",
                 "set -Dsmalt.harness.live=true to play through a virtual cable and show a test window");
+        waitForMachine();
+    }
+
+    /** Waits until no other run of the live checks has this machine's cable and screen; this JVM has them until it ends. */
+    private static synchronized void waitForMachine() {
+        if (machine != null) {
+            return;
+        }
+        try {
+            var directory = Files.createDirectories(Path.of(System.getProperty("user.home"), ".smalt"));
+            machine = FileChannel.open(directory.resolve("capture-live.lock"), StandardOpenOption.CREATE, StandardOpenOption.WRITE).lock();
+        } catch (IOException failure) {
+            throw new IllegalStateException("cannot reserve the machine for the live checks", failure);
+        }
     }
 
     /**

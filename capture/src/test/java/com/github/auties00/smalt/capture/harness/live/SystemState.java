@@ -97,7 +97,7 @@ record SystemState(Map<String, String> values, List<Long> players) {
     @SuppressWarnings("unchecked")
     private static List<Long> audible(Map<String, Object> state) {
         return ((List<Object>) state.get("streams")).stream()
-                .map(stream -> ((Number) ((Map<String, Object>) stream).get("pid")).longValue()).toList();
+                .map(stream -> Long.parseLong(((Map<String, Object>) stream).get("pid").toString())).toList();
     }
 
     @SuppressWarnings("unchecked")
@@ -159,7 +159,7 @@ record SystemState(Map<String, String> values, List<Long> players) {
             var stream = (Map<String, Object>) item;
             var process = ((Map<String, Object>) stream.get("properties")).get("application.process.id");
             if (!Boolean.TRUE.equals(stream.get("corked"))) {
-                streams.put(String.valueOf(((Number) stream.get("index")).longValue()), process == null ? -1 : Long.parseLong(process.toString()));
+                streams.put(stream.get("index").toString(), process == null ? -1 : Long.parseLong(process.toString()));
             }
         }
         return streams;

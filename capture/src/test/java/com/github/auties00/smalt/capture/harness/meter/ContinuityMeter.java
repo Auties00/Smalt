@@ -198,8 +198,8 @@ public final class ContinuityMeter {
                 var gone = false;
                 for (var between = last + 1; between < index; between++) {
                     gone |= verdicts[between] != Verdict.DAMAGED;
-                    // a break falls into one block, or two when some frames of it are something else
-                    if (lost != 0 && index - last <= 3 && verdicts[between] != Verdict.SILENT) {
+                    // a break falls into the block at either end of what is between
+                    if (lost != 0 && (between == last + 1 || between == index - 1) && verdicts[between] != Verdict.SILENT) {
                         verdicts[between] = Verdict.BROKEN;
                     }
                 }

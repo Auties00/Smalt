@@ -464,10 +464,8 @@ public final class SimWindows {
             }
             client.glitch = false;
             client.position += PACKET;
-            // now and then the engine is late to tell: the stamp of a packet is when it was recorded, not when it came
-            if (client.position / PACKET % 7 != 3) {
-                signal(client.event);
-            }
+            // now and then the engine tells late: the stamp of a packet is when it was recorded, not when it came
+            VirtualTime.at(VirtualTime.nanoTime() + (client.position / PACKET % 7 == 3 ? 4_000_000 : 0), () -> signal(client.event));
             cycle(client);
         });
     }

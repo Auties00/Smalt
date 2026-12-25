@@ -282,7 +282,11 @@ class ContinuityLiveTest {
         });
     }
 
-    /** Plays with Smalt and records with two recorders: a break only one of them has is that recorder's. */
+    /**
+     * Plays with Smalt and records with two recorders: a break only one of them has is that recorder's. One in both may
+     * still be the cable's, which breaks the sound now and then: in shared mode a loopback of the output, taken before the
+     * cable, tells; in exclusive mode nothing can, and only breaks in every run count.
+     */
     private static Runnable play(LiveAudio cable, AudioStreamOptions options, CaseRun run, int attempt) throws Exception {
         var sound = LiveAudio.sound((options.shareMode() == AudioShareMode.SHARED ? 300 : 310) + attempt, SECONDS);
         var samples = new float[2 * sound[0].length];
@@ -291,6 +295,8 @@ class ContinuityLiveTest {
             samples[2 * frame + 1] = sound[1][frame];
         }
         try (var first = cable.recorder(); var second = cable.recorder(); var starvation = new Starvation();
+             var before = options.shareMode() == AudioShareMode.SHARED
+                     ? new Recording(AudioDevices.openLoopback(cable.output(), options().build())) : null;
              var session = AudioDevices.openPlayback(cable.output(), options)) {
             first.go();
             second.go();
@@ -308,10 +314,21 @@ class ContinuityLiveTest {
             run.measure("underruns" + suffix(attempt), underruns);
             var common = reports.getFirst().breaks().stream().filter(gap -> reports.getLast().breaks().stream()
                     .anyMatch(found -> Math.abs(found.position() - gap.position()) <= LiveAudio.RATE / 50)).toList();
-            if (starvation.millis() > STARVED_MILLIS && !common.isEmpty()) {
-                run.expect("loss-told", underruns > 0, "a pause without an underrun: " + common);
+            var own = common;
+            if (before != null) {
+                var played = meter(sound).judge(before.sound(0));
+                run.measure("before-the-cable" + suffix(attempt), played.toString());
+                own = common.stream().filter(gap -> shared(gap, played, LiveAudio.RATE)).toList();
+            }
+            if (starvation.millis() > STARVED_MILLIS && !own.isEmpty()) {
+                run.expect("loss-told", underruns > 0, "a pause without an underrun: " + own);
                 return null;
             }
+            if (before == null && !own.isEmpty() && attempt < RUNS) {
+                run.measure("broken" + suffix(attempt), "by the session or by the cable");
+                return null;
+            }
+            var losses = own;
             return () -> {
                 var report = reports.getFirst().breaks().size() <= reports.getLast().breaks().size() ? reports.getFirst()
                         : reports.getLast();
@@ -319,7 +336,7 @@ class ContinuityLiveTest {
                 run.expect("heard", report.first() >= 0 && report.last() - report.first() >= sound[0].length - LiveAudio.RATE / 50,
                         "not all that was written came out: " + report);
                 whole(run, report, LiveAudio.RATE);
-                run.expect("no-loss", common.isEmpty(), "breaks in both recordings, on a machine that kept up: " + common);
+                run.expect("no-loss", losses.isEmpty(), "breaks on a machine that kept up: " + losses);
             };
         }
     }
