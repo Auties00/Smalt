@@ -42,6 +42,9 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
     /** The largest difference between a stamp and the time its picture was painted, in microseconds. */
     private long stampError;
 
+    /** The largest time between a stamp and the read of its picture, a repeated one among them, in microseconds. */
+    private long stampAge;
+
     public ScreenWorkerScenario(String name) {
         this.name = name;
         // without a sound service the thread of a session would not get its apartment
@@ -125,6 +128,9 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
                     // a picture that comes again is old by right
                     var fresh = numbers.isEmpty() || numbers.getLast() != number;
                     numbers.add(number);
+                    if (ends[0] == 0) {
+                        stampAge = Math.max(stampAge, VirtualTime.elapsed() / 1_000 - began - frame.timestampMicros());
+                    }
                     if (frame.timestampMicros() <= stamp) {
                         failures.add("time stood still");
                     }
@@ -147,6 +153,7 @@ public final class ScreenWorkerScenario implements Supplier<Map<String, Object>>
         result.put("asked", asked);
         result.put("opened", opened);
         result.put("stampError", stampError);
+        result.put("stampAge", stampAge);
         result.put("painted", painted.size());
         result.put("delivered", numbers.size());
         result.put("distinct", (int) numbers.stream().distinct().count());

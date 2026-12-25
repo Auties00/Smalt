@@ -58,6 +58,15 @@ record SystemState(Map<String, String> values, List<Long> players) {
         run.expect("state-unchanged", changed.isEmpty(), "the session left the system changed: " + changed);
     }
 
+    /** Returns whether the system hears a process play right now; macOS does not tell, and yes stands for that. */
+    static boolean plays(long process) throws IOException, InterruptedException {
+        return switch (Platform.current()) {
+            case WINDOWS -> audible(readWindows()).contains(process);
+            case LINUX -> streams().containsValue(process);
+            default -> true;
+        };
+    }
+
     /** Runs a tool and returns what it prints. */
     static String run(String... command) throws IOException, InterruptedException {
         var process = new ProcessBuilder(command).redirectErrorStream(true).start();
@@ -80,9 +89,20 @@ record SystemState(Map<String, String> values, List<Long> players) {
     }
 
     @SuppressWarnings("unchecked")
-    private static SystemState windows() throws IOException, InterruptedException {
+    private static Map<String, Object> readWindows() throws IOException, InterruptedException {
         var text = run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script("windows-audio-state.ps1").toString());
-        var state = (Map<String, Object>) Json.parse(text.substring(text.indexOf('{')).strip());
+        return (Map<String, Object>) Json.parse(text.substring(text.indexOf('{')).strip());
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Long> audible(Map<String, Object> state) {
+        return ((List<Object>) state.get("streams")).stream()
+                .map(stream -> ((Number) ((Map<String, Object>) stream).get("pid")).longValue()).toList();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static SystemState windows() throws IOException, InterruptedException {
+        var state = readWindows();
         var values = new TreeMap<String, String>();
         for (var entry : (List<Object>) state.get("devices")) {
             var device = (Map<String, Object>) entry;
@@ -90,8 +110,7 @@ record SystemState(Map<String, String> values, List<Long> players) {
                 values.put(device.get("name") + " " + device.get("direction") + " " + key, String.valueOf(device.get(key)));
             }
         }
-        return new SystemState(values, foreign(((List<Object>) state.get("streams")).stream()
-                .map(stream -> ((Number) ((Map<String, Object>) stream).get("pid")).longValue()).toList()));
+        return new SystemState(values, foreign(audible(state)));
     }
 
     @SuppressWarnings("unchecked")

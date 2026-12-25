@@ -114,6 +114,9 @@ class PictureLiveTest {
         private long latest = -1;
         /** When the first picture came that was painted after the watch began, in milliseconds from then. */
         private long firstNew = -1;
+        private int colorError;
+        /** How far the stamps went less far than the time between the first and the last read, in milliseconds. */
+        private long behind;
         private boolean ended;
         private String failure;
 
@@ -143,6 +146,8 @@ class PictureLiveTest {
     private static Watch watch(VideoCaptureSession session, long millis) throws InterruptedException {
         var watch = new Watch();
         var start = System.nanoTime();
+        var firstNanos = 0L;
+        var firstStamp = 0L;
         while (System.nanoTime() - start < millis * 1_000_000) {
             VideoCaptureSession.Frame frame;
             try {
@@ -156,12 +161,17 @@ class PictureLiveTest {
                 watch.ended = true;
                 return watch;
             }
-            watch.pictures++;
+            if (watch.pictures++ == 0) {
+                firstNanos = now;
+                firstStamp = frame.timestampMicros();
+            }
+            watch.behind = (now - firstNanos) / 1_000_000 - (frame.timestampMicros() - firstStamp) / 1_000;
             var time = ClockWindow.time(frame.picture());
             if (time < 0) {
                 watch.unreadable++;
                 continue;
             }
+            watch.colorError = Math.max(watch.colorError, ClockWindow.colorError(frame.picture()));
             var age = ClockWindow.age(time, now);
             if (watch.firstNew < 0 && age <= (now - start) / 1_000_000) {
                 watch.firstNew = (now - start) / 1_000_000;
@@ -214,6 +224,10 @@ class PictureLiveTest {
                         }
                         run.expect("goes-on", seen.failure == null && !seen.ended, seen.toString());
                         run.expect("readable", seen.unreadable == 0, "pictures of something else: " + seen);
+                        if (Platform.current() != Platform.MACOS) {
+                            // macOS converts to the colors of the display; elsewhere three steps are the rounding of 8 bits twice
+                            run.expect("colors", seen.colorError <= 3, "the colored patches are off by " + seen.colorError);
+                        }
                         run.expect("rising", seen.backwards == 0, "pictures out of order: " + seen);
                         run.expect("fresh", seen.age() <= AGE_MILLIS, "pictures older than " + AGE_MILLIS + " ms: " + seen);
                         // one picture may wait as long as a machine that counts as fit makes a thread wait
@@ -241,6 +255,8 @@ class PictureLiveTest {
                 var seen = watch(session, 2_000);
                 run.measure("seen", seen.toString());
                 run.expect("repeats", seen.pictures >= RATE && seen.failure == null && !seen.ended, seen.toString());
+                run.expect("new-stamps", Math.abs(seen.behind) <= STAMP_MILLIS, "the stamps of repeated pictures stay behind by "
+                        + seen.behind + " ms");
                 run.expect("meter-sees-it", seen.oldest >= 1_500, "a window frozen for two seconds looks fresh: " + seen);
             }
         });
@@ -426,23 +442,41 @@ class PictureLiveTest {
                     }
                     sound.close();
                     listener.join(2_000);
-                    var distances = new ArrayList<Long>();
-                    for (var flash : flashes) {
-                        bursts.stream().min((a, b) -> Long.compare(Math.abs(a - flash), Math.abs(b - flash)))
-                                .ifPresent(burst -> distances.add((burst - flash) / 1_000));
-                    }
-                    run.measure("sound-after-picture-ms", distances);
+                    var shift = shift(flashes, bursts);
+                    run.measure("sound-after-picture-ms", shift);
                     run.measure("longest-wait-ms", starvation.millis());
-                    run.expect("pairs", distances.size() >= 5, flashes.size() + " flashes and " + bursts.size() + " bursts");
-                    var middle = distances.stream().sorted().skip(distances.size() / 2).findFirst().orElse(0L);
-                    run.expect("together", middle >= -SOUND_AHEAD_MILLIS - WINDOW_MILLIS
-                                    && middle <= SOUND_BEHIND_MILLIS + WINDOW_MILLIS,
-                            "the sound is " + middle + " ms after the picture: " + distances);
+                    run.expect("pairs", flashes.size() >= 5 && shift != Long.MIN_VALUE, "no one distance fits the flashes at "
+                            + flashes + " and the bursts at " + bursts);
+                    run.expect("together", shift >= -SOUND_AHEAD_MILLIS - WINDOW_MILLIS && shift <= SOUND_BEHIND_MILLIS + WINDOW_MILLIS,
+                            "the sound is " + shift + " ms after the picture");
                 }
             } finally {
                 SystemState.unchanged(run, before);
             }
         });
+    }
+
+    /**
+     * Returns the one distance in milliseconds at which nearly all flashes have a burst, or {@link Long#MIN_VALUE}: the
+     * pauses differ, so that a wrong burst fits a flash by chance but not several.
+     */
+    private static long shift(List<Long> flashes, List<Long> bursts) {
+        var best = Long.MIN_VALUE;
+        var most = 0;
+        for (var flash : flashes) {
+            for (var burst : bursts) {
+                var tried = burst - flash;
+                // a picture comes every thirtieth of a second, so the distances differ by as much
+                var fits = flashes.stream().map(at -> bursts.stream().map(other -> other - at - tried)
+                        .filter(rest -> Math.abs(rest) <= 1_000_000 / RATE).findFirst()).flatMap(java.util.Optional::stream).toList();
+                if (fits.size() > most) {
+                    most = fits.size();
+                    best = (tried + fits.stream().sorted().skip(fits.size() / 2).findFirst().orElseThrow()) / 1_000;
+                }
+            }
+        }
+        // the first and the last flash may have their burst outside the recording
+        return most >= flashes.size() - 2 && most >= 4 ? best : Long.MIN_VALUE;
     }
 
     /** Notes the time of the first frame of each burst. */

@@ -49,6 +49,9 @@ public final class SimWindows {
     /** The flag of a packet that does not follow the one before it. */
     private static final int DATA_DISCONTINUITY = 1;
 
+    /** The flag of a packet whose samples count as zeros, whatever they are. */
+    private static final int SILENT = 2;
+
     private static final int RATE = 48_000;
 
     private static final int PACKET = 480;
@@ -61,6 +64,8 @@ public final class SimWindows {
         public float volume = 1;
         public boolean muted;
         private boolean active = true;
+        private long silentFrom;
+        private long silentTo;
         private final List<Client> clients = new ArrayList<>();
 
         private Endpoint(String id, boolean render) {
@@ -74,9 +79,18 @@ public final class SimWindows {
             return clients.stream().flatMap(client -> client.played.stream()).toList();
         }
 
+        /**
+         * Has the next frames silent: their packets say so with a flag and hold something else, which nobody may read
+         * (AUDCLNT_BUFFERFLAGS_SILENT).
+         */
+        public void silence(int frames) {
+            silentFrom = clients.stream().mapToLong(client -> client.position).max().orElse(0);
+            silentTo = silentFrom + frames;
+        }
+
         /** Returns the sample it records, or as an output plays, at a frame of a channel. */
         public float sample(long frame, int channel) {
-            return SimWindows.sample(this, frame, channel);
+            return frame >= silentFrom && frame < silentTo ? 0 : SimWindows.sample(this, frame, channel);
         }
 
         /** Returns when its first running stream records a frame. */
@@ -443,12 +457,17 @@ public final class SimWindows {
                 }
             }
             synchronized (client) {
-                client.packets.add(new Packet(samples, client.glitch ? DATA_DISCONTINUITY : 0, client.position,
+                client.packets.add(new Packet(samples, (client.glitch ? DATA_DISCONTINUITY : 0)
+                        | (client.position >= client.endpoint.silentFrom && client.position < client.endpoint.silentTo ? SILENT : 0),
+                        client.position,
                         (VirtualTime.nanoTime() - PACKET * 1_000_000_000L / RATE) / 100));
             }
             client.glitch = false;
             client.position += PACKET;
-            signal(client.event);
+            // now and then the engine is late to tell: the stamp of a packet is when it was recorded, not when it came
+            if (client.position / PACKET % 7 != 3) {
+                signal(client.event);
+            }
             cycle(client);
         });
     }

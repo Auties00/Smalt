@@ -44,8 +44,11 @@ class ContinuityLiveTest {
     /** The same for a path that converts the rate, whose filters need not be the reference's: noise at 17 dB. */
     private static final double CONVERTED_MATCH = 0.99;
 
-    /** The level of a digital path does not change; half a decibel is the least a listener notices. */
+    /** How far a level may be off: half a decibel is the least a listener notices. */
     private static final double DECIBELS = 0.5;
+
+    /** The same for a path that converts nothing, where a level has no reason to change: the rounding to 16 bits. */
+    private static final double EXACT_DECIBELS = 0.05;
 
     /**
      * The longest wait of a thread that a machine fit for the test shows, in milliseconds: the 40 ms that Smalt's
@@ -133,12 +136,13 @@ class ContinuityLiveTest {
             player.go();
             Thread.sleep(SECONDS * 1_000 + 500);
             var heard = recording.sound(0);
+            var idle = recording.idleMillis();
             var reference = second.recorded();
             var delay = starvation.millis();
             var own = path.rate == LiveAudio.RATE ? meter(sound).judge(heard) : resampled(sound, path.rate, heard);
             var other = meter(sound).judge(reference);
             var losses = own.breaks().stream().filter(gap -> !shared(gap, other, path.rate)).toList();
-            run.measure("seed", seed);
+            run.measure("seed", LiveAudio.SEED);
             run.measure("smalt" + suffix(attempt), own.toString());
             run.measure("java-sound" + suffix(attempt), other.toString());
             run.measure("longest-wait-ms" + suffix(attempt), delay);
@@ -165,8 +169,9 @@ class ContinuityLiveTest {
                 var late = Math.max(0, other.first() < 0 ? 0 : (other.first() + other.lag()) * path.rate / LiveAudio.RATE);
                 run.expect("from-start", own.first() >= 0 && own.first() + own.lag() <= late + 2 * path.rate / 100,
                         "the start of the sound is missing: frame " + (own.first() + own.lag()) + " came first");
-                run.expect("to-end", own.last() >= heard[0].length - 3 * path.rate / 100,
-                        "the sound ends at frame " + own.last() + " of " + heard[0].length);
+                // the player has played for half a second more than this, and its device starts within that
+                run.expect("to-end", own.last() + own.lag() >= (long) SECONDS * path.rate && idle <= 200,
+                        "the sound ends at its frame " + (own.last() + own.lag()) + ", and the last read was " + idle + " ms ago");
                 run.expect("no-loss", losses.isEmpty(), "lost or repeated by the session alone, on a machine that kept up: " + losses);
             };
         }
@@ -177,7 +182,7 @@ class ContinuityLiveTest {
     }
 
     private static ContinuityMeter meter(float[][] sound) {
-        return new ContinuityMeter(sound, LiveAudio.RATE, MATCH, DECIBELS);
+        return new ContinuityMeter(sound, LiveAudio.RATE, MATCH, EXACT_DECIBELS);
     }
 
     /** Judges a mono recording at another rate: the system mixes the channels and filters before it converts. */
@@ -198,7 +203,7 @@ class ContinuityLiveTest {
         // a second for the start of the devices
         run.expect("heard", report.first() >= 0 && report.last() - report.first() >= (SECONDS - 1) * rate - rate / 2,
                 "the sound is not in the recording: " + report);
-        run.expect("level", report.count(Verdict.LEVEL) == 0, "not within " + DECIBELS + " dB: " + report);
+        run.expect("level", report.count(Verdict.LEVEL) == 0, "another level: " + report);
         run.expect("channels", report.count(Verdict.SWAPPED) == 0, "channels exchanged: " + report);
         run.expect("clean", report.count(Verdict.DAMAGED) == 0, "other sound in the recording, or a wrong channel: " + report);
     }
@@ -213,8 +218,10 @@ class ContinuityLiveTest {
     /** Returns whether the session tells of a loss: by its overruns, or by stamps that leave the time out. */
     private static boolean told(Break gap, Recording recording, int rate) {
         var reported = recording.reported(gap.at());
-        // the stamps of two reads were seen to jitter by a millisecond against each other
-        return gap.lost() > 0 && (reported[0] >= gap.lost() || Math.abs(reported[1] - gap.lost()) <= rate / 500);
+        // the stamps of two reads were seen to jitter by a millisecond against each other: they tell no smaller loss
+        var jitter = rate / 500;
+        return gap.lost() > 0 && (reported[0] >= gap.lost()
+                                  || gap.lost() > jitter && Math.abs(reported[1] - gap.lost()) <= jitter);
     }
 
     @TestFactory

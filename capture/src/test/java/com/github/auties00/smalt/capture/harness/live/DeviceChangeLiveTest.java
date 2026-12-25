@@ -48,13 +48,13 @@ class DeviceChangeLiveTest {
         return new ContinuityMeter(sound, LiveAudio.RATE, 0.7, 3);
     }
 
-    /** Returns whether a recording holds the sound of a player for most of its last two seconds. */
+    /** Returns whether the last second of a recording is the sound of a player, but for one break. */
     private static boolean hears(Recording recording, float[][] sound, CaseRun run, String name) {
-        var frames = recording.sound(Math.max(0, recording.frames() - 2 * LiveAudio.RATE));
+        var frames = recording.sound(Math.max(0, recording.frames() - LiveAudio.RATE));
         var report = meter(sound).judge(frames);
         run.measure(name, report.toString());
         var right = report.count(Verdict.RIGHT) + report.count(Verdict.LEVEL);
-        return right >= 100;
+        return right >= 95;
     }
 
     /** Waits until a recording has the sound, or failed. */
@@ -109,7 +109,12 @@ class DeviceChangeLiveTest {
                         // it plays where it did
                     }
                 }
-                outcome(run, recording, sound, change.equals("end") || change.equals("kill"));
+                var ends = change.equals("end") || change.equals("kill");
+                Thread.sleep(LIMIT_MILLIS / 2);
+                // Java Sound may fail to play on the other output, which says nothing of the library
+                Skip.unless(ends || SystemState.plays(player.handle().pid()), "env:player-silent",
+                        "the system does not hear the player either");
+                outcome(run, recording, sound, ends);
             } finally {
                 SystemState.unchanged(run, before);
             }

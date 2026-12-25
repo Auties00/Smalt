@@ -54,6 +54,7 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
             switch (name) {
                 case "capture" -> record(false, () -> {
                 });
+                case "capture-silenced" -> record(false, () -> microphone.silence(4_800));
                 case "capture-removed" -> record(false, () -> SimWindows.remove(microphone));
                 case "capture-failed" -> record(false, () -> SimWindows.fail(microphone, code));
                 case "capture-switch" -> record(false, () -> SimWindows.makeDefault(line));
@@ -61,6 +62,7 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
                 case "capture-lost" -> record(false, () -> microphone.lose(4_800));
                 case "loopback" -> record(true, () -> {
                 });
+                case "loopback-silenced" -> record(true, () -> speakers.silence(4_800));
                 case "loopback-removed" -> record(true, () -> SimWindows.remove(speakers));
                 case "loopback-failed" -> record(true, () -> SimWindows.fail(speakers, code));
                 case "loopback-switch" -> record(true, () -> SimWindows.makeDefault(headphones));
@@ -146,6 +148,11 @@ public final class WindowsAudioScenario implements Supplier<Map<String, Object>>
         speakers.muted = false;
         result.put("muted", List.of(set, !backend.muted(output)));
         result.put("others", List.of(headphones.volume, microphone.volume));
+        // another output than the default one
+        var before = speakers.volume;
+        backend.setVolume(backend.output(headphones.id).orElseThrow(), 0.3f);
+        levels.add(List.of(0.3f, headphones.volume));
+        levels.add(List.of(before, speakers.volume));
     }
 
     private void devices() throws CaptureException {

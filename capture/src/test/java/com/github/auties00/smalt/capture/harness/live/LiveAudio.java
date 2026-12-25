@@ -9,6 +9,7 @@ import com.github.auties00.smalt.testkit.Skip;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The virtual cable the live checks play through: what is played to its output comes out of its input, unheard.
@@ -72,9 +73,16 @@ record LiveAudio(AudioDevice.Output output, AudioDevice.Input input) {
         return found.get();
     }
 
-    /** Returns the test sound. */
-    static float[][] sound(long seed, int seconds) {
-        return Noise.of(seed, seconds * RATE, AMPLITUDE);
+    /**
+     * What is added to the seeds of the sounds: a device may still hold the end of the last run's sound, which must not
+     * pass for this one's. {@code smalt.harness.seed} repeats a run, whose seed the report names.
+     */
+    static final long SEED = Long.parseLong(Optional.of(Skip.setting("smalt.harness.seed", "SMALT_HARNESS_SEED"))
+            .filter(setting -> !setting.isBlank()).orElse(Long.toString(ProcessHandle.current().pid() * 10_000)));
+
+    /** Returns the test sound of a number. */
+    static float[][] sound(int number, int seconds) {
+        return Noise.of(SEED + number, seconds * RATE, AMPLITUDE);
     }
 
     /** Skips the case while another program plays: its sound would be in what the case judges. */

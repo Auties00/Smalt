@@ -81,6 +81,8 @@ final class ClockWindow extends Child {
                                         g.setColor(set ? Color.WHITE : Color.BLACK); g.fillRect(from, 0, to - from, h / 6);
                                         g.setColor(set ? Color.BLACK : Color.WHITE); g.fillRect(from, h / 6, to - from, h / 6);
                                     }
+                                    g.setColor(new Color(200, 40, 40)); g.fillRect(0, h / 3, w / 2, h / 3);
+                                    g.setColor(new Color(40, 40, 200)); g.fillRect(w / 2, h / 3, w / 2, h / 3);
                                     g.drawImage(field, 0, 120, null);
                                     g.setColor(flash ? Color.WHITE : Color.BLACK); g.fillRect(w * 3 / 4, h / 2, w / 4, h / 2);
                                     g.dispose();
@@ -102,7 +104,8 @@ final class ClockWindow extends Child {
                             case "MOVE", "SIZE" -> { var n = part[1].split(" "); int p = Integer.parseInt(n[0]), q = Integer.parseInt(n[1]);
                                 if (part[0].equals("MOVE")) EventQueue.invokeAndWait(() -> frame.setLocation(p, q));
                                 // the painter and the window agree on the size again before it paints on
-                                else synchronized (SmaltHarnessClock.class) { frame.setSize(p, q); frame.createBufferStrategy(2); } }
+                                else synchronized (SmaltHarnessClock.class) { EventQueue.invokeAndWait(() -> frame.setSize(p, q));
+                                    for (var again = 0; ; again++) try { frame.createBufferStrategy(2); break; } catch (IllegalStateException early) { if (again == 20) throw early; Thread.sleep(50); } } }
                             case "MINIMIZE" -> EventQueue.invokeAndWait(() -> frame.setExtendedState(Frame.ICONIFIED));
                             case "RESTORE" -> EventQueue.invokeAndWait(() -> frame.setExtendedState(Frame.NORMAL));
                             case "FREEZE" -> stopped = true;
@@ -205,6 +208,18 @@ final class ClockWindow extends Child {
             value |= set > inverse ? 1L << bit : 0;
         }
         return value;
+    }
+
+    /**
+     * Returns how far the two colored patches are off in a picture, in steps of the chroma: red (200, 40, 40) and blue
+     * (40, 40, 200) by the BT.709 matrix in limited range, which the README names.
+     */
+    static int colorError(YuvPicture picture) {
+        var row = picture.height() * 5 / 12 / 2;
+        var left = row * picture.uvStride() + picture.width() / 4 / 2;
+        var right = row * picture.uvStride() + picture.width() * 5 / 8 / 2;
+        return Math.max(Math.max(Math.abs((picture.u()[left] & 0xFF) - 112), Math.abs((picture.v()[left] & 0xFF) - 198)),
+                Math.max(Math.abs((picture.u()[right] & 0xFF) - 198), Math.abs((picture.v()[right] & 0xFF) - 122)));
     }
 
     /** Returns how long ago a painted time was, in milliseconds. */

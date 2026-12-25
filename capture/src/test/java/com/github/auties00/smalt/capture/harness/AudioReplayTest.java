@@ -97,6 +97,7 @@ class AudioReplayTest {
         }
         for (var session : List.of("capture", "loopback")) {
             cells.add(windows(session, "steady", Outcome.UNTOUCHED, null, 0));
+            cells.add(windows(session, "silenced", Outcome.UNTOUCHED, null, 0));
             cells.add(windows(session, "switch", Outcome.UNTOUCHED, null, 0));
         }
         return cells;

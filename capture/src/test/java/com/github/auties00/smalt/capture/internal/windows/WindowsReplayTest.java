@@ -70,6 +70,7 @@ class WindowsReplayTest {
             }
             // a tick lasts a thirtieth of a second
             run.expect("stamps", number(result, "stampError") <= 34_000, "a stamp is not the time of its picture: " + result);
+            run.expect("new-stamps", number(result, "stampAge") <= 34_000, "a repeated picture has an old stamp: " + result);
             run.expect("region", ((List<?>) result.get("configured")).size() == number(result, "opened") && ((List<?>) result.get("configured")).stream().allMatch("10,20,64,48"::equals)
                     && result.get("size").equals("64x48"), "not the region asked for: " + result);
             run.expect("failures", result.get("failures").equals(name.equals("failed") ? List.of("DeviceFailure") : List.of()),
