@@ -2,6 +2,9 @@ package com.github.auties00.smalt.capture.harness.live;
 
 import com.github.auties00.smalt.capture.audio.AudioCaptureSession;
 import com.github.auties00.smalt.capture.exception.CaptureException;
+import com.github.auties00.smalt.capture.internal.Platform;
+import com.github.auties00.smalt.capture.internal.macos.TapTrace;
+import com.github.auties00.smalt.testkit.harness.CaseRun;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -79,6 +82,14 @@ final class Recording implements AutoCloseable {
         synchronized (reads) {
             var read = reads.get(search(frame));
             return read[1] + (frame - read[0]) * 1_000_000 / session.sampleRate();
+        }
+    }
+
+    /** Measures the callbacks and the rebuilds of a session that is a process tap of macOS. */
+    void trace(CaseRun run, String name) {
+        var trace = Platform.current() == Platform.MACOS ? TapTrace.of(session) : "";
+        if (!trace.isEmpty()) {
+            run.measure(name, trace);
         }
     }
 

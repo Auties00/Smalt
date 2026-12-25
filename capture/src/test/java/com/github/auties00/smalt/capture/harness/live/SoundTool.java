@@ -83,8 +83,6 @@ final class SoundTool extends Child implements SoundLine {
                     System.out.println("READY"); System.out.flush();
                     var in = new java.io.BufferedReader(new java.io.InputStreamReader(System.in));
                     for (var said = in.readLine(); said != null && !said.equals("STOP"); said = in.readLine()) if (said.equals("GO")) own(work); else if (said.startsWith("MOVE ")) next = said.substring(5);
-                    // the old line may hang in a write for ever, so another thread plays on from its place
-                    else if (said.startsWith("REOPEN ")) { var name = said.substring(7); own(() -> { try { play((SourceDataLine) open(name, info, format), bytes, position / 4 * 4, info, format); } catch (Exception e) { System.out.println("LOST " + e); System.out.flush(); } }); }
                     stop = true;
                     line.stop();
                     line.close();
@@ -190,12 +188,6 @@ final class SoundTool extends Child implements SoundLine {
         }
         say("MOVE " + javaName(device));
         await("MOVED", 10);
-    }
-
-    /** Has a player open its output again, as an application does whose output went away, and play on from its place. */
-    void reopen(AudioDevice.Output device) throws IOException, InterruptedException {
-        say("REOPEN " + javaName(device));
-        await("PLAYING", 10);
     }
 
     @Override
