@@ -70,8 +70,9 @@ class ContinuityLiveTest {
      * A path of recorded sound.
      *
      * @param seed the seed of its sounds, less the number of the run: a device may still hold the end of the last case's
+     * @param own whether this process plays the sound and is the second recorder too
      */
-    private record Path(int seed, Opening opening, int rate, int channels, boolean exclusive) {
+    private record Path(int seed, Opening opening, int rate, int channels, boolean own) {
         Path(int seed, Opening opening, int rate, int channels) {
             this(seed, opening, rate, channels, false);
         }
@@ -82,13 +83,17 @@ class ContinuityLiveTest {
     }
 
     private static List<Case<Path>> paths() {
+        // no other process gets at a device that macOS lends to this one alone
+        var alone = Platform.current() == Platform.MACOS;
         return List.of(
                 new Case<>("input", "shared", new Path(100, (cable, _, _) -> AudioDevices.openCapture(cable.input(), options().build()),
                         LiveAudio.RATE, 2)),
                 new Case<>("input", "voice-format", new Path(110, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         AudioStreamOptions.builder().sampleRate(16_000).channels(1).build()), 16_000, 1)),
                 new Case<>("input", "exclusive", new Path(120, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
-                        options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2, true)),
+                        options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2, alone)),
+                new Case<>("input", "own-sound", new Path(160, (cable, _, _) -> AudioDevices.openCapture(cable.input(), options().build()),
+                        LiveAudio.RATE, 2, true)),
                 new Case<>("loopback", "device", new Path(130, (cable, _, _) -> AudioDevices.openLoopback(cable.output(),
                         options().build()), LiveAudio.RATE, 2)),
                 new Case<>("process-loopback", "include", new Path(140, (_, player, _) -> AudioDevices.openProcessLoopback(player,
@@ -134,10 +139,8 @@ class ContinuityLiveTest {
     private static Runnable record(LiveAudio cable, Path path, CaseRun run, int attempt) throws Exception {
         var seed = path.seed + attempt;
         var sound = LiveAudio.sound(seed, SECONDS + 5);
-        // no other process gets at a device that macOS lends to this one alone
-        var alone = path.exclusive && Platform.current() == Platform.MACOS;
-        try (var player = alone ? OwnSound.open(cable.output(), sound, LiveAudio.RATE) : cable.player(sound);
-             var second = alone ? OwnSound.open(cable.input(), null, LiveAudio.RATE) : cable.recorder(); var starvation = new Starvation();
+        try (var player = path.own ? OwnSound.open(cable.output(), sound, LiveAudio.RATE) : cable.player(sound);
+             var second = path.own ? OwnSound.open(cable.input(), null, LiveAudio.RATE) : cable.recorder(); var starvation = new Starvation();
              var recording = new Recording(path.opening.open(cable, player.handle(), second.handle()))) {
             second.go();
             player.go();
