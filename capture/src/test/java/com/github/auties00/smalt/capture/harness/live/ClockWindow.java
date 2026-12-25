@@ -112,10 +112,32 @@ final class ClockWindow extends Child {
                             case "WHERE" -> { var at = frame.getLocationOnScreen(); System.out.println("AT " + at.x + " " + at.y + " " + frame.getWidth() + " " + frame.getHeight()); }
                             case "DISPOSE" -> { closed = true; painter.join(); EventQueue.invokeAndWait(frame::dispose); }
                             case "BEEP" -> beep(part[1]);
+                            case "SHOOT" -> shoot(frame, Integer.parseInt(part[1]));
                         }
                         System.out.println("DONE " + part[0]); System.out.flush();
                     }
                     System.exit(0);
+                }
+                /**
+                 * Takes pictures of the window with the JDK's own Robot and says for each how long before the call began and
+                 * before it returned the time in it was painted: the screen shows a painting no sooner than the first tells.
+                 */
+                static void shoot(Frame frame, int count) throws Exception {
+                    var robot = new Robot();
+                    var ages = new StringBuilder("SHOT");
+                    for (var shot = 0; shot < count; shot++) {
+                        var before = System.nanoTime() / 1_000_000;
+                        var picture = robot.createScreenCapture(frame.getBounds());
+                        var after = System.nanoTime() / 1_000_000;
+                        long time = 0;
+                        for (var bit = 0; bit < 24; bit++) {
+                            int x = (2 * bit + 1) * picture.getWidth() / 48, set = picture.getRGB(x, picture.getHeight() / 12) & 255, inverse = picture.getRGB(x, picture.getHeight() / 4) & 255;
+                            if (Math.abs(set - inverse) < 150) time = Long.MIN_VALUE; else if (set > inverse) time |= 1L << bit;
+                        }
+                        if (time >= 0) ages.append(" ").append((before - time) & 0xFFFFFF).append(":").append((after - time) & 0xFFFFFF);
+                        Thread.sleep(20);
+                    }
+                    System.out.println(ages); System.out.flush();
                 }
                 /** Plays a tenth of a second of noise after pauses of 0.6 to 1.4 seconds, no two alike, and flashes while the line says it is played. */
                 static void beep(String device) throws Exception {
@@ -175,6 +197,21 @@ final class ClockWindow extends Child {
         var place = Arrays.stream(await("AT", 20).split(" ")).mapToInt(Integer::parseInt).toArray();
         await("DONE WHERE", 20);
         return place;
+    }
+
+    /**
+     * Has the JDK's Robot, which owes nothing to Smalt, measure how late this machine shows what is painted.
+     *
+     * @return for each picture the least and the most milliseconds between the painting and the picture; the least is
+     *         negative for a painting during the call
+     */
+    List<long[]> shots(int count) throws IOException, InterruptedException {
+        say("SHOOT " + count);
+        var shots = Arrays.stream(await("SHOT", 60).split(" ")).filter(shot -> !shot.isEmpty()).map(shot -> Arrays.stream(shot.split(":"))
+                // painted after the call began: the count of 24 bits went below zero
+                .mapToLong(age -> Long.parseLong(age) << 64 - BITS >> 64 - BITS).toArray()).toList();
+        await("DONE SHOOT", 20);
+        return shots;
     }
 
     /** Returns the window as the library lists it. */

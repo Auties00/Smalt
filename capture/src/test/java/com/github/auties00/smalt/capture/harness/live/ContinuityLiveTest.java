@@ -11,6 +11,7 @@ import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter.Break;
 import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter.Report;
 import com.github.auties00.smalt.capture.harness.meter.ContinuityMeter.Verdict;
 import com.github.auties00.smalt.capture.harness.meter.Noise;
+import com.github.auties00.smalt.capture.internal.Platform;
 import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
@@ -70,7 +71,10 @@ class ContinuityLiveTest {
      *
      * @param seed the seed of its sounds, less the number of the run: a device may still hold the end of the last case's
      */
-    private record Path(int seed, Opening opening, int rate, int channels) {
+    private record Path(int seed, Opening opening, int rate, int channels, boolean exclusive) {
+        Path(int seed, Opening opening, int rate, int channels) {
+            this(seed, opening, rate, channels, false);
+        }
     }
 
     private static AudioStreamOptions.Builder options() {
@@ -84,7 +88,7 @@ class ContinuityLiveTest {
                 new Case<>("input", "voice-format", new Path(110, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
                         AudioStreamOptions.builder().sampleRate(16_000).channels(1).build()), 16_000, 1)),
                 new Case<>("input", "exclusive", new Path(120, (cable, _, _) -> AudioDevices.openCapture(cable.input(),
-                        options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2)),
+                        options().shareMode(AudioShareMode.EXCLUSIVE).build()), LiveAudio.RATE, 2, true)),
                 new Case<>("loopback", "device", new Path(130, (cable, _, _) -> AudioDevices.openLoopback(cable.output(),
                         options().build()), LiveAudio.RATE, 2)),
                 new Case<>("process-loopback", "include", new Path(140, (_, player, _) -> AudioDevices.openProcessLoopback(player,
@@ -130,7 +134,10 @@ class ContinuityLiveTest {
     private static Runnable record(LiveAudio cable, Path path, CaseRun run, int attempt) throws Exception {
         var seed = path.seed + attempt;
         var sound = LiveAudio.sound(seed, SECONDS + 5);
-        try (var player = cable.player(sound); var second = cable.recorder(); var starvation = new Starvation();
+        // no other process gets at a device that macOS lends to this one alone
+        var alone = path.exclusive && Platform.current() == Platform.MACOS;
+        try (var player = alone ? OwnSound.open(cable.output(), sound, LiveAudio.RATE) : cable.player(sound);
+             var second = alone ? OwnSound.open(cable.input(), null, LiveAudio.RATE) : cable.recorder(); var starvation = new Starvation();
              var recording = new Recording(path.opening.open(cable, player.handle(), second.handle()))) {
             second.go();
             player.go();
@@ -140,6 +147,13 @@ class ContinuityLiveTest {
             var reference = second.recorded();
             var delay = starvation.millis();
             var own = path.rate == LiveAudio.RATE ? meter(sound).judge(heard) : resampled(sound, path.rate, heard);
+            if (path.channels == 1 && own.count(Verdict.DAMAGED) > 0) {
+                // tells a recording of one channel from a damaged one
+                for (var channel = 0; channel < 2; channel++) {
+                    run.measure("as-channel-" + channel + suffix(attempt), resampled(new float[][]{sound[channel], sound[channel]},
+                            path.rate, heard).toString());
+                }
+            }
             var other = meter(sound).judge(reference);
             var losses = own.breaks().stream().filter(gap -> !shared(gap, other, path.rate)).toList();
             run.measure("seed", LiveAudio.SEED);
@@ -237,22 +251,29 @@ class ContinuityLiveTest {
                     var hidden = LiveAudio.sound(202, SECONDS + 5);
                     try (var player = cable.player(heard); var other = cable.player(hidden)) {
                         repeated(run, attempt -> {
-                            try (var starvation = new Starvation(); var recording = new Recording(AudioDevices
+                            try (var second = cable.recorder(); var starvation = new Starvation(); var recording = new Recording(AudioDevices
                                     .openProcessLoopback((mode == ProcessLoopbackMode.EXCLUDE_TREE ? other : player).handle(), mode,
                                             options().build()))) {
+                                second.go();
                                 if (attempt == 1) {
                                     player.go();
                                     other.go();
                                 }
                                 Thread.sleep(3_000);
                                 var report = meter(heard).judge(recording.sound(0));
+                                // the second recorder hears both, each at 0.7 of the whole, and so tells how much there was
+                                var both = new ContinuityMeter(heard, LiveAudio.RATE, 0.6, 6).judge(second.recorded());
                                 run.measure("smalt" + suffix(attempt), report.toString());
+                                run.measure("java-sound" + suffix(attempt), both.toString());
                                 if (starvation.millis() > STARVED_MILLIS && !report.breaks().isEmpty()) {
                                     return null;
                                 }
+                                var there = both.count(Verdict.RIGHT) + both.count(Verdict.LEVEL);
+                                Skip.unless(there >= 100, "env:player-silent", "the second recorder does not hear the player either");
                                 return () -> {
-                                    run.expect("heard", report.count(Verdict.RIGHT) >= 200,
-                                            "the other process is not heard: " + report);
+                                    // three seconds less a slow start, which the second recorder shows, and a tenth of one's own
+                                    run.expect("heard", report.count(Verdict.RIGHT) >= Math.min(200, there - 10),
+                                            "the other process is not heard: " + report + "; the second recorder has " + there);
                                     // the sound left out would be as loud as the one heard, and damage every block
                                     run.expect("left-out", report.count(Verdict.DAMAGED) == 0,
                                             "the process left out is heard: " + report);
@@ -294,7 +315,10 @@ class ContinuityLiveTest {
             samples[2 * frame] = sound[0][frame];
             samples[2 * frame + 1] = sound[1][frame];
         }
-        try (var first = cable.recorder(); var second = cable.recorder(); var starvation = new Starvation();
+        // no other process gets at a device that macOS lends to this one alone
+        var alone = options.shareMode() == AudioShareMode.EXCLUSIVE && Platform.current() == Platform.MACOS;
+        try (var first = alone ? OwnSound.open(cable.input(), null, LiveAudio.RATE) : cable.recorder();
+             var second = alone ? OwnSound.open(cable.input(), null, LiveAudio.RATE) : cable.recorder(); var starvation = new Starvation();
              var before = options.shareMode() == AudioShareMode.SHARED
                      ? new Recording(AudioDevices.openLoopback(cable.output(), options().build())) : null;
              var session = AudioDevices.openPlayback(cable.output(), options)) {
@@ -355,7 +379,10 @@ class ContinuityLiveTest {
                     ? AudioDevices.openCapture(cable.input(), options().build())
                     : AudioDevices.openLoopback(cable.output(), options().build()))) {
                 player.go();
-                Thread.sleep(2_000);
+                // a cable that nobody played to may hand out its first sound late
+                for (var waited = 0; waited < 50 && recording.frames() <= LiveAudio.RATE; waited++) {
+                    Thread.sleep(100);
+                }
                 var had = recording.frames();
                 String refused = null;
                 try (var _ = kind == 0 ? AudioDevices.openCapture(cable.input(), exclusive)

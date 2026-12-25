@@ -2,11 +2,22 @@
 # on a Windows runner, which has no audio endpoint of its own, and starts the audio services. The driver pack and
 # Microsoft's devcon tool are downloaded and pinned by SHA-256 (VB-CABLE is donationware: it is downloaded at CI
 # time, never committed). The method is the one of LABSN/sound-ci-helpers and Mozilla cubeb's CI.
+# -TwoOutputs installs the newer pack, whose driver has a second render endpoint, "CABLE In 16ch", for the live checks
+# of the harness; its inf and catalog are those of Windows 10.
+param([switch] $TwoOutputs)
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version 2.0
 
 $driverUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack43.zip"
 $driverSha256 = "66fd0a4d9f4896ff41632b7e3d53892c085c4561f53e8ae8d0f0bc10eedd1cdd"
+$inf = "vbMmeCable64_win7.inf"
+$cat = "vbaudio_cable64_win7.cat"
+if ($TwoOutputs) {
+    $driverUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip"
+    $driverSha256 = "b950e39f01af1d04ea623c8f6d8eb9b6ea5c477c637295fabf20631c85116bfb"
+    $inf = "vbMmeCable64_win10.inf"
+    $cat = "vbaudio_cable64_win10.cat"
+}
 $devconUrl = "https://github.com/LABSN/sound-ci-helpers/raw/20a2b9bbd21fd005d8fe89933901506dba84ea4e/windows/devcon.exe"
 $devconSha256 = "97cff42f8c0fe4fbdf991273159516bf78090625a933c3983ebd6f62284e329a"
 
@@ -29,7 +40,7 @@ function Get-Pinned([string] $Url, [string] $Sha256, [string] $Path) {
     }
 }
 
-$zip = Join-Path $work "VBCABLE_Driver_Pack43.zip"
+$zip = Join-Path $work "driver.zip"
 $devcon = Join-Path $work "devcon.exe"
 Get-Pinned $driverUrl $driverSha256 $zip
 Get-Pinned $devconUrl $devconSha256 $devcon
@@ -38,7 +49,7 @@ $driver = Join-Path $work "driver"
 Expand-Archive -Force -LiteralPath $zip -DestinationPath $driver
 
 # Trust the driver's signer so that devcon installs it without a prompt.
-$catalog = Join-Path $driver "vbaudio_cable64_win7.cat"
+$catalog = Join-Path $driver $cat
 $signature = Get-AuthenticodeSignature -FilePath $catalog
 if ($null -eq $signature.SignerCertificate) {
     throw "no signer certificate on $catalog"
@@ -49,7 +60,7 @@ $certificate = Join-Path $work "vbcable.cer"
 & certutil.exe -addstore -f "TrustedPublisher" $certificate
 if ($LASTEXITCODE -ne 0) { throw "certutil failed with $LASTEXITCODE" }
 
-& $devcon install (Join-Path $driver "vbMmeCable64_win7.inf") "VBAudioVACWDM"
+& $devcon install (Join-Path $driver $inf) "VBAudioVACWDM"
 if ($LASTEXITCODE -ne 0) { throw "devcon failed with $LASTEXITCODE" }
 
 foreach ($service in "AudioEndpointBuilder", "Audiosrv") {

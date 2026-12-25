@@ -65,7 +65,7 @@ class Child implements AutoCloseable {
     }
 
     /** {@return its process} */
-    ProcessHandle handle() {
+    public ProcessHandle handle() {
         return process.toHandle();
     }
 

@@ -143,7 +143,9 @@ record SystemState(Map<String, String> values, List<Long> players) {
         // the controls of the cameras of the fixtures
         for (var node : List.of("/dev/video10", "/dev/video30")) {
             if (Files.exists(Path.of(node))) {
-                run("v4l2-ctl", "-d", node, "--list-ctrls").lines().filter(line -> line.contains("value="))
+                run("v4l2-ctl", "-d", node, "--list-ctrls").lines()
+                        // what no program can write, the camera itself changes
+                        .filter(line -> line.contains("value=") && !line.contains("read-only"))
                         .forEach(line -> values.put(node + " " + line.strip().split(" ")[0],
                                 line.replaceAll(".*(value=\\S+).*", "$1")));
             }

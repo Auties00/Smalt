@@ -90,11 +90,19 @@ class VoiceLiveTest {
     }
 
     /** What a capture heard in each part of the call, in decibels of full scale, and how much of it is exactly zero. */
-    private record Heard(double far, double near, double both, double zeros, VoiceProcessingState state) {
+    private record Heard(double far, double near, double both, double zeros, long echoMillis, VoiceProcessingState state) {
+        /**
+         * Returns by how much an echo was lowered beside this call, in decibels, more than the near voice was: a gain control
+         * moves both.
+         */
+        double lowered(Heard processed) {
+            return far - processed.far + processed.near - near;
+        }
+
         @Override
         public String toString() {
-            return String.format(Locale.ROOT, "far voice alone %.1f dB, near voice alone %.1f dB, both %.1f dB, %.0f %% exact zeros, %s",
-                    far, near, both, 100 * zeros, state);
+            return String.format(Locale.ROOT, "far voice alone %.1f dB, near voice alone %.1f dB, both %.1f dB, %.0f %% exact zeros, echo %d ms after the loudspeaker, %s",
+                    far, near, both, 100 * zeros, echoMillis, state);
         }
     }
 
@@ -109,17 +117,20 @@ class VoiceLiveTest {
     }
 
     private static Heard call(LiveAudio cable, AudioDevice.Output room, AudioDevice.Input microphone, float[] far, float[] near,
-                              boolean processed) throws Exception {
+                              boolean processed, boolean own) throws Exception {
         var desktop = new float[near.length];
         for (var frame = 0; frame < desktop.length; frame++) {
             desktop[frame] = near[frame] + (frame < ECHO_FRAMES ? 0 : far[frame - ECHO_FRAMES] / 2);
         }
         var options = AudioStreamOptions.builder().sampleRate(RATE).channels(1).voiceProcessing(processed).build();
-        try (var loudspeaker = SoundTool.player(cable.output(), new float[][]{far, far}, RATE);
+        try (var loudspeaker = own ? OwnSound.open(cable.output(), new float[][]{far, far}, RATE)
+                : SoundTool.player(cable.output(), new float[][]{far, far}, RATE);
+             var played = new Recording(AudioDevices.openCapture(cable.input(), AudioStreamOptions.builder().sampleRate(RATE).channels(2).build()));
              var desk = SoundTool.player(room, new float[][]{desktop, desktop}, RATE);
              var recording = new Recording(AudioDevices.openCapture(microphone, options))) {
             Thread.sleep(1_000);
             var start = recording.frames();
+            var before = played.frames();
             loudspeaker.go();
             desk.go();
             Thread.sleep((ALONE + NEAR + BOTH) * 1_000L);
@@ -129,23 +140,40 @@ class VoiceLiveTest {
             for (var sample : sound) {
                 zeros += sample == 0 ? 1 : 0;
             }
+            // the far voice begins the call, so the first sound at the microphone is its echo
+            var echo = onset(recording, start);
+            var voice = onset(played, before);
+            var after = echo < 0 || voice < 0 ? -1 : (recording.micros(echo) - played.micros(voice)) / 1_000;
             // the ends of each part are left out: the players start a moment apart, and a canceller has to learn first
             return new Heard(level(sound, ALONE - 3, ALONE - 0.5), level(sound, ALONE + 1, ALONE + NEAR - 0.5),
-                    level(sound, ALONE + NEAR + 1, ALONE + NEAR + BOTH - 0.5), (double) zeros / sound.length, state);
+                    level(sound, ALONE + NEAR + 1, ALONE + NEAR + BOTH - 0.5), (double) zeros / sound.length, after, state);
         }
+    }
+
+    /** Returns the first frame from one on that is as loud as a voice, or -1. */
+    private static int onset(Recording recording, int from) {
+        var sound = recording.sound(from)[0];
+        for (var frame = 0; frame < sound.length; frame++) {
+            if (Math.abs(sound[frame]) > 0.02) {
+                return from + frame;
+            }
+        }
+        return -1;
     }
 
     @TestFactory
     @DisplayName("the near voice comes through, and the echo goes where the session says it is cancelled (CI)")
     Stream<DynamicTest> call() throws Exception {
-        return Check.of(VoiceLiveTest.class).cases("voice", List.of(new Case<>("capture", "call", 0)), (_, run) -> {
+        return Check.of(VoiceLiveTest.class).cases("voice", List.of(new Case<>("capture", "call", false),
+                // the system may cancel only what this process plays: the documentation names all of the default output
+                new Case<>("capture", "call-own-sound", true)), (own, run) -> {
             LiveAudio.requireChangeable();
             var cable = LiveAudio.cable();
             // on Windows there is one cable: its canceller, had it one, would hear the whole room as echo
             Skip.when(Platform.current() == Platform.WINDOWS, "device:second-input", "Windows runners have one virtual input");
             var room = cable.second();
-            var microphone = AudioDevices.inputs().stream().filter(input -> input.name().contains(Platform.current() == Platform.MACOS
-                    ? "BlackHole 16ch" : "smalt-second")).findFirst().orElseThrow();
+            var microphone = LiveAudio.heardOn(room);
+            Skip.unlessDevice(microphone != null, "second-input", "no input of " + room.name());
             var frames = (ALONE + NEAR + BOTH + 2) * RATE;
             var far = voice(210, 600, 1_700, frames);
             silence(far, ALONE, ALONE + NEAR);
@@ -153,10 +181,11 @@ class VoiceLiveTest {
             silence(near, 0, ALONE);
             var before = SystemState.read();
             try {
-                var plain = call(cable, room, microphone, far, near, false);
-                var processed = call(cable, room, microphone, far, near, true);
+                var plain = call(cable, room, microphone, far, near, false, own);
+                var processed = call(cable, room, microphone, far, near, true, own);
                 run.measure("plain", plain.toString());
                 run.measure("processed", processed.toString());
+                run.measure("echo-lowered-db", plain.lowered(processed));
                 run.expect("off", plain.state == VoiceProcessingState.OFF, "without voice processing: " + plain);
                 run.expect("heard", plain.near > -60 && plain.far > -60, "the room is silent: " + plain);
                 // the answer to macOS's exact zeros: a canceller may silence an echo, never a voice
@@ -165,8 +194,8 @@ class VoiceLiveTest {
                 run.expect("double-talk", processed.both > plain.near - 2 * NEAR_DECIBELS,
                         "the near voice is lost while both talk: " + processed + "; without processing " + plain);
                 if (processed.state == VoiceProcessingState.APPLIED) {
-                    run.expect("echo", processed.far < plain.far - ECHO_DECIBELS,
-                            "reported as applied, the echo stays: " + processed + "; without processing " + plain);
+                    run.expect("echo", plain.lowered(processed) >= ECHO_DECIBELS, String.format(Locale.ROOT,
+                            "reported as applied, the echo is lowered by %.1f dB: ", plain.lowered(processed)) + processed + "; without processing " + plain);
                 }
             } finally {
                 // a gain control that leaves the microphone at a third of its volume shows here

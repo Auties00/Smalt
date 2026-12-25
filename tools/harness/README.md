@@ -97,13 +97,22 @@ What the simulations take for granted is listed in `SimMac` and `SimWindows`, wi
 
 | Cases | What is judged | By |
 |---|---|---|
-| `record:`, `leave-out:`, `beside-exclusive:` | every 10 ms block of input, loopback and process loopback: its place in the sound, both channels, the level within 0.5 dB, nothing lost or repeated without a report (`ContinuityMeter`) | the sound played by Java Sound in another process; its recorder tells losses of the cable from the session's |
+| `record:`, `leave-out:`, `beside-exclusive:` | every 10 ms block of input, loopback and process loopback: its place in the sound, both channels, the level within 0.5 dB, nothing lost or repeated without a report (`ContinuityMeter`) | the sound played by Java Sound in another process; its recorder tells losses of the cable from the session's. An exclusive session of macOS shuts other processes out, so there both run in the test's own |
 | `play:` | the same for a playback | two recorders of Java Sound |
 | `moving:`, `frozen:`, `change:`, `sound:` | pictures of a window that paints the time: none old, none out of order, stamps that keep pace, the right colors; the window moved, resized, minimized, closed; its sound with its picture | the painted time |
-| `region:` | a region is that part of the source, to the pixel | the painted field, ffmpeg |
+| `region:` | a region is that part of the source, to the pixel | the painted field; ffmpeg before and after (on Linux the system's, as the pinned one has no x11grab) |
 | `process:` | a process loopback while its process moves to another output, starts late, ends | the sound played |
-| `device:`, `voice:` | the default, a device, its rate or the service changes; a call with voice processing. They change the machine, so they run only where `GITHUB_ACTIONS` and `SMALT_HARNESS_CHANGES_DEVICES` are both `true` | the sound played |
-| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job, under the same two conditions | ffmpeg |
+| `device:`, `voice:` | the default, a device, its rate or the service changes; a call with voice processing. They change the machine, so they run only where `GITHUB_ACTIONS` and `SMALT_HARNESS_CHANGES_DEVICES` are both `true` | the sound played; where a playback or a moved player is not heard, a recorder of Java Sound that has to hear Java Sound's own player there |
+| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job, under the same two conditions | ffmpeg, the kernel's own value of a control |
+
+After a change only frames that come from then on count, so that a session which delivers nothing any more fails. Sound
+that went through another rate is also looked for by its tones below 14 kHz.
+
+A hosted Mac draws without a graphics card, and late. There, and only there, the limits for the age of a picture grow by
+the delay the JDK's `Robot` proves at the start of the case, by 100 ms at most (`LateScreen`); the report has both numbers.
+
+On CI the devices are set up for these checks first, all at 48 kHz: `change-linux.sh prepare`, `change-windows.ps1
+prepare`, and on Windows the newer VB-Audio driver, which has a second output.
 
 Around each sound case the volumes, mutes, defaults and formats of all devices are read with the system's own tools and
 must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device

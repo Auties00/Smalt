@@ -398,10 +398,17 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./.github/scripts/windows-audio.ps1
+          ./.github/scripts/windows-audio.ps1 -TwoOutputs:$('${{ inputs.harness }}' -eq 'true')
+          $output = "Speakers (VB-Audio"
+          if (Get-PnpDevice -Class AudioEndpoint | Where-Object { $_.FriendlyName -like "CABLE Input*" }) { $output = "CABLE Input" }
+          if ('${{ inputs.harness }}' -eq 'true') {
+            # of the two outputs, the one the tests play to is the default
+            $env:SMALT_HARNESS_CHANGES_DEVICES = "true"
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 default ($output -replace " \(.*", "")
+          }
           New-Item -Force -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" | Out-Null
           New-ItemProperty -Force -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" -Name LetAppsAccessMicrophone -Value 1 -PropertyType DWord | Out-Null
-          "SMALT_TEST_AUDIO_LOOPBACK=Speakers (VB-Audio|CABLE Output" >> $env:GITHUB_ENV
+          "SMALT_TEST_AUDIO_LOOPBACK=$output|CABLE Output" >> $env:GITHUB_ENV
           "SMALT_CAPTURE_REQUIRE_DEVICES=screen,window,audio-loopback,audio-input,audio-output" >> $env:GITHUB_ENV
           # a test JVM writes a minidump of a crash on a thread it did not create there (testkit.NativeCrashDumps)
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\crash-dumps" | Out-Null
@@ -552,8 +559,10 @@ jobs:
             -Dsurefire.failIfNoSpecifiedTests=false
 
       # The checks play a known sound through the virtual devices, paint a clock in a window, and change the devices,
-      # the defaults and the sound service under running sessions; SMALT_HARNESS_CHANGES_DEVICES lets them. The second
-      # sink of Linux is the microphone of the call with voice processing and the other output of the switches.
+      # the defaults and the sound service under running sessions; SMALT_HARNESS_CHANGES_DEVICES lets them. The state
+      # the tests before left is printed first. The devices then run at the 48 kHz of the sounds, so that nothing between
+      # the programs converts them. The second sink of Linux is the microphone of the call with voice processing and the
+      # other output of the switches.
       - name: Live checks of the harness
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' && inputs.harness == 'true' }}
         shell: bash
@@ -562,7 +571,14 @@ jobs:
           SMALT_HARNESS_CHANGES_DEVICES: 'true'
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            pactl load-module module-null-sink sink_name=smalt-second sink_properties=device.description=smalt-second
+            { pactl list sinks; pactl list sources; } | grep -E "Name:|Volume:|Mute:|Sample Specification:"
+            bash tools/harness/capture/change-linux.sh prepare
+            export SMALT_TEST_AUDIO_LOOPBACK='pulse:smalt|pulse:smalt.monitor'
+          elif [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 prepare
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/windows-audio-state.ps1
+          else
+            SwitchAudioSource -c -t output; SwitchAudioSource -c -t input
           fi
           python tools/harness/harness.py run --check live
 
