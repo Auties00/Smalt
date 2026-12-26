@@ -31,6 +31,11 @@ Jump to [Quick start](#quick-start) for code.
 > [!IMPORTANT]
 > Smalt follows [semantic versioning](https://semver.org): from `1.0.0` on, the exported API changes incompatibly only in a major release.
 
+> [!WARNING]
+> **Location data:** in `1.0.0`, `stripLocation` can leave a position in photos, videos and audio files, and `hasLocation`
+> can then answer `false`. For images `stripAll` removes more, but it is not complete either. Do not rely on them to protect
+> someone's location. The fix comes with `1.1.0`.
+
 **Contents:** [Install](#install) · [Modules](#modules) · [JVM flags](#jvm-flags) · [Quick start](#quick-start) ·
 [What it handles](#what-it-handles) · [Performance](#performance) · [Documentation](#documentation) ·
 [Contributing](#contributing) · [Acknowledgments](#acknowledgments) · [Donations](#donations) · [License](#license)

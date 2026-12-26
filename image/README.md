@@ -66,6 +66,10 @@ byte[] rotated = JpegTransforms.rotate(MediaSource.of(jpegBytes), 90); // MediaE
 ImageMetadataEditor.apply(Path.of("photo.jpg"), ImageMetadataEdit.stripLocation());
 ```
 
+> [!WARNING]
+> In `1.0.0` this can leave a position in the file, and `hasLocation` can then answer `false`. `stripAll` removes more, but it is not
+> complete either. Do not rely on them to protect someone's location. The fix comes with `1.1.0`.
+
 ### Turn an animated GIF into an animated WebP
 
 Any animation reader feeds any animation writer, frame by frame; pass the loop count on, or the WebP loops forever.

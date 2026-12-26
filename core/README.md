@@ -251,7 +251,7 @@ Every container below is read and written.
 
 `StandardTag` names one vocabulary across ID3v2, Vorbis comments, MP4, Matroska, APE and RIFF INFO, with the Picard and Matroska native names: titles, people (composer, conductor, remixer, arranger, engineer, producer, mixer, DJ), dates (release and original release), release data (label, catalog number, barcode, media, country, status, type, ASIN), work and movement, mood, key, ReplayGain, MusicBrainz and AcoustID identifiers, rating, play count, web pages and lyrics. The structured ID3v2 frames read and write as keys too: comments and lyrics with a description and language (`comment:Source`), synchronized lyrics as LRC text (`SYLT`), the involved people and musician credits lists (`TIPL`, `TMCL`, `IPLS`), the movement (`MVIN`), the play counter (`PCNT`), user URLs (`WXXX`) and encapsulated objects (`GEOB`, as attachments). The legacy Vorbis `COVERART` field reads as a front cover. `SoundCheck` converts the iTunes `iTunNORM` tag, and `ReplayGain` reads and writes it as a third tag form.
 
-`TagEditor.stripLocation` removes GPS and place data in one call. `XmpPacket` parses, edits and writes XMP, qualifiers (`XmpValue.qualifiers`, such as `xmpidq:Scheme`) included.
+`TagEditor.stripLocation` removes the GPS and place data it knows in one call; in `1.0.0` it can leave a position in the file, and `hasLocation` can then answer `false`, so do not rely on it to protect someone's location. `XmpPacket` parses, edits and writes XMP, qualifiers (`XmpValue.qualifiers`, such as `xmpidq:Scheme`) included.
 
 <details>
 <summary><b>Codecs each muxer writes</b></summary>
