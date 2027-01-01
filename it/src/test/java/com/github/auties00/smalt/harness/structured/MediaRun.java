@@ -194,8 +194,18 @@ final class MediaRun {
         if (media == null) {
             return;
         }
-        if (description.toString().matches("(?s).*(ffmpeg|mkvmerge).*")) {
-            trial.made(media.path());
+        if (description.plain("writer")) {
+            var coded = new ArrayList<Path>();
+            for (var number = 1; number <= 2; number++) {
+                if ((number == 1 || !description.plain("t2.codec")) && essence("t" + number + ".").outside()) {
+                    coded.add(essence("t" + number + ".").file());
+                }
+            }
+            if (!coded.isEmpty()) {
+                trial.made(coded);
+            }
+        } else {
+            trial.made(List.of(media.path()));
         }
         trial.fact("container", media.container().name());
         trial.fact("tracks", media.codecs().stream().map(Enum::name).toList());
@@ -754,7 +764,8 @@ final class MediaRun {
 
     private Recipe recipe(OutputContainer container, List<Recipe> inputs) {
         if (description.get("writer").equals("mkvmerge")) {
-            var arguments = new ArrayList<>(List.of("-q", "-o", "{out}"));
+            // the same file every time: its identifiers are drawn from the seed, and it has no date
+            var arguments = new ArrayList<>(List.of("-q", "--deterministic", "1", "-o", "{out}"));
             if (container == OutputContainer.WEBM) {
                 arguments.add("--webm");
             }
@@ -1926,7 +1937,7 @@ final class MediaRun {
 
     /** Whether the first sound of a Matroska file stops and goes on later, by the description of what was written. */
     private boolean soundStops(Media media) {
-        return media.sound() && media.container().format() == ContainerFormat.MATROSKA && !description.plain((TrackKind.AUDIO == Codec.valueOf(
+        return media.sound() && List.of(ContainerFormat.MATROSKA, ContainerFormat.MP4).contains(media.container().format()) && !description.plain((TrackKind.AUDIO == Codec.valueOf(
                 description.get("t1.codec")).kind() ? "t1." : "t2.") + "gap");
     }
 

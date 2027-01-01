@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.harness.join;
 
+import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.track.Codec;
 
@@ -44,8 +45,10 @@ final class VideoRules {
                     ? VideoJudges.hm(run, video, video.packets, video.frameBytes()) : null);
             WHOLE.put(video, whole);
         }
+        run.said(Oracle.Tool.FFMPEG);
         var theirs = whole.ffmpeg();
         if (whole.hm() != null) {
+            run.said(Oracle.Tool.HMDEC);
             // ffmpeg filters the edges of refreshed slices wrongly, so its samples do not decide here
             run.measure("ffmpeg.differs", ours.equals(theirs) ? 0 : 1);
             var hashes = whole.hm();
@@ -408,6 +411,11 @@ final class VideoRules {
         one.frames().stream().filter(frame -> exact(video, frame)).forEach(frame -> right.add(frame.pts()));
         var late = four.frames().stream().filter(frame -> !exact(video, frame) && promised.contains(frame.pts())
                 && right.contains(frame.pts())).map(Decoded.Frame::pts).toList();
+        // pictures that are wrong with one thread too, and wrong in another way
+        var hashes = new java.util.HashMap<Long, String>();
+        one.frames().forEach(frame -> hashes.put(frame.pts(), frame.hash()));
+        var others = four.frames().stream().filter(frame -> !exact(video, frame) && hashes.containsKey(frame.pts())
+                && !right.contains(frame.pts()) && !frame.hash().equals(hashes.get(frame.pts()))).count();
         return often(fault, second) + (second.size() >= first.size() ? "" : second.size() == first.size() - 1
                 && first.contains(last) && !second.contains(last) ? ", without the last picture" : ", "
                 + (first.size() - second.size()) + " fewer") + (early && !fault.late() ? ", wrong before the fault" : "")
@@ -415,7 +423,8 @@ final class VideoRules {
                 + (four.failures() == one.failures() ? "" : ", other failures")
                 + (second.stream().sorted().toList().equals(second) || !first.stream().sorted().toList().equals(first) ? ""
                 : ", out of order " + places(IntStream.range(1, second.size()).filter(index -> second.get(index)
-                < second.get(index - 1)).mapToObj(second::get).toList()));
+                < second.get(index - 1)).mapToObj(second::get).toList()))
+                + (others == 0 ? "" : "; " + others + " of the wrong pictures have other samples than with one thread");
     }
 
     /** Says which times are shown more often than packets have them. */

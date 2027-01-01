@@ -33,6 +33,12 @@ def main():
         (OUT / 'status.json').write_text(json.dumps(status, indent=1))
         print(values, flush=True)
 
+    for file, old, new in part.get('plant', []):
+        # a planted bug, in the files of this machine alone: what the harness says of it is the result
+        path = ROOT / file
+        text = path.read_text(encoding='utf-8')
+        assert text.count(old) == 1, (file, text.count(old))
+        path.write_text(text.replace(old, new), encoding='utf-8')
     build = [shutil.which('mvn'), '-B', '-ntp', '-q', '-Pharness', 'test-compile']
     for attempt in range(3):
         with open(OUT / 'build.log', 'w') as log:

@@ -1,101 +1,7 @@
 {
  "parts": [
   {
-   "id": "list-extremes",
-   "runs": [
-    {
-     "check": "list"
-    },
-    {
-     "check": "replay"
-    },
-    {
-     "check": "siblings"
-    },
-    {
-     "check": "extremes"
-    }
-   ]
-  },
-  {
-   "id": "privacy-edits",
-   "runs": [
-    {
-     "check": "privacy"
-    },
-    {
-     "check": "edits"
-    }
-   ]
-  },
-  {
-   "id": "reader-ways",
-   "runs": [
-    {
-     "check": "reader"
-    },
-    {
-     "check": "ways"
-    }
-   ]
-  },
-  {
-   "id": "quality-cost",
-   "runs": [
-    {
-     "check": "quality"
-    },
-    {
-     "check": "cost"
-    }
-   ]
-  },
-  {
-   "id": "join-training",
-   "runs": [
-    {
-     "check": "join"
-    },
-    {
-     "check": "training"
-    }
-   ]
-  },
-  {
-   "id": "players-1",
-   "runs": [
-    {
-     "check": "players",
-     "shard": "1/2"
-    }
-   ]
-  },
-  {
-   "id": "players-2",
-   "runs": [
-    {
-     "check": "players",
-     "shard": "2/2"
-    }
-   ]
-  },
-  {
-   "id": "live-linux",
-   "os": "ubuntu-24.04",
-   "live": true
-  },
-  {
-   "id": "live-windows",
-   "os": "windows-latest",
-   "live": true
-  },
-  {
-   "id": "live-macos",
-   "os": "macos-latest",
-   "live": true
-  },
-  {
-   "id": "list-pinned",
+   "id": "list-1",
    "pinned": true,
    "runs": [
     {
@@ -108,15 +14,71 @@
    ]
   },
   {
-   "id": "list-pinned-again",
+   "id": "list-2",
    "pinned": true,
    "runs": [
     {
      "check": "list"
-    },
+    }
+   ]
+  },
+  {
+   "id": "list-3",
+   "pinned": true,
+   "runs": [
     {
-     "check": "list",
-     "saved": true
+     "check": "list"
+    }
+   ]
+  },
+  {
+   "id": "plant-short-end",
+   "note": "A PLANTED ERROR for testing the tests, made in the checkout of this job alone: what the harness says of it is the result",
+   "pinned": true,
+   "plant": [
+    [
+     "core/src/main/java/com/github/auties00/smalt/container/matroska/MatroskaMuxer.java",
+     "Double.doubleToLongBits(endTicks);",
+     "Double.doubleToLongBits(Math.max(1, endTicks - 7));"
+    ]
+   ],
+   "runs": [
+    {
+     "check": "list"
+    }
+   ]
+  },
+  {
+   "id": "plant-no-seek",
+   "note": "A PLANTED ERROR for testing the tests, made in the checkout of this job alone: what the harness says of it is the result",
+   "pinned": true,
+   "plant": [
+    [
+     "core/src/main/java/com/github/auties00/smalt/container/matroska/MatroskaDemuxer.java",
+     "    public boolean isSeekable() {\n        return true;",
+     "    public boolean isSeekable() {\n        return tracks().stream().noneMatch(track -> track.codec() == com.github.auties00.smalt.track.Codec.OPUS);"
+    ]
+   ],
+   "runs": [
+    {
+     "check": "list"
+    }
+   ]
+  },
+  {
+   "id": "plant-flac-seek",
+   "note": "A PLANTED ERROR for testing the tests, made in the checkout of this job alone: what the harness says of it is the result",
+   "pinned": true,
+   "plant": [
+    [
+     "core/src/main/java/com/github/auties00/smalt/container/flac/FlacDemuxer.java",
+     "    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {\n",
+     "    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {\n        if (micros > 0) {\n            return;\n        }\n"
+    ]
+   ],
+   "runs": [
+    {
+     "check": "list"
     }
    ]
   }

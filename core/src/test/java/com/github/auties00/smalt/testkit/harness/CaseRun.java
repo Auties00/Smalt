@@ -159,6 +159,15 @@ public final class CaseRun {
     }
 
     /**
+     * Notes that what a tool said in an earlier case judges this one too, so that the rules name it whichever case came first.
+     *
+     * @param tool the tool
+     */
+    public void said(Oracle.Tool tool) {
+        judges.add(tool.executable());
+    }
+
+    /**
      * Asks an outside tool and returns its output with what it wrote on standard error, for a rule about its warnings;
      * the rules of {@link #judge} apply, but the output may be empty when the tool warned about something.
      *

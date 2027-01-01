@@ -10,9 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-import java.util.stream.IntStream;
 
 /**
  * Runs descriptions: for the fuzzer, for the replay of saved ones and for the check of the harness.
@@ -185,12 +185,13 @@ public final class Structured {
         }
         var made = (String) trial.facts().get("made");
         saved(text, trial.failures(), made);
+        looked(text, trial.rules(), trial.looked(), made);
         judged(text, trial.skips(), met.keySet());
         for (var line : text.lines().toList()) {
             var words = line.split(" ", 3);
             // a message may start like an id, "4 of 5: ...", but not go on with a step
             if (words.length == 3 && words[0].equals("#") && ids.contains(words[1]) && words[2].matches("[a-z0-9.-]+/.*")
-                    && !trial.signatures().contains(words[2])) {
+                    && !words[2].contains("/threads/") && !trial.signatures().contains(words[2])) {
                 if (!same(text, made)) {
                     throw Skip.now("input:other-file", "the tools of this machine made another file, which does not fail with "
                             + words[1]);
@@ -210,29 +211,62 @@ public final class Structured {
 
     /**
      * States that a description fails as it did when it was saved, and in no other way: a known bug that it did not have then
-     * is a new failure of it, and so is one that says something else now. What differs between threads comes and goes.
+     * is a new failure of it, and so is one that says something else now, or once more the same. One of several threads comes
+     * and goes, and says something else each time, but only where it was seen before.
      *
      * @param text the text of the description, each failure a line {@code # <id> <signature>} and one of its message
      * @param failures the failures that it has now
-     * @param made the hash of the file that another program made for it, or {@code null}
+     * @param made the hash of what other programs made for it, or {@code null}
      */
     static void saved(String text, List<Trial.Failure> failures, String made) {
         var same = same(text, made);
         var lines = text.lines().toList();
+        var before = new ArrayList<Map.Entry<String, String>>();
+        for (var index = 0; index < lines.size(); index++) {
+            var words = lines.get(index).split(" ", 3);
+            if (words.length == 3 && words[0].equals("#") && words[2].matches("[a-z0-9.{},-]+/.*") && index + 1 < lines.size()
+                    && !lines.get(index).startsWith(WITHOUT) && !lines.get(index).startsWith(UNTIL)) {
+                before.add(Map.entry(words[2], lines.get(index + 1).replaceFirst("^# ?", "")));
+                index++;
+            }
+        }
         for (var failure : failures) {
+            var message = failure.message().lines().findFirst().orElse("");
+            var there = before.stream().filter(entry -> entry.getKey().equals(failure.signature())).toList();
+            if (there.isEmpty()) {
+                throw new AssertionError("a known bug that this input did not have: " + failure.signature() + ": " + message);
+            }
             if (failure.signature().contains("/threads/")) {
                 continue;
             }
-            var at = IntStream.range(0, lines.size()).filter(index -> lines.get(index).startsWith("# ") && lines.get(index).endsWith(
-                    " " + failure.signature())).findFirst().orElse(-1);
-            var message = failure.message().lines().findFirst().orElse("");
-            if (at < 0) {
-                throw new AssertionError("a known bug that this input did not have: " + failure.signature() + ": " + message);
-            }
-            var before = at + 1 < lines.size() ? lines.get(at + 1).replaceFirst("^# ?", "") : "";
-            if (!says(before, same).equals(says(message, same))) {
+            var equal = there.stream().filter(entry -> says(entry.getValue(), same).equals(says(message, same))).findFirst();
+            if (equal.isEmpty()) {
                 throw new AssertionError("a known bug says something else here: " + failure.signature() + ": " + message
-                        + ", before: " + before);
+                        + ", before: " + there.getFirst().getValue());
+            }
+            before.remove(equal.get());
+        }
+    }
+
+    /** Begins the line that says how many rules had a word on a description when it was saved, and how often. */
+    static final String LOOKED = "# looked ";
+
+    /**
+     * States that as much is looked at as when the description was saved. What looks at less may pass for having lost a check.
+     *
+     * @param text the text of the description, with the line {@code # looked <rules> <times>}
+     * @param rules the rules with a word on it now
+     * @param times how often they had one
+     * @param made the hash of what other programs made for it, or {@code null}
+     */
+    static void looked(String text, int rules, int times, String made) {
+        for (var line : text.lines().filter(found -> found.startsWith(LOOKED)).toList()) {
+            var counts = line.substring(LOOKED.length()).split(" ");
+            // the random seeks follow from the bytes of a file, and how many packets each of them meets
+            var slack = same(text, made) ? 0 : 2;
+            if (rules < Integer.parseInt(counts[0]) || times < Integer.parseInt(counts[1]) - slack) {
+                throw new AssertionError("less is looked at: " + rules + " rules, " + times + " times, before " + counts[0]
+                        + " and " + counts[1]);
             }
         }
     }

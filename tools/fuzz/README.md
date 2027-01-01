@@ -302,16 +302,22 @@ ITSELF`) is no catch, and the run does not count. It fails when these do not add
 refused, or that a planted bug does not touch, says so after a tab (`refused`, `unchanged: <why>`).
 `structured-media.lst` holds the descriptions a review or a measurement once asked for; every run of `fuzz.yml` runs it.
 
-A bug with a number is no excuse for an input that did not have it. `batch --expect` compares every failure of every description, with
-its message, with `structured-failures.tsv.gz`, those of the unchanged Smalt: `NEW HERE` is a failure this input did not have, whatever
-bug it is taken for, `CHANGED` one that says something else now, such as another number of samples, and both fail the run. `GONE` is
-what no longer fails; with a fix the rows go and `batch <list> --saved --expect --save-expected` takes the failures as they are then.
-A file that ffmpeg or mkvmerge made for a description is known by its hash (`made`). Of the same file, and of one that
-Smalt alone made, the numbers of a message must be the same too, up to the sixth decimal; of another one, which another
-build or another processor makes, only the signature and the words. The run warns how many files were others: with the
-pinned tools there should be none, and libopus is built without its detection of the processor for it.
-What differs between threads (H14) comes and goes and is left to its rows. A saved description is replayed in the same way: it fails if
-it shows a known bug, or a message, that is not written in it.
+A bug with a number is no excuse for an input that did not have it. `batch --expect` compares every input with what the
+unchanged Smalt does in it, `structured-failures.tsv.gz` (`unchanged.py`): every failure, each as often as it comes, and
+every rule, judge and count of checks. `NEW` is a failure of no known bug, `HERE` one of a known bug that this input did
+not have, or not so often, `OTHER` one that says something else now, such as another number of samples, and `LOST` a check
+that does not run any more; each of them fails the run. `GONE` is what no longer fails. With a fix the rows go, and
+`batch <list> --saved --expect --save-expected` takes the run as it is then.
+
+What ffmpeg or mkvmerge made for a description, before Smalt wrote anything, is known by its hash (`made`). Where it is
+the same, or Smalt alone made the input, the numbers of a message must be the same too, up to the sixth decimal; where
+another build or another processor made another file, only the signature and the words. The run counts these inputs and
+names each (`LOOSE`): with the pinned tools there should be none. libopus is built without its detection of the
+processor for it, and mkvmerge draws its identifiers from a seed.
+
+What several threads do differently (H14) comes and goes and says something else each time. It is bound to the inputs in
+which some run of the unchanged Smalt showed it; in any other one it is `HERE`. A saved description is replayed by the
+same rules.
 
 ### What is compared
 

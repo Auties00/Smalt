@@ -37,7 +37,7 @@ final class DamageDomain {
         var change = VideoJoinTest.Change.values()[description.choice("change")];
         var place = description.place("place");
         var name = description.get("change");
-        trial.made(stream < PICTURES.size() ? VideoJoinTest.file(stream) : AudioJoinTest.file(stream - PICTURES.size()));
+        trial.made(List.of(stream < PICTURES.size() ? VideoJoinTest.file(stream) : AudioJoinTest.file(stream - PICTURES.size())));
         if (stream < PICTURES.size()) {
             trial.step(name, PICTURES.get(stream), "join", "video-" + name + ":" + PICTURES.get(stream), run ->
                     VideoJoinTest.fault(run, stream, change, place,

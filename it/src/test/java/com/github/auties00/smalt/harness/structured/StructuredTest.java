@@ -237,7 +237,18 @@ class StructuredTest {
         var text = "structured toy\n# H1 first/count/x\n# now 1\n";
         var failure = new Trial.Failure("first/count/x", "now 1\nmore");
         Structured.saved(text, List.of(), null);
-        Structured.saved(text, List.of(failure, new Trial.Failure("short/threads/hevc/x", "any")), null);
+        // one of several threads says something else each time, in an input in which it was seen before
+        var race = new Trial.Failure("short/threads/hevc/x", "any");
+        Structured.saved(text + "# H14 short/threads/hevc/x\n# other\n", List.of(failure, race), null);
+        Structured.saved(text + "# H14 short/threads/hevc/x\n# other\n", List.of(failure), null);
+        assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(failure, race), null));
+        // each failure counts as often as it comes, and the first of several too
+        var twice = text + "# H1 first/count/x\n# now 5\n# H1 first/count/x\n# now 5\n";
+        var five = new Trial.Failure("first/count/x", "now 5");
+        Structured.saved(twice, List.of(five, failure, five), null);
+        assertThrows(AssertionError.class, () -> Structured.saved(twice, List.of(five, five, five), null));
+        assertThrows(AssertionError.class, () -> Structured.saved(twice, List.of(new Trial.Failure("first/count/x", "quite another"), five, five), null));
+        assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(failure, failure), null));
         // of a file that another build of a tool made only the numbers may differ
         var made = text + "# made 0123456789ab\n";
         var other = new Trial.Failure("first/count/x", "now 23");
@@ -248,6 +259,19 @@ class StructuredTest {
         assertThrows(AssertionError.class, () -> Structured.saved(made, List.of(new Trial.Failure("second/count/x", "now 1")), "ba9876543210"));
         assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(failure, new Trial.Failure("second/count/x", "now 1")), null));
         assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(new Trial.Failure("first/count/x", "now 2")), null));
+    }
+
+    @Test
+    @DisplayName("less that is looked at in a saved description fails it")
+    void looked() {
+        var text = "structured toy\n# looked 5 90\n# made 0123456789ab\n";
+        Structured.looked(text, 5, 90, null);
+        Structured.looked(text, 6, 91, "0123456789ab");
+        Structured.looked(text, 5, 88, "ba9876543210");
+        Structured.looked("structured toy\n", 0, 0, null);
+        assertThrows(AssertionError.class, () -> Structured.looked(text, 4, 90, null));
+        assertThrows(AssertionError.class, () -> Structured.looked(text, 5, 89, "0123456789ab"));
+        assertThrows(AssertionError.class, () -> Structured.looked(text, 5, 87, "ba9876543210"));
     }
 
     @Test

@@ -7,12 +7,14 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.locks.LockSupport;
 
 /** The rule of camera controls: a change that does not throw has happened. */
 public final class ControlRules {
     /** How long a value that was set is watched: the camera changes its own once a second. */
-    private static final Duration WATCHED = Duration.ofMillis(1300);
+    public static final Duration WATCHED = Duration.ofMillis(2600);
 
     private ControlRules() {
         throw new AssertionError();
@@ -37,7 +39,7 @@ public final class ControlRules {
      * @param controls its controls
      */
     public static void takenOrRefused(CaseRun run, String camera, CameraControls controls) throws CaptureException {
-        takenOrRefused(run, camera, controls, controls::get);
+        takenOrRefused(run, camera, controls, controls::get, WATCHED);
     }
 
     /**
@@ -49,6 +51,16 @@ public final class ControlRules {
      * @param device reads the values that were set
      */
     public static void takenOrRefused(CaseRun run, String camera, CameraControls controls, Device device) throws CaptureException {
+        takenOrRefused(run, camera, controls, device, WATCHED);
+    }
+
+    /**
+     * Does the same for a camera that is known to change nothing later.
+     *
+     * @param watched how long a value is watched
+     */
+    public static void takenOrRefused(CaseRun run, String camera, CameraControls controls, Device device, Duration watched)
+            throws CaptureException {
         for (var capability : controls.capabilities()) {
             if (capability.range().isEmpty()) {
                 continue;
@@ -67,7 +79,7 @@ public final class ControlRules {
             var most = range.values().isEmpty() ? range.maximum() : range.values().getLast();
             var values = old.value().orElse(most) == least ? List.of(most, least) : List.of(least, most);
             for (var value : values) {
-                set(run, camera, controls, device, control, value, "");
+                set(run, camera, controls, device, control, value, "", watched);
             }
             if (capability.automatic()) {
                 // a value that is set ends the automatic mode, which would go on to change it
@@ -79,12 +91,12 @@ public final class ControlRules {
                 }
                 run.expect("automatic", device.state(control).automatic(), camera + ": " + control + " is not set by the"
                         + " camera itself after it was asked to be");
-                set(run, camera, controls, device, control, values.getFirst(), " in its automatic mode");
+                set(run, camera, controls, device, control, values.getFirst(), " in its automatic mode", watched);
                 // also the value that the camera has just then, at which nothing moves
                 controls.setAutomatic(control, true);
                 var present = device.state(control).value().orElse(least);
                 set(run, camera, controls, device, control, present < least || present > most ? most : present,
-                        ", which it had, in its automatic mode");
+                        ", which it had, in its automatic mode", watched);
                 controls.setAutomatic(control, true);
                 controls.setAutomatic(control, false);
                 run.expect("manual", !device.state(control).automatic(), camera + ": " + control + " is set by the camera"
@@ -108,7 +120,8 @@ public final class ControlRules {
      * to change is no clock of the driver, but a change that did not end the automatic mode.
      */
     private static void set(CaseRun run, String camera, CameraControls controls, Device device, CameraControl control, long value,
-                            String when) throws CaptureException {
+                            String when, Duration watched) throws CaptureException {
+        var before = others(controls, device, control);
         try {
             controls.set(control, value);
         } catch (CaptureException refusal) {
@@ -120,7 +133,10 @@ public final class ControlRules {
                 + " without an exception and is " + now.value().orElse(Long.MIN_VALUE));
         run.expect("manual", !now.automatic(), camera + ": " + control + " took " + value + when
                 + ", and the camera still sets it by itself");
-        for (var end = System.nanoTime() + WATCHED.toNanos(); System.nanoTime() < end; ) {
+        var after = others(controls, device, control);
+        run.expect("others", before.equals(after), camera + ": " + control + " took " + value + when + ", and of the others "
+                + before + " became " + after);
+        for (var end = System.nanoTime() + watched.toNanos(); System.nanoTime() < end; ) {
             LockSupport.parkNanos(50_000_000);
             var later = device.state(control).value().orElse(Long.MIN_VALUE);
             if (later != value && now.value().orElse(Long.MIN_VALUE) == value) {
@@ -130,5 +146,21 @@ public final class ControlRules {
             }
         }
         run.expect("stays", true, "");
+    }
+
+    /** Returns the values of all controls but one, and the modes of those the camera sets by itself, whose values move. */
+    private static Map<CameraControl, String> others(CameraControls controls, Device device, CameraControl but) throws CaptureException {
+        var values = new TreeMap<CameraControl, String>();
+        for (var capability : controls.capabilities()) {
+            if (capability.control() != but) {
+                try {
+                    var state = device.state(capability.control());
+                    values.put(capability.control(), state.automatic() ? "automatic" : state.value().toString());
+                } catch (CaptureException unread) {
+                    values.put(capability.control(), "unread");
+                }
+            }
+        }
+        return values;
     }
 }
