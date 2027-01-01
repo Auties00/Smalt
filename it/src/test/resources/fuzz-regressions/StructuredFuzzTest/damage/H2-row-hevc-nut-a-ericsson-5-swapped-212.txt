@@ -6,4 +6,5 @@ place 212
 # 1 of 1: swapped 29 ...........................!.......
 # H2 swapped/times/hevc/NUT_A_ericsson_5/plain
 # 1 of 1: swapped 29: frames only Smalt shows [23, 24, 27], only ffmpeg [], 1 wrong and unmarked, the others right
+# looked 12 12
 # made d87dcae6353a

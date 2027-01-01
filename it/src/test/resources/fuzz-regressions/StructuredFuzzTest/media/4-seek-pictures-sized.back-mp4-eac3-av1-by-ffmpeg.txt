@@ -31,4 +31,21 @@ op5.kind seek
 # 1 of 1: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 1664, which a source read once no longer holds
 # 4 seek-pictures/one-way.back/mp4/eac3+av1/by-ffmpeg
 # 1 of 1: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 1664, which a source read once no longer holds
+# 4 seek-sound/sized.forward/mp4/eac3+av1/by-ffmpeg
+# 5 of 5: seek to 336181 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 52, which a source read once no longer holds; seek to 1008270 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 52, which a source read once no longer holds; seek to 1680359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 52, which a source read once no longer holds
+# 4 seek-sound/sized.chain/mp4/eac3+av1/by-ffmpeg
+# 4 of 5: seek to 1008270 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 113469 us needs the bytes at offset 3750, which a source read once no longer holds; seek to 1680359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 113469 us needs the bytes at offset 3750, which a source read once no longer holds; seek to 2352447 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 113469 us needs the bytes at offset 3750, which a source read once no longer holds
+# 4 seek-sound/sized.back/mp4/eac3+av1/by-ffmpeg
+# 1 of 1: seek to 1680359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -200000 us needs the bytes at offset 52, which a source read once no longer holds
+# 4 seek-sound/one-way.forward/mp4/eac3+av1/by-ffmpeg
+# 5 of 5: seek to 336181 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 52, which a source read once no longer holds; seek to 1008270 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 52, which a source read once no longer holds; seek to 1680359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 52, which a source read once no longer holds
+# 4 seek-sound/one-way.chain/mp4/eac3+av1/by-ffmpeg
+# 4 of 5: seek to 1008270 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 113469 us needs the bytes at offset 3750, which a source read once no longer holds; seek to 1680359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 113469 us needs the bytes at offset 3750, which a source read once no longer holds; seek to 2352447 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 113469 us needs the bytes at offset 3750, which a source read once no longer holds
+# 4 seek-sound/one-way.back/mp4/eac3+av1/by-ffmpeg
+# 1 of 1: seek to 1680359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -200000 us needs the bytes at offset 52, which a source read once no longer holds
+# 4 seek-pictures/sized.back/mp4/eac3+av1/by-ffmpeg
+# 1 of 1: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 1664, which a source read once no longer holds
+# 4 seek-pictures/one-way.back/mp4/eac3+av1/by-ffmpeg
+# 1 of 1: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 1664, which a source read once no longer holds
+# looked 217 275
 # made 34dc727c275f

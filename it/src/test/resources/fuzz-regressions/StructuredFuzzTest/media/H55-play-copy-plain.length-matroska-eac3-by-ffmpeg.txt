@@ -12,4 +12,5 @@ op3.kind play
 # the copy plays 9216 samples, the original 10752 of 9600 coded, its track states 9216, which is where its last packet begins
 # H55 play-copy/plain.length/matroska/eac3/by-ffmpeg
 # Smalt plays 9216 samples, ffmpeg 10752, coded were 9600: -1536, which is where its last packet begins
-# made e677d5d2233d
+# looked 112 162
+# made 6c4d52707aa3

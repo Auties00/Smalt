@@ -3,4 +3,5 @@ stream amr/narrow-band
 change short
 # H18 short/reported/amr/narrow-band/plain
 # 1 of 1: packet 1 gives 160 other samples and no failure, ffmpeg says [libopencore_amrnb] AMR frame too short (16, should be 32)
+# looked 13 13
 # made 02d530b9f1ff

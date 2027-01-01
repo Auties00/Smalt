@@ -5,5 +5,6 @@ place 60
 # H10 damaged/intact/hevc/plain/plain
 # 1 of 1: damaged 9 .........X!!............................. 1 failures
 # H14 damaged/threads/hevc/plain/plain
-# 1 of 1: damaged 9 .........X!!............................. 1 failures with one thread, .........X!!............................. 1 failures with four
+# 1 of 1: damaged 9 .........X!!............................. 1 failures with one thread, .........X!!............................. 1 failures with four; 3 of the wrong pictures have other samples than with one thread
+# looked 12 12
 # made bdf967e128e3

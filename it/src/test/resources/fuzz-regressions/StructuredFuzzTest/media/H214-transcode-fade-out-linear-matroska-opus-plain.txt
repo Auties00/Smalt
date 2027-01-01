@@ -21,3 +21,4 @@ op1.with 15
 # a fade with the curve EXPONENTIAL over the last 200000 us is off by 0.18202451057641697 at sample 13051 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
 # H214 transcode-fade-out/fade.linear-once/matroska/opus/plain
 # a fade with the curve LINEAR, read once, over the last 200000 us is off by 0.03610077524557703 at sample 14807 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# looked 33 57

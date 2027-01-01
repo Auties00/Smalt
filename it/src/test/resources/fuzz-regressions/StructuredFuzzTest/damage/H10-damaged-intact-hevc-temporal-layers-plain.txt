@@ -5,5 +5,6 @@ place 168
 # H10 damaged/intact/hevc/temporal-layers/plain
 # 1 of 1: damaged 25 .........................!!!X!!!......... 1 failures
 # H14 damaged/threads/hevc/temporal-layers/plain
-# 1 of 1: damaged 25 .........................!!!X!!!......... 1 failures with one thread, .........................!!!X!!!......... 1 failures with four
+# 1 of 1: damaged 25 .........................!!!X!!!......... 1 failures with one thread, .........................!!!X!!!......... 1 failures with four; 7 of the wrong pictures have other samples than with one thread
+# looked 12 12
 # made c78e64f20058

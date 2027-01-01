@@ -114,7 +114,7 @@ public final class Differences {
     }
 
     /** {@return the root of the repository, found by walking up from the working directory} */
-    static Path repositoryRoot() {
+    public static Path repositoryRoot() {
         for (var directory = Path.of("").toAbsolutePath(); directory != null; directory = directory.getParent()) {
             if (Files.isRegularFile(directory.resolve("tools").resolve("harness").resolve("differences.tsv"))) {
                 return directory;

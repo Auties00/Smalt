@@ -17,3 +17,4 @@ op5.kind play
 # 4 seek-sound/refusal/amr/amr_wb/long
 # 3 of 3: seek to 933470 us: java.io.IOException: offset 1961 of a stream source was read after its parser released every byte below 4157; a stream is read once, so it cannot seek back to released bytes; seek to 1555693 us: java.io.IOException: offset 3913 of a stream source was read after its parser released every byte below 4157; a stream is read once, so it cannot seek back to released bytes; seek to 2500000 us: java.io.IOException: offset 6841 of a stream source was read after its parser released every byte below 8549; a stream is read once, so it cannot seek back to released bytes
 # without [input:no-judge] ExifTool does not read AMR
+# looked 41 90

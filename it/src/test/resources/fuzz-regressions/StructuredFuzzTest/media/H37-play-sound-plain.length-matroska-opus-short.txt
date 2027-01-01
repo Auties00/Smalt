@@ -9,3 +9,4 @@ op1.kind play
 # the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
 # H37 play-sound/plain.length/matroska/opus/short
 # Smalt plays 313 samples, the file states 1, ffmpeg 1, coded were 1: 312
+# looked 24 48

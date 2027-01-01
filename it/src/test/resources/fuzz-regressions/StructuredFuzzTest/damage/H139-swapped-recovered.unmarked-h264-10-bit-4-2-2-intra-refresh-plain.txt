@@ -6,4 +6,5 @@ place 94
 # 1 of 1: swapped 14 ..............XXXXXXXXXXXXXXXXXXXddddddd. (RECOVERY at 24) exact but marked frames [33, 34, 35, 36, 37, 38, 39]
 # H139 swapped/keyframe/h264/10-bit-4:2:2-intra-refresh/plain
 # 1 of 1: swapped 14: still asks for a key frame at frames [33, 34, 35, 36, 37, 38, 39]
+# looked 14 14
 # made 8fcbc7e9f708

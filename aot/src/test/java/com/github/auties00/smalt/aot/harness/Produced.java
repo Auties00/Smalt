@@ -3,6 +3,7 @@ package com.github.auties00.smalt.aot.harness;
 import com.github.auties00.smalt.aot.TrainingFamily;
 import com.github.auties00.smalt.aot.internal.WorkloadFactory;
 import com.github.auties00.smalt.aot.internal.Workloads;
+import com.github.auties00.smalt.testkit.harness.ContentDigest;
 import com.github.auties00.smalt.testkit.harness.Json;
 
 import java.util.HashMap;
@@ -43,6 +44,10 @@ public final class Produced {
         /** The methods that read one packet or picture after the other, and whether they ever came to the end. */
         private final Map<String, Boolean> ended = new TreeMap<>();
         private final AtomicLong calls = new AtomicLong();
+        /** What Smalt answered at each call of a workload: the number of answers and the sum of what they say. */
+        private final Map<String, long[]> answers = new TreeMap<>();
+        /** The different answers of each call, as far as they are few: what shows one right by another way needs them. */
+        private final Map<String, Set<String>> kinds = new TreeMap<>();
     }
 
     private Produced() {
@@ -76,6 +81,70 @@ public final class Produced {
         synchronized (notes) {
             notes.ended.merge(caller.getClassName().replaceFirst(".*\\.", "") + "." + caller.getMethodName(),
                     answer == null, Boolean::logicalOr);
+        }
+    }
+
+    /** The files that workloads got from Smalt or gave to it, by their digests, and the directory they go to. */
+    private static final Set<Long> FILES = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static final String DIRECTORY = System.getProperty("smalt.harness.training.files", "");
+
+    /** More of one kind show nothing new, and larger ones take the judges too long. */
+    private static final int MOST_KINDS = 24, MOST_FILES = 400, MOST_BYTES = 8_000_000;
+
+    /**
+     * Notes everything that Smalt answered a workload, and what it wrote into the arrays it was given; called by the
+     * changed workloads.
+     *
+     * @param value the answer, or an array that was an argument
+     * @param place the call, by its class and method, its rank in them and what it calls
+     */
+    public static void answered(Object value, String place) {
+        var digest = ContentDigest.of(value);
+        if (digest == 0) {
+            return;
+        }
+        var notes = NOTES.get();
+        synchronized (notes) {
+            var answers = notes.answers.computeIfAbsent(place, _ -> new long[2]);
+            // the workers of a workload come in any order, so the order is not part of the sum
+            answers[0]++;
+            var kinds = notes.kinds.computeIfAbsent(place, _ -> new TreeSet<>());
+            if (kinds.size() <= MOST_KINDS) {
+                kinds.add(Long.toHexString(digest));
+            }
+            answers[1] += digest * 0x9E3779B97F4A7C15L ^ digest >>> 29;
+        }
+        if (value instanceof byte[] bytes) {
+            keep(bytes, digest);
+        }
+    }
+
+    public static void answered(long value, String place) {
+        answered((Object) value, place);
+    }
+
+    public static void answered(int value, String place) {
+        answered((Object) value, place);
+    }
+
+    public static void answered(float value, String place) {
+        answered((Object) value, place);
+    }
+
+    public static void answered(double value, String place) {
+        answered((Object) value, place);
+    }
+
+    private static void keep(byte[] bytes, long digest) {
+        var extension = DIRECTORY.isEmpty() || bytes.length > MOST_BYTES ? null : TrainingFiles.extension(bytes);
+        if (extension == null || FILES.size() >= MOST_FILES || !FILES.add(digest)) {
+            return;
+        }
+        try {
+            java.nio.file.Files.write(java.nio.file.Path.of(DIRECTORY, Long.toHexString(digest) + "." + extension), bytes);
+        } catch (java.io.IOException failed) {
+            throw new IllegalStateException(failed);
         }
     }
 
@@ -123,8 +192,11 @@ public final class Produced {
         var entry = new LinkedHashMap<String, Object>();
         try {
             var workload = factory.create();
-            // what the setup does is not the work of a round
+            // what the setup does is not the work of a round, but what it gets from Smalt has to be right too
+            var setup = NOTES.get();
             NOTES.set(new Notes());
+            setup.answers.forEach((place, answers) -> NOTES.get().answers.put("setup " + place, answers));
+            setup.kinds.forEach((place, kinds) -> NOTES.get().kinds.put("setup " + place, kinds));
             for (var round = 0; round < ROUNDS; round++) {
                 workload.round();
             }
@@ -139,6 +211,12 @@ public final class Produced {
         entry.put("idle", notes.places.keySet().stream().filter(place -> !notes.worked.contains(place)).toList());
         entry.put("unended", notes.ended.entrySet().stream().filter(method -> !method.getValue())
                 .map(Map.Entry::getKey).toList());
+        var answers = new TreeMap<String, String>();
+        notes.answers.forEach((place, values) -> answers.put(place, values[0] + " " + Long.toHexString(values[1])));
+        entry.put("answers", answers);
+        var kinds = new TreeMap<String, String>();
+        notes.kinds.forEach((place, digests) -> kinds.put(place, digests.size() > MOST_KINDS ? "many" : String.join(" ", digests)));
+        entry.put("kinds", kinds);
         NOTES.remove();
         return entry;
     }

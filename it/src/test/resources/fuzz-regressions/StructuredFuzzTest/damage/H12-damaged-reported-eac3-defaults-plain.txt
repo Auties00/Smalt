@@ -3,4 +3,5 @@ stream eac3/defaults
 change damaged
 # H12 damaged/reported/eac3/defaults/plain
 # 1 of 1: packet 1 gives 1536 other samples and no failure, ffmpeg says [eac3] frame CRC mismatch
+# looked 13 13
 # made ff188f36f16a

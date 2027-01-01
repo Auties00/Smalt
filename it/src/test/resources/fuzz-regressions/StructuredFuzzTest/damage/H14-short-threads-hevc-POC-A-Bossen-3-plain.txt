@@ -4,4 +4,5 @@ change short
 place 80
 # H14 short/threads/hevc/POC_A_Bossen_3/plain
 # 1 of 1: cut short 1 X..... 1 failures with one thread, X....- 1 failures with four, without the last picture
+# looked 12 12
 # made 0830773b2c3f

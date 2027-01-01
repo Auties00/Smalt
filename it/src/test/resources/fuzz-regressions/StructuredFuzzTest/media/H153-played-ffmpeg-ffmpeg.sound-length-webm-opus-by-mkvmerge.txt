@@ -13,9 +13,10 @@ op3.with 14
 # H153 play-sound/plain.length/webm/opus/by-mkvmerge
 # Smalt plays 132168 samples, ffmpeg 132300, coded were 132300: -132, the padding of the last block once more
 # 4 seek-sound/sized.back/webm/opus/by-mkvmerge
-# 1 of 1: seek to 1529859 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40393, which a source read once no longer holds
+# 1 of 1: seek to 1529859 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40383, which a source read once no longer holds
 # 4 seek-sound/one-way.back/webm/opus/by-mkvmerge
-# 1 of 1: seek to 1529859 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40393, which a source read once no longer holds
+# 1 of 1: seek to 1529859 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40383, which a source read once no longer holds
 # H153 played-ffmpeg/ffmpeg.sound-length/webm/opus/by-mkvmerge
 # ffmpeg plays 132168 samples, of the original 132300, which is where its last packet begins
-# made 4e29253613d9
+# looked 52 104
+# made b11303e1bf88

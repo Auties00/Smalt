@@ -1,0 +1,3 @@
+# What Smalt answers the training workloads (--check training). An answer stands here only when its correctness was shown once from outside,
+# with the proof; every other one is "open", and no check looks at it.
+# workload	place	answers: their number and the sum of their digests, or open	proof, or why there is none

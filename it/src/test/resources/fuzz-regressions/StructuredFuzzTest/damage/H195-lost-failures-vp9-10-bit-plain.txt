@@ -8,4 +8,5 @@ place 113
 # 1 of 1: lost 17 .................------------------------ (CLOSED at 24) without frames [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
 # H195 lost/times/vp9/10-bit/plain
 # 1 of 1: lost 17: frames only Smalt shows [], only ffmpeg [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+# looked 11 11
 # made 4a19dc98392f

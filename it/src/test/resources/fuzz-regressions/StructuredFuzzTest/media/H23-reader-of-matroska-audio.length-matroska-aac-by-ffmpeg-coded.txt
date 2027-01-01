@@ -17,4 +17,5 @@ op3.kind play
 # Smalt plays 10224 samples, ffmpeg 10128, coded were 9600: 96, which is where its last packet begins, only by 96 samples of silence that Smalt puts in
 # H23 play-copy/plain.samples/matroska/aac/by-ffmpeg+coded
 # the second from sample 0 differs from ffmpeg's by -3.064807782865659 dB, shifted by 0 samples, the file cuts samples out behind 7 packets before the last, only by 96 samples of silence that Smalt puts in
-# made 0d494215acd7
+# looked 37 87
+# made fa3d3f1785d9

@@ -8,7 +8,8 @@ op2.kind remux
 op3.kind transcode
 op4.kind read
 # H212 coded-plain-to-aac/same.smalt-edge/mp4/opus/by-ffmpeg+rounded
-# of what was coded again smalt plays the first or the last 20 ms as another sound: a share of 0.082 is changed in channel 5 from sample 21538 on
+# of what was coded again smalt plays the first or the last 20 ms as another sound: a share of 0.091 is changed in channel 5 from sample 21538 on
 # H212 coded-plain-to-aac/same.ffmpeg-edge/mp4/opus/by-ffmpeg+rounded
-# of what was coded again ffmpeg plays the first or the last 20 ms as another sound: a share of 0.082 is changed in channel 5 from sample 21538 on
-# made c5960c44559a
+# of what was coded again ffmpeg plays the first or the last 20 ms as another sound: a share of 0.091 is changed in channel 5 from sample 21538 on
+# looked 53 127
+# made 3b55ad6e2cc2

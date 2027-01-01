@@ -10,3 +10,4 @@ op1.amount 1
 op1.with 6
 # H7 transcode-rate-to-opus/throws(IllegalArgumentException@OpusDecoderOptions.checkSampleRate)/wav/pcm_s16le/plain
 # java.lang.IllegalArgumentException: sample rate 11025 is not one of 8000, 12000, 16000, 24000, 48000, 96000, at 11025 Hz
+# looked 15 41

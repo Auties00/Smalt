@@ -3,4 +3,5 @@ stream mp3/8-kbit
 change damaged
 # H18 damaged/reported/mp3/8-kbit/plain
 # 1 of 1: packet 1 gives 576 other samples and no failure, ffmpeg says [mp3float] bits_left=2
+# looked 7 7
 # made 0388b857d1c1

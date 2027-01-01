@@ -8,3 +8,4 @@ gap.power 2^48
 # after 6 accepted frames: java.lang.IllegalArgumentException: frame duration of 281474976711 milliseconds exceeds what JPEG XL stores
 # H35 animate/empty-file/jxl/none/gap-31-bits
 # the file is lost after a refused frame
+# looked 3 3

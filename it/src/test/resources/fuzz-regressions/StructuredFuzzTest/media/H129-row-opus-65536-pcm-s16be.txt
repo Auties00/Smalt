@@ -19,3 +19,4 @@ op4.kind read
 # the second sound was given -5555556 us after the sound, ffprobe finds it at -5561500, -5944 us later, the delay of Opus of the first one
 # H27 remux-to-mp4/times/matroska/opus+pcm_s16be/gap-31-bits+late
 # OPUS: packet 1 is at 5582000 us, not -5959650687, the longest step of the copy is the most that 32 bits hold
+# looked 23 76

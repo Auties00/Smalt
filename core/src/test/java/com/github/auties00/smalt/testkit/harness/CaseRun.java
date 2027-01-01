@@ -250,7 +250,8 @@ public final class CaseRun {
         return verdict;
     }
 
-    String failures() {
+    /** {@return the messages of the rules that do not hold so far} */
+    public String failures() {
         return failures.toString();
     }
 

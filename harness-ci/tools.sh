@@ -23,3 +23,5 @@ done
 chmod +x "$HOME"/names/*; { echo "$HOME/harness-tools/bin"; echo "$HOME/names"; } >> "$GITHUB_PATH"; echo "SMALT_HARNESS_CHROME=$HOME/names/chrome" >> "$GITHUB_ENV"; PATH="$HOME/names:$HOME/harness-tools/bin:$PATH"
 for tool in magick lame x264 lame exiv2 avifenc heif-enc ssimulacra2 mutagen-inspect google-chrome MP4Box mkvmerge x265; do echo "$tool: $(command -v $tool || echo missing)"; done
 ffmpeg -hide_banner -version | head -1; ffmpeg -hide_banner -filters 2>/dev/null | grep -c drawtext; MP4Box -version 2>&1 | head -1; magick -version | head -1
+# records the lines that the cases reach
+curl -fsSL --retry 5 -o "$HOME/recorder.jar" https://repo1.maven.org/maven2/org/jacoco/org.jacoco.agent/0.8.15/org.jacoco.agent-0.8.15-runtime.jar && echo "fb5b0036a0899ea97edfa0fc2c7985b55f3f7c5695028163e5e60d4f3cf6075d  $HOME/recorder.jar" | sha256sum -c - || rm -f "$HOME/recorder.jar"

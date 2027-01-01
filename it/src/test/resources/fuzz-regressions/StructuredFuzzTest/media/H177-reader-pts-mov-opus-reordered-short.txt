@@ -8,3 +8,4 @@ t2.samples 1
 # 1 of 1, packet 0: written -0.0065, read 0.0; the sound lasts less than half a millisecond
 # H177 reader/dts/mov/opus/reordered+short
 # 1 of 1, packet 0: written -0.0065, read 0.0; the sound lasts less than half a millisecond
+# looked 39 66

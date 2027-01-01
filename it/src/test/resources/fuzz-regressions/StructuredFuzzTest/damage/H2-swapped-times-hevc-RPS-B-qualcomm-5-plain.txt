@@ -5,4 +5,5 @@ change swapped
 # 1 of 1: swapped 1 ........!................................
 # H2 swapped/times/hevc/RPS_B_qualcomm_5/plain
 # 1 of 1: swapped 1: frames only Smalt shows [8], only ffmpeg [], all wrong and unmarked
+# looked 12 12
 # made a5e209720174

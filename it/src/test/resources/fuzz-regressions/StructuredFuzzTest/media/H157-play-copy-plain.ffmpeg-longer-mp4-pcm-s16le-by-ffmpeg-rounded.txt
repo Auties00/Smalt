@@ -10,4 +10,5 @@ op3.kind play
 # Smalt plays 65533 samples, ffmpeg 65536, coded were 65536: -3, the rounded length is 65533
 # H157 play-copy/plain.ffmpeg-longer/mp4/pcm_s16le/by-ffmpeg+rounded
 # 3, more than the budget of 0 (ffmpeg plays 65536 samples, the file states 65533)
+# looked 32 86
 # made 31bf6322d915

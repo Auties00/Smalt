@@ -6,17 +6,18 @@ t1.rate 48000
 op1.kind transcode
 op1.with 15
 # H214 transcode-fade-out/fade.linear/matroska/opus/by-ffmpeg
-# a fade with the curve LINEAR over the last 200000 us is off by 0.01556711786737047 at sample 14520 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# a fade with the curve LINEAR over the last 200000 us is off by 0.015550850424915564 at sample 17075 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
 # H214 transcode-fade-out/fade.quarter-sine/matroska/opus/by-ffmpeg
-# a fade with the curve QUARTER_SINE over the last 200000 us is off by 0.016912318675596377 at sample 17742 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# a fade with the curve QUARTER_SINE over the last 200000 us is off by 0.016958574116665497 at sample 17742 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
 # H214 transcode-fade-out/fade.half-sine/matroska/opus/by-ffmpeg
-# a fade with the curve HALF_SINE over the last 200000 us is off by 0.02420146111664587 at sample 17075 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# a fade with the curve HALF_SINE over the last 200000 us is off by 0.024224795341888466 at sample 17075 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
 # H214 transcode-fade-out/fade.quadratic/matroska/opus/by-ffmpeg
-# a fade with the curve QUADRATIC over the last 200000 us is off by 0.02509546667402093 at sample 14520 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# a fade with the curve QUADRATIC over the last 200000 us is off by 0.02505764368119547 at sample 14520 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
 # H214 transcode-fade-out/fade.cubic/matroska/opus/by-ffmpeg
-# a fade with the curve CUBIC over the last 200000 us is off by 0.030346236829846183 at sample 14520 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# a fade with the curve CUBIC over the last 200000 us is off by 0.030300502998863825 at sample 14520 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
 # H214 transcode-fade-out/fade.exponential/matroska/opus/by-ffmpeg
-# a fade with the curve EXPONENTIAL over the last 200000 us is off by 0.06225708517264738 at sample 12844 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# a fade with the curve EXPONENTIAL over the last 200000 us is off by 0.06208914176831793 at sample 12844 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
 # H214 transcode-fade-out/fade.linear-once/matroska/opus/by-ffmpeg
-# a fade with the curve LINEAR, read once, over the last 200000 us is off by 0.01556711786737047 at sample 14520 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
-# made 6a7eebd0838d
+# a fade with the curve LINEAR, read once, over the last 200000 us is off by 0.015550850424915564 at sample 17075 of 22050, it is the one of a sound that lasts 366 samples longer, as the input states
+# looked 17 42
+# made 725d51ba3c9f

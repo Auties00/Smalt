@@ -15,4 +15,7 @@ op4.with 14
 op5.kind cost
 # H37 play-copy/plain.length/matroska/opus/by-ffmpeg+short
 # Smalt plays 624 samples, the file states 312, ffmpeg 312, coded were 312: 312, all that its track states
-# made 8cbb030bff3b
+# H37 play-copy/plain.length/matroska/opus/by-ffmpeg+short
+# Smalt plays 624 samples, the file states 312, ffmpeg 312, coded were 312: 312, all that its track states
+# looked 35 85
+# made ec87a1479794

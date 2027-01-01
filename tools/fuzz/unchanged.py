@@ -52,6 +52,11 @@ def taken(row, races=()):
                                for failure in row.get('failures', []))}
 
 
+def rules_of(one):
+    """The rules and checks that compared something, without their judges."""
+    return {name.rpartition(' ')[0] for name in one['compared']}
+
+
 def write(file, rows, others=()):
     """Writes the results of a run of the unchanged Smalt. Of the others only the failures of several threads count: an input in
     which one was seen may have it again."""
@@ -62,18 +67,26 @@ def write(file, rows, others=()):
     kept = {text: taken(row, seen[text]) for text, row in sorted(rows.items())}
     names = sorted({name for one in kept.values() for name in one['compared']})
     number = {name: index for index, name in enumerate(names)}
-    rules = {name: index for index, name in enumerate(sorted({name for one in kept.values() for name in one['ran']}))}
+    # a rule goes by the number of a line of what was compared, or, if it compared nothing, by one of its own
+    rules = {name: f'r{index}' for index, name in enumerate(sorted({name for one in kept.values() for name in {*one['ran']} - rules_of(one)}))}
+    for name, index in number.items():
+        rules.setdefault(name.rpartition(' ')[0], index)
     with open(file, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as out:
         def line(*fields):
             out.write('\t'.join(map(str, fields)).encode() + b'\n')
         for index, name in enumerate(names):
             line('#compared', index, name)
         for name, index in rules.items():
-            line('#ran', index, name)
+            if str(index).startswith('r'):
+                line('#ran', index, name)
         for text, one in kept.items():
             line(text, '', 'counts', *one['counts'])
             line(text, '', 'compared', *(number[name] for name in one['compared']))
-            line(text, '', 'ran', *(f'{rules[name]}:{count}' for name, count in one['ran'].items()))
+            if one['ran']:
+                # only the counts other than the one time of everything that was compared, which keeps the file small
+                once = dict.fromkeys(rules_of(one), 1)
+                line(text, '', 'ran', *(f'{rules[name]}:{one["ran"].get(name, 0)}' for name in sorted({*one['ran'], *once})
+                                        if one['ran'].get(name, 0) != once.get(name, 0)))
             if one['made']:
                 line(text, '', 'made', one['made'])
             for name, count in one['excused'].items():
@@ -94,6 +107,7 @@ def read(file):
             text, *fields = line.rstrip('\n').split('\t')
             if text == '#compared':
                 names[fields[0]] = fields[1]
+                rules[fields[0]] = fields[1].rpartition(' ')[0]
                 continue
             if text == '#ran':
                 rules[fields[0]] = fields[1]
@@ -106,7 +120,10 @@ def read(file):
             elif fields[1] == 'compared':
                 one['compared'] = [names[field] for field in fields[2:]]
             elif fields[1] == 'ran':
-                one['ran'] = {rules[index]: int(count) for index, count in (field.split(':') for field in fields[2:])}
+                # the line of what was compared stands before it
+                one['ran'] = dict.fromkeys(rules_of(one), 1) | {rules[index]: int(count) for index, count in (
+                    field.split(':') for field in fields[2:] if field)}
+                one['ran'] = {name: count for name, count in sorted(one['ran'].items()) if count}
             elif fields[1] == 'excused':
                 one['excused'][fields[3]] = int(fields[2])
             elif fields[1] == 'made':

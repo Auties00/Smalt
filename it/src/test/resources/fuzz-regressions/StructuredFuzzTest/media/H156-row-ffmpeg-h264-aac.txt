@@ -12,4 +12,5 @@ op2.kind play
 # H157 play-copy/plain.length/mp4/h264+aac/by-ffmpeg+rounded
 # Smalt plays 45114 samples, ffmpeg 46080, coded were 44100: -966, the rounded length is 45114
 # without [input:no-judge] the length that the file states is not read: the sound is only held to ffmpeg
-# made b46a9a84070d
+# looked 73 132
+# made bf708b6fa784

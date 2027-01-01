@@ -5,5 +5,6 @@ place 65
 # H10 short/intact/hevc/plain/plain
 # 1 of 1: cut short 10 ..........X!............................. 1 failures
 # H14 short/threads/hevc/plain/plain
-# 1 of 1: cut short 10 ..........X!............................. 1 failures with one thread, ..........X!............................. 1 failures with four
+# 1 of 1: cut short 10 ..........X!............................. 1 failures with one thread, ..........X!............................. 1 failures with four; 2 of the wrong pictures have other samples than with one thread
+# looked 12 12
 # made bdf967e128e3

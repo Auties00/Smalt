@@ -17,3 +17,4 @@ op4.kind read
 # 1 of 1, packet 0: written 0.0, read -0.006; each has the time of the packet before it
 # H129 played-offset/apart/mp4/opus+av1/rounded+short
 # the sound was 7000 us after the pictures and is 333: -6667 us later, the pictures begin where they did
+# looked 130 214

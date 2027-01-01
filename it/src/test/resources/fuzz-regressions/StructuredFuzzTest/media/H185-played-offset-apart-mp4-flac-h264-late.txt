@@ -12,3 +12,4 @@ op1.amount 2
 op1.with 14
 # H185 played-offset/apart/mp4/flac+h264/late+reordered
 # the sound was 500000 us after the pictures and is 0: -500000 us later, the pictures begin where they did
+# looked 39 104

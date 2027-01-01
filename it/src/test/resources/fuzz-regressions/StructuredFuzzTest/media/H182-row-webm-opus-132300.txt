@@ -38,3 +38,4 @@ op5.kind play
 # 132300 samples were played, now 132924, of ffmpeg's copy 133128: 624; the original leaves out 0 at its start and 828 at its end, the copy 312 and 204
 # H182 play-copy/plain.coded/ogg/opus/rounded
 # Smalt and the file agree on 132924 samples, coded were 132300: 624
+# looked 103 152

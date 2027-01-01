@@ -5,4 +5,5 @@ change lost
 # 1 of 1: lost 1 .-!!!!!!!!!!.............................
 # H2 lost/times/hevc/plain/plain
 # 1 of 1: lost 1: frames only Smalt shows [2, 3, 4, 5, 6, 7, 8, 9, 10, 11], only ffmpeg [], all wrong and unmarked
+# looked 12 12
 # made bdf967e128e3

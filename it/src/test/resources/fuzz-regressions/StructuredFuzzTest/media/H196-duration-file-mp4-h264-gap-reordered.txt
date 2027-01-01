@@ -7,3 +7,4 @@ t1.gap 80000
 t1.place 5
 # H196 duration/file/mp4/h264/gap+reordered
 # the file lasts 2018000 us, by ffprobe 1328889: 689111, as if the packet before the pause were shown until its end
+# looked 8 33

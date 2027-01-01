@@ -40,3 +40,4 @@ op4.kind play
 # 1 of 1: seek to 1500001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 73734, which a source read once no longer holds
 # H129 played-offset/apart/webm/vp9+opus/late
 # the sound was -493500 us after the pictures and is -500000: -6500 us later, the pictures begin where they did
+# looked 101 166

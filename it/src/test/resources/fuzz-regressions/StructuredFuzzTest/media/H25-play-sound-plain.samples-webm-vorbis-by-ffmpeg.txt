@@ -9,4 +9,5 @@ op1.kind play
 # Smalt plays 132432 samples, ffmpeg 132300, coded were 132300: 132, the rounded length is 132432, only by 1814 samples of silence that Smalt puts in
 # H25 play-sound/plain.samples/webm/vorbis/by-ffmpeg
 # the second from sample 0 differs from ffmpeg's by -0.6000890750743173 dB, shifted by 0 samples, only by 1814 samples of silence that Smalt puts in
+# looked 7 32
 # made 418157c987c7

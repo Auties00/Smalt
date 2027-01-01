@@ -6,5 +6,6 @@ change short
 # H63 short/times/hevc/TILES_B_Cisco_1/plain
 # 1 of 1: cut short 1: frames only Smalt shows [], only ffmpeg [2]
 # H14 short/threads/hevc/TILES_B_Cisco_1/plain
-# 1 of 1: cut short 1 .X-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures with one thread, .X!!!!-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures with four
+# 1 of 1: cut short 1 .X-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures with one thread, .X!!!!-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures with four; 36 of the wrong pictures have other samples than with one thread
+# looked 12 12
 # made d2f65167917e

@@ -1,99 +1,136 @@
 {
  "parts": [
   {
-   "id": "list-1",
-   "pinned": true,
+   "id": "content-1",
+   "minutes": 200,
    "runs": [
     {
-     "check": "list"
+     "check": "content",
+     "record": true,
+     "shard": "1/4"
+    }
+   ],
+   "classes": true
+  },
+  {
+   "id": "content-2",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "content",
+     "record": true,
+     "shard": "2/4"
+    }
+   ]
+  },
+  {
+   "id": "content-3",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "content",
+     "record": true,
+     "shard": "3/4"
+    }
+   ]
+  },
+  {
+   "id": "content-4",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "content",
+     "record": true,
+     "shard": "4/4"
+    }
+   ]
+  },
+  {
+   "id": "extremes-1",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "extremes",
+     "record": true,
+     "shard": "1/3"
+    }
+   ]
+  },
+  {
+   "id": "extremes-2",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "extremes",
+     "record": true,
+     "shard": "2/3"
+    }
+   ]
+  },
+  {
+   "id": "extremes-3",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "extremes",
+     "record": true,
+     "shard": "3/3"
+    }
+   ]
+  },
+  {
+   "id": "cost",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "cost"
+    }
+   ]
+  },
+  {
+   "id": "replay",
+   "minutes": 100,
+   "runs": [
+    {
+     "check": "replay",
+     "record": true
+    }
+   ]
+  },
+  {
+   "id": "training",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "training"
+    }
+   ]
+  },
+  {
+   "id": "training-windows",
+   "os": "windows-latest",
+   "minutes": 200,
+   "runs": [
+    {
+     "check": "training"
     },
     {
-     "check": "list",
-     "saved": true
+     "check": "content",
+     "case": "^imageio-"
     }
    ]
   },
   {
-   "id": "list-2",
-   "pinned": true,
-   "runs": [
-    {
-     "check": "list"
-    }
-   ]
-  },
-  {
-   "id": "list-3",
-   "pinned": true,
-   "runs": [
-    {
-     "check": "list"
-    }
-   ]
-  },
-  {
-   "id": "plant-short-end",
-   "note": "A PLANTED ERROR for testing the tests, made in the checkout of this job alone: what the harness says of it is the result",
-   "pinned": true,
-   "plant": [
-    [
-     "core/src/main/java/com/github/auties00/smalt/container/matroska/MatroskaMuxer.java",
-     "Double.doubleToLongBits(endTicks);",
-     "Double.doubleToLongBits(Math.max(1, endTicks - 7));"
-    ]
-   ],
-   "runs": [
-    {
-     "check": "list"
-    }
-   ]
-  },
-  {
-   "id": "plant-no-seek",
-   "note": "A PLANTED ERROR for testing the tests, made in the checkout of this job alone: what the harness says of it is the result",
-   "pinned": true,
-   "plant": [
-    [
-     "core/src/main/java/com/github/auties00/smalt/container/matroska/MatroskaDemuxer.java",
-     "    public boolean isSeekable() {\n        return true;",
-     "    public boolean isSeekable() {\n        return tracks().stream().noneMatch(track -> track.codec() == com.github.auties00.smalt.track.Codec.OPUS);"
-    ]
-   ],
-   "runs": [
-    {
-     "check": "list"
-    }
-   ]
-  },
-  {
-   "id": "plant-flac-seek",
-   "note": "A PLANTED ERROR for testing the tests, made in the checkout of this job alone: what the harness says of it is the result",
-   "pinned": true,
-   "plant": [
-    [
-     "core/src/main/java/com/github/auties00/smalt/container/flac/FlacDemuxer.java",
-     "    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {\n",
-     "    private void seekTo(long micros) throws IOException, MediaException, InterruptedException {\n        if (micros > 0) {\n            return;\n        }\n"
-    ]
-   ],
-   "runs": [
-    {
-     "check": "list"
-    }
-   ]
-  },
-  {
-   "id": "live-linux",
-   "os": "ubuntu-24.04",
-   "live": true
-  },
-  {
-   "id": "tools-macos",
+   "id": "training-macos",
    "os": "macos-latest",
+   "minutes": 200,
    "runs": [
     {
-     "check": "script",
-     "script": "judges.sh"
+     "check": "training"
+    },
+    {
+     "check": "content",
+     "case": "^imageio-"
     }
    ]
   }

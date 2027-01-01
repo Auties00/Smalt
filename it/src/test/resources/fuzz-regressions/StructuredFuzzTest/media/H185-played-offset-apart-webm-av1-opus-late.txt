@@ -15,3 +15,4 @@ op1.amount 1
 # the sound was given 500000 us after the pictures, ffprobe finds it at 506500, 6500 us later, the delay of Opus of the later one
 # H185 played-offset/apart/webm/av1+opus/late
 # the sound was 506500 us after the pictures and is 6500: -500000 us later, the pictures begin where they did
+# looked 39 100

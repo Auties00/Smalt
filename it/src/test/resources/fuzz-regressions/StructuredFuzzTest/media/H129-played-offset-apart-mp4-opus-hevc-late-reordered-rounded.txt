@@ -11,3 +11,4 @@ op3.kind transcode
 # the sound was given -40000000 us after the pictures, ffprobe finds it at -39993500, 6500 us later, the delay of Opus of the later one
 # H129 played-offset/apart/mp4/opus+hevc/late+reordered+rounded
 # the sound was -39993000 us after the pictures and is -39999667: -6667 us later, the pictures begin where they did
+# looked 56 142

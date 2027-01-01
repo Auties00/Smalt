@@ -6,3 +6,4 @@ gap.power 2^31
 # packet 1 is 2147243647000.000 ns after the first, written 2147483648000.000 ns after it, a jump of 2147483648 ticks read as 2147243647, the most that its offset holds
 # H28 write-video/ffprobe.pts/mov/h264/gap-31-bits
 # packet 1 is 2147243647000.000 ns after the first, written 2147483648000.000 ns after it, a jump of 2147483648 ticks read as 2147243647, the most that its offset holds
+# looked 4 4

@@ -15,4 +15,5 @@ op3.kind strip
 # the first packet is at 95443724000000.000 ns, written at 95443717688888.889, later by the delay of Opus
 # H129 start/start.written/matroska/opus+vp9/gap-31-bits+late
 # the sound was given 95443717689 us after the pictures, ffprobe finds it at 95443723500, 5811 us later, the delay of Opus of the later one
-# made 38710d4a5c25
+# looked 36 93
+# made a82b159bfe5b

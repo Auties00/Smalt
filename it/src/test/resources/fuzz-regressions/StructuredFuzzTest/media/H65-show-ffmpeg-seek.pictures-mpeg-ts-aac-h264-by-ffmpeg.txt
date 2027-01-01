@@ -17,6 +17,14 @@ op2.kind seek
 # 1 of 1: seek to 1690034 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 62416; a stream is read once, so it cannot seek back to released bytes
 # H65 seek-ffmpeg/seek.offset/mpeg-ts/aac+h264/by-ffmpeg
 # a seek to 63223 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/seek.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 63223 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/seek.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 63223 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/again.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 63223 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/again.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 63223 us gives no picture, 0 come after it
 # H65 seek-ffmpeg/again.offset/mpeg-ts/aac+h264/by-ffmpeg
 # a seek to 63223 us gives no picture, 0 come after it
 # H65 show-ffmpeg/seek.pictures/mpeg-ts/aac+h264/by-ffmpeg
@@ -41,4 +49,5 @@ op2.kind seek
 # 1 of 1: seek to 63223 us: the end instead of frame 1, with 0 behind it
 # 4 seek-pictures/sized.back/mpeg-ts/aac+h264/by-ffmpeg
 # 1 of 1: seek to 63223 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 62416; a stream is read once, so it cannot seek back to released bytes
-# made 6345c93ff763
+# looked 51 80
+# made 9107bcb90534

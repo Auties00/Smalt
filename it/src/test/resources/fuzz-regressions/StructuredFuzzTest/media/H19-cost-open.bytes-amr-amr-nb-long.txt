@@ -18,3 +18,4 @@ op5.with 8
 # H19 cost/first.bytes/amr/amr_nb/long
 # 2632183, more than the budget of 1064649 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 100 % of the file)
 # without [input:no-judge] ExifTool does not read AMR
+# looked 38 130

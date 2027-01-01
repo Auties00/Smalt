@@ -5,5 +5,6 @@ place 188
 # H10 damaged/intact/hevc/10-bit/plain
 # 1 of 1: damaged 28 ...........................!X!.!!!!!..... 1 failures
 # H14 damaged/threads/hevc/10-bit/plain
-# 1 of 1: damaged 28 ...........................!X!.!!!!!..... 1 failures with one thread, ...........................!X!.!!!!!..... 1 failures with four
+# 1 of 1: damaged 28 ...........................!X!.!!!!!..... 1 failures with one thread, ...........................!X!.!!!!!..... 1 failures with four; 8 of the wrong pictures have other samples than with one thread
+# looked 12 12
 # made ca776c11344d

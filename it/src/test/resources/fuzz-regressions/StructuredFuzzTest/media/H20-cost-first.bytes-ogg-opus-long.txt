@@ -7,3 +7,4 @@ t1.samples 44100
 op1.kind cost
 # H20 cost/first.bytes/ogg/opus/long
 # 8254141, more than the budget of 2104071 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 152 % of the file)
+# looked 6 6

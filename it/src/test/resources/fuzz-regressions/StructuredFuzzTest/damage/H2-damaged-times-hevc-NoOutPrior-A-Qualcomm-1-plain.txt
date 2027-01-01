@@ -4,4 +4,5 @@ change damaged
 place 159
 # H2 damaged/times/hevc/NoOutPrior_A_Qualcomm_1/plain
 # 1 of 1: damaged 24: frames only Smalt shows [19, 21, 15, 22, 22, 22, 22, 22, 22, 22], only ffmpeg [], all wrong and unmarked
+# looked 12 12
 # made cd01eedf3929

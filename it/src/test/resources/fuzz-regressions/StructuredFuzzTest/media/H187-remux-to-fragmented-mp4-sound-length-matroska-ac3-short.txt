@@ -15,3 +15,4 @@ op4.kind edit
 # Smalt plays 0 samples, ffmpeg 1536, coded were 100: -1536, which is where its last packet begins
 # without [input:no-judge] the length that the file states is not read: the sound is only held to ffmpeg
 # without [input:no-judge] ffprobe finds no duration of the file
+# looked 94 142

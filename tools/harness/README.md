@@ -83,6 +83,30 @@ finishes a file.
 | `length:` | sounds of extreme lengths | the samples written, ffmpeg |
 | `nothing:` | writers finished before anything was written: a file that opens, or a refusal | |
 
+What the pictures show is judged in the same cases: `encode:`, `write:` and `animate:` have ffmpeg (webpmux and dwebp, djxl, avifdec)
+decode the file, where the first thing that is wrong ends it. Every picture has to be more like the one it was made of than like any
+other (`content.source`), and Smalt has to find the same samples in the file (`content.samples`): all of them for the codecs that
+define them, within two for Motion-JPEG and 45 dB where a color conversion rounds.
+
+## Content
+
+`--check content` holds every sample to what an outside tool finds, at the depth the file has and in all channels, alpha included.
+
+| Cases | What is judged | By |
+|---|---|---|
+| `write:`, `read:` | pictures and animations of five contents, 8 and 16 bits, solid, half clear and with holes, by Smalt and by other encoders; read with and without `highBitDepth`. Lossless files hold the source itself; in a lossy one each channel is more like its source than like another channel or the source moved by a pixel | djxl, avifdec, heif-dec, dwebp, ffmpeg |
+| `foretold:` | pictures that one predictor of lossless WebP foretells, in rows of whole vectors and shorter than any: they hold the source and are not larger than what cwebp writes, so a predictor whose cost is counted wrong shows | dwebp, cwebp |
+| `turn:`, `crop:` | 16 kinds of pictures, in sizes of one pixel more and less than what a kernel takes: every sample of every plane is where EXIF puts it | the definition, written again in the test; `turn-judged:` ffmpeg |
+| `speakers:` | every layout tag of Core Audio in CAF and AIFF, masks in CAF and WAV: each speaker plays the channel it should, by the level each channel has | ffprobe, ffmpeg |
+| `unpack:`, `store:` | XMP and Exif of 0 to 400,000 letters, packed in ways of their own, byte for byte | zlib, cjxl, ExifTool |
+| `pixel-shape:` | the shape of a pixel in GIF and PNG, in values that are not the usual ones | the specification, ffprobe |
+| `setting:` | each step of a quality gives a better picture and a larger file; a bitrate arrives | the outside decoders, the size |
+| `imageio-events:`, `imageio-tree:` | what listeners hear, and the metadata tree of every image | the JDK's readers, ffprobe |
+| `imageio-behind:` | the image behind other bytes, in a stream that states its length and in one that does not | the same file alone |
+
+What is not told apart: a lossy file whose colors change from pixel to pixel, as halved chroma loses them, is only held to what another
+decoder finds.
+
 ## Siblings
 
 `--check siblings` puts the same questions to codecs with the same contract. A documented answer, or damage that one of
@@ -119,7 +143,7 @@ What the simulations take for granted is listed in `SimMac` and `SimWindows`, wi
 | `region:` | a region is that part of the source, to the pixel | the painted field; ffmpeg before and after (on Linux the system's, as the pinned one has no x11grab) |
 | `process:` | a process loopback while its process moves to another output, starts late, ends | the sound played |
 | `device:`, `voice:` | the default, a device, its rate or the service changes; a call with voice processing. They change the machine, so they run only where `GITHUB_ACTIONS` and `SMALT_HARNESS_CHANGES_DEVICES` are both `true` | the sound played; where a playback or a moved player is not heard, a recorder of Java Sound that has to hear Java Sound's own player there |
-| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job, under the same two conditions | ffmpeg, the kernel's own value of a control |
+| `virtual-camera:`, `control:`, `pipewire-control:` | the cameras of the Linux job, under the same two conditions | v4l2-ctl, as ffmpeg itself loses pictures of a fast camera; the kernel's own value of a control |
 
 After a change only frames that come from then on count, so that a session which delivers nothing any more fails. Sound
 that went through another rate is also looked for by its tones below 14 kHz. PulseAudio moves the streams of the old
@@ -373,7 +397,11 @@ A case without its tool is skipped with the reason `oracle:chrome`, `oracle:hls.
 seven ways and asks that the report says so; the methods that `-XX:+PrintCompilation` lists are the judge. `output` runs
 each workload with a changed `Blackhole` that notes what it is given, and asks that every workload hands over a result
 other than zero, calls Smalt before each, reads packets and pictures to the end, and that every place that hands one
-over is reached. That the result is the right one is for the checks of the codecs. `cache` trains, writes the AOT cache,
+over is reached. Everything Smalt answers a workload, pictures and sounds to the last
+sample and arrays it fills too, has a digest, which `training.tsv` holds to the one of the day an outside tool showed it to be right; its
+last column names that proof. An answer without one stands there as `open`, is counted in the report and judged by nobody, and one that
+the table does not name fails. `output-files` has outside tools decode every file that a workload makes or reads, and compares all its
+samples with Smalt's. `cache` trains, writes the AOT cache,
 starts an application with it and counts the classes that still come from jars.
 
 ## What is stable

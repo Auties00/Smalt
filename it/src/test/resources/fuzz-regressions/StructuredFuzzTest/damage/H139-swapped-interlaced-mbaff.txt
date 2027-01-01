@@ -6,4 +6,5 @@ place 122
 # 1 of 1: swapped 19 ...................XXXXX.d.dd.dddddd..... (RECOVERY at 22) exact but marked frames [25, 27, 28, 30, 31, 32, 33, 34, 35]
 # H139 swapped/keyframe/h264/interlaced-mbaff/plain
 # 1 of 1: swapped 19: still asks for a key frame at frames [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
+# looked 14 14
 # made 2520807e75e2

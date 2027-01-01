@@ -8,4 +8,5 @@ place 20
 # 1 of 1: changed 11: an RMS error of 1.52e-02 after the pre-roll, 1.53e-05 allowed
 # H17 short/recovered.close.all/usac/frequency-domain/plain
 # 1 of 1: changed: an RMS error of 1.52e-02 over all places, 1.53e-05 allowed
+# looked 13 13
 # made 9d48158cdfa2

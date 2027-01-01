@@ -10,3 +10,4 @@ gap.power 2^34
 # packet 1 is 1000.000 ns after the first, written 17179869184000.000 ns after it, a jump of 17179869184 ticks read as 1
 # H27 write-video/ffprobe.duration/mp4/av1/gap-31-bits
 # packet 0 lasts 1000.000 ns, written 17179869184000.000, a jump of 17179869184 ticks read as 1
+# looked 6 6

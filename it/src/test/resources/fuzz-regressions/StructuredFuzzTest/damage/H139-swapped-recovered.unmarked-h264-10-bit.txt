@@ -6,4 +6,5 @@ place 46
 # 1 of 1: swapped 7 .......XXXXX.dd.dddddddd................. (RECOVERY at 10) exact but marked frames [13, 14, 16, 17, 18, 19, 20, 21, 22, 23]
 # H139 swapped/keyframe/h264/10-bit/plain
 # 1 of 1: swapped 7: still asks for a key frame at frames [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]
+# looked 14 14
 # made 46ab5318b4d3

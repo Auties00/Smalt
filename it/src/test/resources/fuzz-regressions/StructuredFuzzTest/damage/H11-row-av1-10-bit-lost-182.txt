@@ -4,4 +4,5 @@ change lost
 place 182
 # H11 lost/intact/av1/10-bit/plain
 # 1 of 1: lost 28 ............................-.-!----..... 5 failures
+# looked 11 11
 # made 219961616b68

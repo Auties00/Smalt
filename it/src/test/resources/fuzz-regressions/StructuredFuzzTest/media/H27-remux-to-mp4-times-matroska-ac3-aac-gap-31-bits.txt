@@ -17,4 +17,5 @@ op3.kind transcode
 op4.kind read
 # H27 remux-to-mp4/times/matroska/ac3+aac/gap-31-bits+late
 # AC3: packet 1 is at 88000 us, not -9007065036925031, the longest step of the copy is the most that 32 bits hold
-# made bf3eec0df8b2
+# looked 21 72
+# made 9727845c45e5

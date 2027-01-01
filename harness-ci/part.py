@@ -70,6 +70,9 @@ def main():
     say(classes=before)
     # ends in time for the upload of what is there
     limit = part.get('minutes', 150) * 60
+    if part.get('classes'):
+        # the record of the lines only fits the classes of this build
+        subprocess.run(['tar', 'czf', str(OUT / 'classes.tgz')] + [f'{module}/target/classes' for module in MODULES], cwd=ROOT, check=True)
     codes = {}
     for number, run in enumerate(part['runs']):
         name = f"{number}-{run['check']}"
@@ -107,6 +110,9 @@ def checked(part, limit, name):
         command += ['--shard', part['shard']]
     if part.get('case'):
         command += ['--case', part['case']]
+    recorder = pathlib.Path.home() / 'recorder.jar'
+    if part.get('record') and recorder.exists():
+        command += ['--', f'-Dsmalt.test.jvmArgs=-javaagent:{recorder}=destfile={OUT}/lines.exec,append=true,includes=com.github.auties00.smalt.*']
     return bounded(command, limit, OUT / f'{name}.log')
 
 

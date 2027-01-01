@@ -10,3 +10,4 @@ op1.amount 0
 op1.with 5
 # H101 transcode-rate-to-aac/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/wav/pcm_s16le/plain
 # java.lang.IllegalArgumentException: bitrate 64000 is not in [6000, 48000], at 8000 Hz
+# looked 15 41

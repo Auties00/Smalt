@@ -15,4 +15,5 @@ op3.kind play
 # the copy plays 10415 samples, the original 9263 of 9600 coded, its track states 10704, 1152 more
 # H156 reader-of-mp3/audio.length/matroska/mp3/by-ffmpeg+coded
 # 9600 samples were played, now 10415, of ffmpeg's copy 6609: 815; the original leaves out 0 at its start and 815 at its end, the copy 1105 and 0; its tag counts up to the rounded length of the original
+# looked 32 82
 # made b1549035a523

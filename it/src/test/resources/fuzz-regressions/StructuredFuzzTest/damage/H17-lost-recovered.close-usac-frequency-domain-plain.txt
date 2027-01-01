@@ -6,4 +6,5 @@ place 120
 # 1 of 2: concealed 67: an RMS error of 8.76e-03 after the pre-roll, 1.53e-05 allowed
 # H17 lost/recovered.close.all/usac/frequency-domain/plain
 # 1 of 2: concealed: an RMS error of 8.76e-03 over all places, 1.53e-05 allowed
+# looked 16 16
 # made 9d48158cdfa2

@@ -5,4 +5,5 @@ change swapped
 # 1 of 1: swapped 1 .!!!.....................................
 # H2 swapped/times/hevc/temporal-layers/plain
 # 1 of 1: swapped 1: frames only Smalt shows [1, 2, 3], only ffmpeg [], all wrong and unmarked
+# looked 12 12
 # made c78e64f20058

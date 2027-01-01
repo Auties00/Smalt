@@ -5,3 +5,4 @@ gap.power 2^2
 all yes
 # H34 animate/smalt.duration/apng/none/gap
 # frame 4 ends after 0 us, written 20, each rounded to a millisecond
+# looked 3 3

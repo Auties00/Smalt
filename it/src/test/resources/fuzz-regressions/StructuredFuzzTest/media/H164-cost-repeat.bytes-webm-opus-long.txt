@@ -11,3 +11,4 @@ op1.kind cost
 # 2098331, more than the budget of 1215121 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 112 % of the file)
 # H164 cost/repeat.bytes/webm/opus/long
 # 1310794, more than the budget of 1215121 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 70 % of the file)
+# looked 12 35

@@ -14,3 +14,4 @@ op2.kind play
 # the copy starts -0.0065 s later
 # H182 play-copy/plain.coded/ogg/opus/rounded
 # Smalt and the file agree on 65928 samples, coded were 65536: 392, all of its packets
+# looked 46 95

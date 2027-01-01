@@ -13,3 +13,4 @@ op1.kind play
 # packet 1 is 2147403647000.000 ns after the first, written 2147763648000.000 ns after it, a jump of 2147763648 ticks read as 2147403647, the most that its offset holds
 # H28 play-pictures/plain.pictures/mp4/h264/gap-31-bits+late+reordered
 # picture 8 is the same, 2.147403647E9 us after the first, ffmpeg 2.147763648E9, later pauses too: [9], all of them with a full offset
+# looked 11 36

@@ -13,4 +13,5 @@ op2.kind play
 # 44100 samples were played, now 44808, of ffmpeg's copy 44100: 708; the original leaves out 0 at its start and 708 at its end, the copy 0 and 0
 # H55 play-copy/plain.length/matroska/opus/by-mkvmerge
 # Smalt plays 44496 samples, ffmpeg 44808, coded were 44100: -312, which is where its last packet begins
-# made 4c91bb3025cb
+# looked 32 82
+# made 249e627c571b

@@ -6,4 +6,5 @@ place 60
 # 1 of 1: lost 9 .........!!-.............................
 # H2 lost/times/hevc/closed-gop/plain
 # 1 of 1: lost 9: frames only Smalt shows [9, 10], only ffmpeg [], all wrong and unmarked
+# looked 12 12
 # made 2de436af2825

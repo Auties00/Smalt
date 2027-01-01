@@ -9,5 +9,6 @@ place 168
 # H63 damaged/times/hevc/smalt-intra-refresh/plain
 # 1 of 1: damaged 25: frames only Smalt shows [], only ffmpeg [26]
 # H14 damaged/threads/hevc/smalt-intra-refresh/plain
-# 1 of 1: damaged 25 .........................X-!!!!!!!!...... 1 failures with one thread, .........................X!!!!........... 1 failures with four
+# 1 of 1: damaged 25 .........................X-!!!!!!!!...... 1 failures with one thread, .........................X!!!!........... 1 failures with four; 3 of the wrong pictures have other samples than with one thread
+# looked 12 12
 # made 0fbdaeeaa5cd

@@ -4,3 +4,4 @@ kind way
 open stream-no-length
 # H31 way/stream-no-length.metadata/apng/six-frames/plain
 # refused: Malformed, not PNG Optional.empty NORMAL Optional.empty [] {} false false 0
+# looked 10 10

@@ -6,4 +6,5 @@ place 40
 # 1 of 1: swapped 6 .....!...................................
 # H2 swapped/times/hevc/temporal-layers/plain
 # 1 of 1: swapped 6: frames only Smalt shows [5], only ffmpeg [], all wrong and unmarked
+# looked 12 12
 # made c78e64f20058

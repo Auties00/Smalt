@@ -6,7 +6,8 @@ t2.codec AC3
 t2.coder ffmpeg
 op1.kind seek
 # 4 seek-sound/sized.back/matroska/aac+ac3/by-ffmpeg
-# 1 of 1: seek to 1679578 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 62410, which a source read once no longer holds
+# 1 of 1: seek to 1679578 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 62350, which a source read once no longer holds
 # 4 seek-sound/one-way.back/matroska/aac+ac3/by-ffmpeg
-# 1 of 1: seek to 1679578 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 62410, which a source read once no longer holds
-# made 4c54796eb537
+# 1 of 1: seek to 1679578 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 62350, which a source read once no longer holds
+# looked 29 58
+# made 14410f3bfbce

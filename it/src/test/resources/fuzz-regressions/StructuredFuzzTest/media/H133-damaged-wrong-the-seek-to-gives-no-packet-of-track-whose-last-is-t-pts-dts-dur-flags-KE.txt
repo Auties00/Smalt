@@ -2,10 +2,11 @@ structured media
 container MPEG_TS
 writer ffmpeg
 damage.kind flip
-damage.place 95
+damage.place 75
 t1.codec H264
 t1.coder ffmpeg
 t1.group 1
 # H133 damaged/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/h264/by-ffmpeg+damaged-flip
-# java.lang.AssertionError: the seek to 475105 gives no packet of track 256, whose last is t256 pts=39600 dts=39600 dur=3600 flags=KEY size=1049 crc=57e93081, a picture that begins before that
+# java.lang.AssertionError: the seek to 472369 gives no packet of track 256, whose last is t256 pts=39600 dts=39600 dur=3600 flags=KEY size=1049 crc=57e93081, a picture that begins before that
+# looked 16 38
 # made 001e42a35f3f

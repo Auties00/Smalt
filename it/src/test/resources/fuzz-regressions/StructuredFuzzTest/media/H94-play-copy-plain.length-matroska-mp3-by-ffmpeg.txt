@@ -12,4 +12,5 @@ op3.kind play
 # 10705 samples were played, now 11520, of ffmpeg's copy 10705: 815; the original leaves out 0 at its start and 815 at its end, the copy 0 and 0
 # H94 play-copy/plain.length/matroska/mp3/by-ffmpeg
 # Smalt plays 10705 samples, ffmpeg 11520, coded were 9600: -815, its last block has no padding
+# looked 35 85
 # made 8b53ae260de2

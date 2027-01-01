@@ -8,3 +8,4 @@ t2.start 40000
 op1.kind mp4
 # H41 mp4/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/mpeg-ts/h264+aac/late+reordered+short
 # java.lang.AssertionError: the first picture was -0.4444444444444444 s after the first sound and is -0.1639909297052154 s after it in the remuxed file
+# looked 18 47

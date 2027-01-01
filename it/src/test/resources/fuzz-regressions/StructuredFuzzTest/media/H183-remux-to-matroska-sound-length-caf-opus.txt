@@ -12,3 +12,4 @@ op2.kind play
 # 65536 samples were played, now 65928, of ffmpeg's copy 66240: 392; the original leaves out 0 at its start and 0 at its end, the copy 0 and 0
 # H183 play-copy/plain.coded/matroska/opus/plain
 # Smalt and the file agree on 65928 samples, coded were 65536: 392, all of its packets
+# looked 45 94

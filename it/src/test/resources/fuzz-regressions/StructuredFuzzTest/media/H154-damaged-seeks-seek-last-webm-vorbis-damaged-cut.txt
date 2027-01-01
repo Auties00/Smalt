@@ -5,3 +5,4 @@ damage.place 205
 t1.codec VORBIS
 # H154 damaged-seeks/seek-last/webm/vorbis/damaged-cut
 # the seek to 318005 us, which reading through reaches, fails, as nothing of a track follows it before the damage: com.github.auties00.smalt.exception.MediaException$Malformed: element at offset 9270 runs past the end of the input
+# looked 31 36
