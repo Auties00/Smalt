@@ -690,6 +690,11 @@ class DescribeReaderTest {
         if (speakers != null && audio.layout().isPresent()) {
             var ours = TrackRules.folded(TrackRules.names(audio.layout().get()));
             run.expect("audio.layout", ours.equals(TrackRules.folded(speakers)), ours + ", ffprobe reads " + speakers);
+            if (audio.codec().isPcm()) {
+                // a packet of PCM has the channels in the order of the file, which no decoder puts right
+                var order = TrackRules.foldedNames(TrackRules.names(audio.layout().get()));
+                run.expect("audio.layout.order", order.equals(TrackRules.foldedNames(speakers)), order + ", ffprobe reads " + speakers);
+            }
         }
         var bits = reading.value(index, "bits_per_raw_sample");
         if ((audio.codec() == Codec.FLAC || audio.codec() == Codec.ALAC || audio.codec().isPcm()) && bits > 0) {

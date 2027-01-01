@@ -1,5 +1,6 @@
 # Builds, once, the tools of the harness that the oracle action does not have or has without what a check needs: the pinned
 # ffmpeg with drawtext, soxr and JPEG XL, GPAC 26.07 (the pinned version of Windows) and ImageMagick 7. Result: ~/harness-tools/bin
+# (2: libopus without its detection of the processor, as the recipe of the repository has it)
 set -ex; T=$HOME/harness-tools; mkdir -p $T/bin "$HOME/build"; bash .github/scripts/apt-ubuntu-only.sh || true
 sudo apt-get update -qq; sudo apt-get install -y -qq libfreetype-dev libharfbuzz-dev libsoxr-dev libjxl-dev libhwy-dev libbrotli-dev liblcms2-dev zlib1g-dev pkg-config nasm yasm cmake ninja-build > /dev/null
 cp -r tools/testdata/ffmpeg-oracle "$HOME/build/recipe"

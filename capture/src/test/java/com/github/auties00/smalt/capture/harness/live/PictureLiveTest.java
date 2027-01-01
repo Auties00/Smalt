@@ -193,7 +193,7 @@ class PictureLiveTest {
             if (time < 0) {
                 watch.unreadable++;
                 watch.lastUnreadable = watch.pictures;
-                watch.unreadableLuma = steps(ClockWindow.luma(frame.picture()));
+                watch.unreadableLuma = steps(ClockWindow.luma(frame.picture())) + ", " + ClockWindow.torn(frame.picture());
                 continue;
             }
             watch.colorError = Math.max(watch.colorError, ClockWindow.colorError(frame.picture()));
@@ -263,6 +263,12 @@ class PictureLiveTest {
             try (var window = window(); var session = moving.way.open(window.find(), ScreenCaptureOptions.builder().frameRate(rate).cursor(false))) {
                 if (Platform.current() == Platform.WINDOWS) {
                     run.measure("api", Grabbers.name(session));
+                }
+                if (Platform.current() == Platform.WINDOWS && Grabbers.name(session).equals("fallback") && rate == RATE) {
+                    // how often a program that is not Smalt gets a picture put together from two paintings by the same call
+                    run.measure("outside", SystemState.run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+                            SystemState.script("print-window.ps1").toString(), window.title(), "600").strip());
+                    watch(session, 200);
                 }
                 watch(session, rate == RATE ? 500 : 1_500);
                 var late = late(window, rate, run);

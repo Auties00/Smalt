@@ -6,7 +6,9 @@ import com.github.auties00.smalt.image.ChromaFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.YuvPicture;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.OptionalLong;
 
 /**
@@ -57,6 +59,27 @@ public final class FastWriter {
             }
         }
         return frame.length == WIDTH * HEIGHT * 3 / 2;
+    }
+
+    /**
+     * Returns where the numbers a reader saw do not go on by one: how many pictures are missing there, or, as a number below
+     * zero, how far back from the next one it was. The numbers count on a circle, and half of it is far more than the buffers of
+     * a driver hold.
+     *
+     * @param numbers the numbers of the pictures, on the circle of 200
+     */
+    public static List<Integer> gaps(List<Integer> numbers) {
+        var gaps = new ArrayList<Integer>();
+        // the latest picture there was: a repeated one does not take back what was seen
+        var latest = numbers.isEmpty() ? 0 : numbers.getFirst();
+        for (var number : numbers.subList(Math.min(1, numbers.size()), numbers.size())) {
+            var step = Math.floorMod(number - latest + 99, 200) - 99;
+            if (step != 1) {
+                gaps.add(step - 1);
+            }
+            latest = step > 0 ? number : latest;
+        }
+        return gaps;
     }
 
     /** {@return the pictures written} */

@@ -95,111 +95,28 @@
    "live": true
   },
   {
-   "id": "dash-direct",
-   "direct": true,
+   "id": "list-pinned",
+   "pinned": true,
    "runs": [
     {
-     "check": "reader",
-     "case": "package:.*dash.*"
+     "check": "list"
+    },
+    {
+     "check": "list",
+     "saved": true
     }
    ]
   },
   {
-   "id": "flac-wide",
+   "id": "list-pinned-again",
+   "pinned": true,
    "runs": [
     {
-     "check": "script",
-     "script": "read-only.sh"
+     "check": "list"
     },
     {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    },
-    {
-     "check": "reader",
-     "case": "audio-writer:caf/flac/7[.]1[(]wide[)]"
-    }
-   ]
-  },
-  {
-   "id": "opus-damage",
-   "keep": "*.mka",
-   "runs": [
-    {
-     "check": "join",
-     "case": "audio-(short|damaged):opus/"
+     "check": "list",
+     "saved": true
     }
    ]
   }

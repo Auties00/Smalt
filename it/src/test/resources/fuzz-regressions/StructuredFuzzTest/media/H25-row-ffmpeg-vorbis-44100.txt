@@ -10,4 +10,5 @@ op2.kind play
 # H25 play-copy/plain.length/matroska/vorbis/by-ffmpeg
 # Smalt plays 44144 samples, ffmpeg 44160, coded were 44100: -16, which is where its last packet begins, only by 1338 samples of silence that Smalt puts in
 # H25 play-copy/plain.samples/matroska/vorbis/by-ffmpeg
-# the second from sample 0 differs from ffmpeg's by -0.5913305475029402 dB, shifted by 0 samples, only by 1338 samples of silence that Smalt puts in
+# the second from sample 0 differs from ffmpeg's by -0.5913239369738768 dB, shifted by 0 samples, only by 1338 samples of silence that Smalt puts in
+# made 772a6df3ce08

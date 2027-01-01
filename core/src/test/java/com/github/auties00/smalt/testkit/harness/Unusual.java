@@ -9,6 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * Valid files that few tools write: several tracks, large or late chunks, other orders of chunks and bytes after the
@@ -82,6 +85,12 @@ public final class Unusual {
         cases.add(new Case<>("aiff/pcm", "late-comm", Recipe.java("an AIFF with its sound before COMM", "aiff",
                 List.of(Recipe.ffmpeg("aiff", with("-bitexact", "-c:a", "pcm_s16be"))), (inputs, output) ->
                         Files.write(output, commonLast(Files.readAllBytes(inputs.getFirst()))))));
+        for (var layout : List.of(Map.entry("3.0", 3), Map.entry("5.1(side)", 6), Map.entry("7.1", 8))) {
+            // a chunk CHAN names the speakers, in another order than that of their number
+            cases.add(new Case<>("aiff/pcm", "speakers-" + layout.getKey(), Recipe.ffmpeg("aiff", "-f", "lavfi", "-i", "aevalsrc="
+                    + IntStream.range(0, layout.getValue()).mapToObj(channel -> "0.3*sin(2*PI*" + (200 + 100 * channel) + "*t)")
+                    .collect(Collectors.joining("|")) + ":c=" + layout.getKey() + ":d=1:s=44100", "-c:a", "pcm_s16be")));
+        }
 
         cases.add(new Case<>("mp4/aac", "large-free-box", Recipe.java("an MP4 with 3 MB of free space first", "m4a",
                 List.of(m4a.then("m4a", "-c", "copy", "-movflags", "empty_moov+frag_keyframe+default_base_moof")),

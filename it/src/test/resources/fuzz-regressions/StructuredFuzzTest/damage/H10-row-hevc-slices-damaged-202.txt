@@ -5,4 +5,5 @@ place 202
 # H10 damaged/intact/hevc/slices/plain
 # 1 of 1: damaged 30 ............................X..!!!!!..... 1 failures
 # H14 damaged/threads/hevc/slices/plain
-# 1 of 1: damaged 30 ............................X..!!!!!..... 1 failures with one thread, ............................X.....!...... 1 failures with four
+# 1 of 1: damaged 30 ............................X..!!!!!..... 1 failures with one thread, ............................X..!!.!!..... 1 failures with four
+# made cf3202039c1c

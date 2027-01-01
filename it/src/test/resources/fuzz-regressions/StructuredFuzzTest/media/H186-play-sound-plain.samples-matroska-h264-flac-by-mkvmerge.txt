@@ -9,3 +9,4 @@ t2.samples 44100
 op1.kind play
 # H186 play-sound/plain.samples/matroska/h264+flac/by-mkvmerge
 # the second from sample 0 differs from ffmpeg's by 15.226282349222833 dB, shifted by 0 samples, only by 2 samples of silence that Smalt puts in
+# made 08b4702f1d22

@@ -13,17 +13,18 @@ op3.with 14
 # H25 play-sound/plain.length/matroska/vorbis/by-ffmpeg
 # Smalt plays 132432 samples, ffmpeg 132300, coded were 132300: 132, the rounded length is 132432, only by 1814 samples of silence that Smalt puts in
 # H25 play-sound/plain.samples/matroska/vorbis/by-ffmpeg
-# the second from sample 0 differs from ffmpeg's by -0.6000956332900327 dB, shifted by 0 samples, only by 1814 samples of silence that Smalt puts in
+# the second from sample 0 differs from ffmpeg's by -0.6000890750743173 dB, shifted by 0 samples, only by 1814 samples of silence that Smalt puts in
 # 4 seek-sound/sized.chain/matroska/vorbis/by-ffmpeg
 # 3 of 5: seek to 1668467 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 4325, which a source read once no longer holds; seek to 2335798 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 4325, which a source read once no longer holds; seek to 2702993 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 4325, which a source read once no longer holds
 # 4 seek-sound/sized.back/matroska/vorbis/by-ffmpeg
-# 1 of 1: seek to 1668467 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40044, which a source read once no longer holds
+# 1 of 1: seek to 1668467 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40033, which a source read once no longer holds
 # 4 seek-sound/one-way.chain/matroska/vorbis/by-ffmpeg
 # 3 of 5: seek to 1668467 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 4325, which a source read once no longer holds; seek to 2335798 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 4325, which a source read once no longer holds; seek to 2702993 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 4325, which a source read once no longer holds
 # 4 seek-sound/one-way.back/matroska/vorbis/by-ffmpeg
-# 1 of 1: seek to 1668467 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40044, which a source read once no longer holds
+# 1 of 1: seek to 1668467 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 40033, which a source read once no longer holds
 # H25 played-ffmpeg/ffmpeg.sound/matroska/vorbis/by-ffmpeg
 # what ffmpeg plays of the copy differs by -5 dB from what it plays of the original, shifted by 0 samples, only by 1814 samples of silence that Smalt puts in
 # H25 played-ffmpeg/ffmpeg.sound-length/matroska/vorbis/by-ffmpeg
 # ffmpeg plays 132432 samples, of the original 132300, only by 1814 samples of silence that Smalt puts in
 # until H25 without [input:no-judge] Smalt and ffmpeg play other sounds, which the step play judges
+# made b4b46178e94e

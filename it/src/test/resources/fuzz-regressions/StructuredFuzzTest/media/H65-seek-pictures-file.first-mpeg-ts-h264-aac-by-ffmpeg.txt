@@ -9,10 +9,6 @@ t2.coder ffmpeg
 t2.rate 11025
 t2.samples 132300
 op3.kind seek
-# H65 read/wrong(the seek to # starts track # at a packet that is no key frame, t# pts=# dts=# dur=# flags=)/mpeg-ts/h264+aac/by-ffmpeg
-# java.lang.AssertionError: the seek to 951797 starts track 256 at a packet that is no key frame, t256 pts=47959 dts=33559 dur=3600 flags=- size=249 crc=1b9df345, with 2 behind it
-# H65 read/wrong(the seek to # starts track # at a packet that is no key frame, t# pts=# dts=# dur=# flags=)/mpeg-ts/h264+aac/by-ffmpeg
-# java.lang.AssertionError: the seek to 951797 starts track 256 at a packet that is no key frame, t256 pts=47959 dts=33559 dur=3600 flags=- size=249 crc=1b9df345, with 2 behind it
 # 4 seek-sound/sized.forward/mpeg-ts/h264+aac/by-ffmpeg
 # 5 of 5: seek to 1352054 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 17108; a stream is read once, so it cannot seek back to released bytes; seek to 4055889 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 17108; a stream is read once, so it cannot seek back to released bytes; seek to 6759724 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 17108; a stream is read once, so it cannot seek back to released bytes
 # 4 seek-sound/refusal/mpeg-ts/h264+aac/by-ffmpeg
@@ -22,14 +18,6 @@ op3.kind seek
 # 4 seek-sound/sized.back/mpeg-ts/h264+aac/by-ffmpeg
 # 1 of 1: seek to 6759724 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 165440; a stream is read once, so it cannot seek back to released bytes
 # H65 seek-ffmpeg/seek.offset/mpeg-ts/h264+aac/by-ffmpeg
-# a seek to 532878 us gives no picture, 0 come after it
-# H65 seek-ffmpeg/seek.offset/mpeg-ts/h264+aac/by-ffmpeg
-# a seek to 532878 us gives no picture, 0 come after it
-# H65 seek-ffmpeg/seek.offset/mpeg-ts/h264+aac/by-ffmpeg
-# a seek to 532878 us gives no picture, 0 come after it
-# H65 seek-ffmpeg/again.offset/mpeg-ts/h264+aac/by-ffmpeg
-# a seek to 532878 us gives no picture, 0 come after it
-# H65 seek-ffmpeg/again.offset/mpeg-ts/h264+aac/by-ffmpeg
 # a seek to 532878 us gives no picture, 0 come after it
 # H65 seek-ffmpeg/again.offset/mpeg-ts/h264+aac/by-ffmpeg
 # a seek to 532878 us gives no picture, 0 come after it
@@ -49,3 +37,4 @@ op3.kind seek
 # 4 of 5: seek to 252879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 165440; a stream is read once, so it cannot seek back to released bytes; seek to 372879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 165440; a stream is read once, so it cannot seek back to released bytes; seek to 492879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 165440; a stream is read once, so it cannot seek back to released bytes
 # 4 seek-pictures/sized.back/mpeg-ts/h264+aac/by-ffmpeg
 # 1 of 1: seek to 372879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 165440; a stream is read once, so it cannot seek back to released bytes
+# made e0059f7dc857

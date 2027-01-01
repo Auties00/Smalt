@@ -301,7 +301,9 @@ class Build:
         self.autotools(self.source('libtheora'), '--disable-asm', '--disable-examples', '--disable-oggtest',
                        '--disable-vorbistest', '--disable-sdltest', '--disable-spec', '--disable-doc')
         self.autotools(self.source('speex'), '--disable-binaries')
-        self.autotools(self.source('opus'), '--disable-doc', '--disable-extra-programs')
+        # one code path on every processor: with the detection at run time the same sound is coded into other bytes on another
+        # machine, and what the structured list found in the file before no longer compares
+        self.autotools(self.source('opus'), '--disable-doc', '--disable-extra-programs', '--disable-rtcd')
 
     def libvpx(self):
         tree = self.source('libvpx')

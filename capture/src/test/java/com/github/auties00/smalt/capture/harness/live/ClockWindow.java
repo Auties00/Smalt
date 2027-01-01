@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -216,6 +217,28 @@ final class ClockWindow extends Child {
             value |= set > inverse ? 1L << bit : 0;
         }
         return value;
+    }
+
+    /** {@return what the rows of a picture say that shows no one time: the paintings it is put together from, or nothing of them} */
+    static String torn(YuvPicture picture) {
+        var times = new ArrayList<Long>();
+        for (var row = 0; row < picture.height() / 3; row++) {
+            var value = 0L;
+            for (var bit = 0; bit < BITS; bit++) {
+                value |= luma(picture, (2 * bit + 1) * picture.width() / (2 * BITS), row) > 128 != row >= picture.height() / 6 ? 1L << bit : 0;
+            }
+            if (times.isEmpty() || times.getLast() != value) {
+                times.add(value);
+            }
+        }
+        var least = times.stream().mapToLong(Long::longValue).min().orElse(0);
+        var most = times.stream().mapToLong(Long::longValue).max().orElse(0);
+        return most - least < 1_000 ? times.size() + " pieces, painted within " + (most - least) + " ms" : "no painting of the window";
+    }
+
+    /** {@return the title of the window} */
+    String title() {
+        return title;
     }
 
     /**

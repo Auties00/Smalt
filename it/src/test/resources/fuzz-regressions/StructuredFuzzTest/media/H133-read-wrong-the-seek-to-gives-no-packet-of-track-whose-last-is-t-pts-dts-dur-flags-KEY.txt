@@ -6,4 +6,5 @@ t1.coder ffmpeg
 t1.pictures 2
 t1.group 1
 # H133 read/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/h264/by-ffmpeg
-# java.lang.AssertionError: the seek to 67360 gives no packet of track 256, whose last is t256 pts=3600 dts=3600 dur=3600 flags=KEY size=1022 crc=9341da39, a picture that begins before that
+# java.lang.AssertionError: the seek to 72366 gives no packet of track 256, whose last is t256 pts=3600 dts=3600 dur=3600 flags=KEY size=1022 crc=9341da39, a picture that begins before that
+# made afdf007d88cf

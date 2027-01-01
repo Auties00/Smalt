@@ -12,3 +12,4 @@ place 40
 # 1 of 1: damaged 6: frames only Smalt shows [], only ffmpeg [7, 8, 9, 10, 11, 12]
 # H14 damaged/threads/hevc/open-gop-pyramid/plain
 # 1 of 1: damaged 6 .....X.------!!!!!!!!!!!................. 1 failures with one thread, .....X................................... 1 failures with four
+# made 67e0775803a6

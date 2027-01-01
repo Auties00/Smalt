@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -49,29 +50,30 @@ class CameraLiveTest {
                         });
                         var output = run.judge(Oracle.Tool.FFMPEG, "-nostdin", "-v", "error", "-f", "v4l2", "-i", path,
                                 "-frames:v", Integer.toString(FRAMES), "-f", "rawvideo", "-pix_fmt", "gray", "-");
+                        var written = writer.written();
                         // another reader says what the kernel numbered and did not hand out
                         var skipped = skipped(path);
                         stop[0] = true;
                         feeder.join();
                         // the numbers count modulo 200; the first pictures may be buffers the driver never filled
                         var size = FastWriter.WIDTH * FastWriter.HEIGHT;
-                        var missing = 0L;
-                        var last = -1;
+                        var numbers = new ArrayList<Integer>();
                         for (var frame = 0; frame < output.length / size; frame++) {
                             var luma = output[frame * size] & 0xFF;
                             if (luma < 16) {
                                 continue;
                             }
-                            if (last >= 0) {
-                                missing += Math.max(0, Math.floorMod(luma - 16 - last, 200) - 1);
-                            }
-                            last = luma - 16;
+                            numbers.add(luma - 16);
                         }
+                        var gaps = FastWriter.gaps(numbers);
+                        var missing = gaps.stream().filter(gap -> gap > 0).mapToInt(Integer::intValue).sum();
+                        run.measure("steps", gaps.toString());
+                        run.measure("read", numbers.size() + " of " + written + " written until then");
                         run.measure("missing", missing);
                         run.measure("reported", writer.reported());
                         run.measure("written", writer.written());
                         run.measure("kernel", skipped);
-                        run.expect("read", last >= 0, "ffmpeg read no picture of the writer");
+                        run.expect("read", !numbers.isEmpty(), "ffmpeg read no picture of the writer");
                         run.expect("accounted", missing <= writer.reported(), missing + " pictures never reached the reader, "
                                 + writer.reported() + " reported as dropped");
                     }

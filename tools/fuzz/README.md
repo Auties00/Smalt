@@ -306,6 +306,10 @@ A bug with a number is no excuse for an input that did not have it. `batch --exp
 its message, with `structured-failures.tsv.gz`, those of the unchanged Smalt: `NEW HERE` is a failure this input did not have, whatever
 bug it is taken for, `CHANGED` one that says something else now, such as another number of samples, and both fail the run. `GONE` is
 what no longer fails; with a fix the rows go and `batch <list> --saved --expect --save-expected` takes the failures as they are then.
+A file that ffmpeg or mkvmerge made for a description is known by its hash (`made`). Of the same file, and of one that
+Smalt alone made, the numbers of a message must be the same too, up to the sixth decimal; of another one, which another
+build or another processor makes, only the signature and the words. The run warns how many files were others: with the
+pinned tools there should be none, and libopus is built without its detection of the processor for it.
 What differs between threads (H14) comes and goes and is left to its rows. A saved description is replayed in the same way: it fails if
 it shows a known bug, or a message, that is not written in it.
 
@@ -366,7 +370,7 @@ What nobody compares:
     (Opus, 9 dB) or 15 % (MP3, 8 dB; 20 % below 32 kHz, 30 to 75 % in the first two packets, 40 % of a mix of six channels);
     of six channels, mixed or not, below 32 kHz or at another rate 1.5 % (AC-3, Vorbis) and 3 % (AAC), of the deep channel 5 %.
     The first and the last 20 ms of AAC with more than two channels are a rule of their own (`same.<who>-edge`): Smalt changes up to 8 %
-    there where a sound ends without a fade, which is known (H212) in the one input where it was measured, channel 5 at the end with 7.9 %, and not approved.
+    there where a sound ends without a fade, which is known (H212) in the one input where it was measured, channel 5 at the end with 7.9 to 9.2 %, depending on the build of libopus, and not approved.
   - What is lost above 2.8 kHz, and noise there of less than 1 % (AC-3), 3 % (Opus, MP3), 4 % (Vorbis), 6 % (AAC) or, of six
     channels, 13 % of the energy of 512 samples, and any where the rate, the level or the number of channels changes.
   - The length of MP3 and AC-3, whose files hold whole packets, by less than a packet.

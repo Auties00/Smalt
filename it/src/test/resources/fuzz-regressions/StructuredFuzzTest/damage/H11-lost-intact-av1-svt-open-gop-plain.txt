@@ -2,4 +2,7 @@ structured damage
 stream av1/svt-open-gop
 change lost
 # H11 lost/intact/av1/svt-open-gop/plain
-# 1 of 1: lost 1 .-!!!!!-!!!-!-!-!........................ 4 failures
+# 1 of 1: lost 1 .-!-!---!-!!!---!........................ 8 failures
+# H11 lost/times/av1/svt-open-gop/plain
+# 1 of 1: lost 1: frames only Smalt shows [8, 10, 11, 12, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39], only ffmpeg [], 5 wrong and unmarked, the others right
+# made e23c4786ed08

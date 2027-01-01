@@ -9,8 +9,6 @@ t1.codec VORBIS
 # java.lang.AssertionError: the seek to 250000 fails in a file that is read to its end, as every other one
 # H154 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
 # java.lang.AssertionError: the seek to 435659 fails in a file that is read to its end, as every other one
-# H154 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
-# java.lang.AssertionError: the seek to -2 fails in a file that is read to its end, as every other one
 # H167 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
 # java.lang.AssertionError: a file demuxes to its end and the same bytes read once do not, in MatroskaDemuxer.readSize
 # H154 damaged-seeks/seek/matroska/vorbis/damaged-cut

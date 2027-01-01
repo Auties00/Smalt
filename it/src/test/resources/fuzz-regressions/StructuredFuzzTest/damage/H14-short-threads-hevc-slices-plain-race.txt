@@ -5,4 +5,5 @@ place 30
 # H10 short/intact/hevc/slices/plain
 # 1 of 1: cut short 5 ....!X.!!!!!............................. 1 failures
 # H14 short/threads/hevc/slices/plain
-# 1 of 1: cut short 5 ....!X.!!!!!............................. 1 failures with one thread, ....!X.!!!---!!!!!!!!!!!................. 1 failures with four, 3 fewer, wrong again after the recovery [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+# 1 of 1: cut short 5 ....!X.!!!!!............................. 1 failures with one thread, ....!X.!!!!!............................. 1 failures with four
+# made cf3202039c1c

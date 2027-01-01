@@ -4,4 +4,5 @@ change short
 # H10 short/intact/hevc/smalt-intra-refresh/plain
 # 1 of 1: cut short 1 .X!!..................................... 1 failures
 # H14 short/threads/hevc/smalt-intra-refresh/plain
-# 1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+# 1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.................................... 1 failures with four
+# made 0fbdaeeaa5cd

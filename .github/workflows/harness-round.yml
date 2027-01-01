@@ -115,7 +115,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.lives != '[]'
     runs-on: ${{ matrix.part.os }}
-    timeout-minutes: 120
+    timeout-minutes: 200
     strategy:
       fail-fast: false
       max-parallel: 6

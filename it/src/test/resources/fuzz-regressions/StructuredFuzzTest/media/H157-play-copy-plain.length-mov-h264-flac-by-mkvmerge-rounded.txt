@@ -17,25 +17,26 @@ op5.kind strip
 # H186 play-sound/plain.samples/matroska/h264+flac/by-mkvmerge
 # the second from sample 0 differs from ffmpeg's by 15.226282349222833 dB, shifted by 0 samples, only by 2 samples of silence that Smalt puts in, and ends 5 samples before the file does, where the time that its last block states ends
 # 4 seek-sound/sized.chain/matroska/h264+flac/by-mkvmerge
-# 2 of 5: seek to 1155834 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 146310, which a source read once no longer holds; seek to 1185896 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 146310, which a source read once no longer holds
+# 2 of 5: seek to 1155834 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 154526, which a source read once no longer holds; seek to 1185896 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 154526, which a source read once no longer holds
 # 4 seek-sound/sized.back/matroska/h264+flac/by-mkvmerge
-# 1 of 1: seek to 825635 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 263786, which a source read once no longer holds
+# 1 of 1: seek to 825635 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 272002, which a source read once no longer holds
 # 4 seek-sound/one-way.chain/matroska/h264+flac/by-mkvmerge
-# 2 of 5: seek to 1155834 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 146310, which a source read once no longer holds; seek to 1185896 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 146310, which a source read once no longer holds
+# 2 of 5: seek to 1155834 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 154526, which a source read once no longer holds; seek to 1185896 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 154526, which a source read once no longer holds
 # 4 seek-sound/one-way.back/matroska/h264+flac/by-mkvmerge
-# 1 of 1: seek to 825635 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 263786, which a source read once no longer holds
+# 1 of 1: seek to 825635 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 272002, which a source read once no longer holds
 # 4 seek-pictures/sized.forward/matroska/h264+flac/by-mkvmerge
-# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 5659, which a source read once no longer holds
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 13890, which a source read once no longer holds
 # 4 seek-pictures/sized.chain/matroska/h264+flac/by-mkvmerge
-# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 93508, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 251932, which a source read once no longer holds
+# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 101724, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 260148, which a source read once no longer holds
 # 4 seek-pictures/sized.back/matroska/h264+flac/by-mkvmerge
-# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 263786, which a source read once no longer holds
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 272002, which a source read once no longer holds
 # 4 seek-pictures/one-way.forward/matroska/h264+flac/by-mkvmerge
-# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 5659, which a source read once no longer holds
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 13890, which a source read once no longer holds
 # 4 seek-pictures/one-way.chain/matroska/h264+flac/by-mkvmerge
-# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 93508, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 251932, which a source read once no longer holds
+# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 101724, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 260148, which a source read once no longer holds
 # 4 seek-pictures/one-way.back/matroska/h264+flac/by-mkvmerge
-# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 263786, which a source read once no longer holds
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 272002, which a source read once no longer holds
 # H157 play-copy/plain.length/mov/h264+flac/by-mkvmerge+rounded
 # Smalt plays 65533 samples, the file states 65536, ffmpeg 65536, coded were 65536: -3, the rounded length is 65533
 # without [input:no-judge] Smalt and ffmpeg play other sounds, which the step play judges
+# made 893813c781fa

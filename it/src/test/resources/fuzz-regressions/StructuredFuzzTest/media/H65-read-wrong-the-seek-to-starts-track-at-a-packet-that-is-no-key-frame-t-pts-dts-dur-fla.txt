@@ -26,4 +26,5 @@ op4.with 9
 op5.kind remux
 op5.with 8
 # H65 read/wrong(the seek to # starts track # at a packet that is no key frame, t# pts=# dts=# dur=# flags=)/mpeg-ts/mp3+h264/by-ffmpeg
-# java.lang.AssertionError: the seek to 579096 starts track 257 at a packet that is no key frame, t257 pts=13416 dts=13416 dur=3600 flags=- size=485 crc=2cf43be4, with 2 behind it
+# java.lang.AssertionError: the seek to 641381 starts track 257 at a packet that is no key frame, t257 pts=13416 dts=13416 dur=3600 flags=- size=485 crc=2cf43be4, with 2 behind it
+# made 3cdd88b39fd8

@@ -9,4 +9,5 @@ op1.kind play
 # H186 play-sound/plain.shift/matroska/aac+vp8/by-mkvmerge
 # ffmpeg plays the sound -13 samples later, only by 20 samples of silence that Smalt puts in
 # H186 play-sound/plain.samples/matroska/aac+vp8/by-mkvmerge
-# the second from sample 13 differs from ffmpeg's by 4.265618337640152 dB, shifted by -13 samples, only by 20 samples of silence that Smalt puts in
+# the second from sample 13 differs from ffmpeg's by 4.265618337752447 dB, shifted by -13 samples, only by 20 samples of silence that Smalt puts in
+# made 1879ca5b1d92

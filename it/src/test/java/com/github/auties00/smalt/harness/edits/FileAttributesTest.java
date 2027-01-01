@@ -106,7 +106,7 @@ class FileAttributesTest {
         return "/mnt/" + Character.toLowerCase(text.charAt(0)) + text.substring(2);
     }
 
-    private static void judge(Map<?, ?> results, CaseRun run) {
+    static void judge(Map<?, ?> results, CaseRun run) {
         run.measure("results", results);
         for (var entry : results.entrySet()) {
             var name = entry.getKey().toString();
@@ -126,7 +126,10 @@ class FileAttributesTest {
         }
         var inPlace = Json.at(results, "read-only/in-place", "result").toString().equals("REFUSED");
         var rewritten = Json.at(results, "read-only/rewritten", "result").toString().equals("REFUSED");
-        run.expect("read-only", inPlace == rewritten, "in place " + (inPlace ? "refused" : "written")
+        // Linux and macOS let a file be replaced that may not be written, and ExifTool does both as well: -overwrite_original puts
+        // a new file in its place, -overwrite_original_in_place refuses. Its mode and owner are compared above
+        var posix = Json.at(results, "read-only/in-place", "before", "mode") != null;
+        run.expect("read-only", posix ? inPlace && !rewritten : inPlace == rewritten, "in place " + (inPlace ? "refused" : "written")
                 + ", as a new file " + (rewritten ? "refused" : "written"));
     }
 }

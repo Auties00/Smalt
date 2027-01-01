@@ -10,5 +10,3 @@ t1.samples 100
 # java.lang.AssertionError: the seek to 1134 fails in a file that is read to its end, as every other one
 # H143 damaged/refused(Malformed@FlacDemuxer.seekTo)/flac/flac/damaged-cut+short
 # java.lang.AssertionError: the seek to 165 fails in a file that is read to its end, as every other one
-# H143 damaged/refused(Malformed@FlacDemuxer.seekTo)/flac/flac/damaged-cut+short
-# java.lang.AssertionError: the seek to -2 fails in a file that is read to its end, as every other one

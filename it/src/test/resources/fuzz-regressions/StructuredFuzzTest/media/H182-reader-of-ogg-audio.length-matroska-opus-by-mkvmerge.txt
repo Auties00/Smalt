@@ -10,3 +10,4 @@ op1.with 6
 op2.kind play
 # H182 reader-of-ogg/audio.length/matroska/opus/by-mkvmerge
 # 132300 samples were played, now 132612, of ffmpeg's copy 133128: 312; the original leaves out 0 at its start and 828 at its end, the copy 312 and 516; it ends at the rounded length of the original
+# made 65c1c8f5bed1

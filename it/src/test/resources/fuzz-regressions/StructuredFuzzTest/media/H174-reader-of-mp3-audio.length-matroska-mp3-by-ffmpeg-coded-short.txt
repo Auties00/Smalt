@@ -17,3 +17,4 @@ op3.kind play
 # the copy starts 0.023 s later
 # H174 reader-of-mp3/audio.length/matroska/mp3/by-ffmpeg+coded+short
 # 2048 samples were played, now 3456, of ffmpeg's copy 849: 1408; the original leaves out 0 at its start and 303 at its end, the copy 0 and 0; it has no tag
+# made 0387b3409e76

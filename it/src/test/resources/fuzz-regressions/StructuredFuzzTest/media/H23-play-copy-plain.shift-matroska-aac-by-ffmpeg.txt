@@ -19,4 +19,5 @@ op3.kind play
 # H23 play-copy/plain.shift/matroska/aac/by-ffmpeg
 # ffmpeg plays the sound -4027 samples later, the file cuts samples out behind 30 packets before the last, only by 448 samples of silence that Smalt puts in
 # H23 play-copy/plain.samples/matroska/aac/by-ffmpeg
-# the second from sample 4027 differs from ffmpeg's by -2.8248819125897704 dB, shifted by -4027 samples, the file cuts samples out behind 30 packets before the last, only by 448 samples of silence that Smalt puts in
+# the second from sample 4027 differs from ffmpeg's by -2.8248819126072937 dB, shifted by -4027 samples, the file cuts samples out behind 30 packets before the last, only by 448 samples of silence that Smalt puts in
+# made 41be12f90a2e

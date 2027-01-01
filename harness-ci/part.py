@@ -44,6 +44,11 @@ def main():
     if code:
         print((OUT / 'build.log').read_text()[-3000:])
         sys.exit(1)
+    if part.get('pinned'):
+        # the tools that tools/testdata/oracles.tsv pins and CI uses, not those of this round
+        os.environ['PATH'] = os.pathsep.join(entry for entry in os.environ['PATH'].split(os.pathsep)
+                                             if not entry.endswith(('/harness-tools/bin', '/names')))
+        say(ffmpeg=shutil.which('ffmpeg'), version=subprocess.run(['ffmpeg', '-version'], capture_output=True, text=True).stdout[:60])
     if part.get('direct'):
         # ffmpeg itself, without the launcher that gives it the whole path of a DASH manifest
         os.environ['PATH'] = str(pathlib.Path.home() / 'harness-tools/bin') + os.pathsep + os.environ['PATH']
@@ -92,11 +97,18 @@ def checked(part, limit, name):
     return bounded(command, limit, OUT / f'{name}.log')
 
 
+def others():
+    """Returns the saved descriptions of pictures and writers, which the list of media does not hold."""
+    return ['|'.join(line for line in path.read_text(encoding='utf-8').splitlines() if line and line[0] != '#')
+            for kind in ('picture', 'writer') for path in sorted((ROOT / 'it/src/test/resources/fuzz-regressions/StructuredFuzzTest'
+                                                                  / kind).glob('*.txt'))]
+
+
 def listed(part, limit, name):
     sys.path.insert(0, str(ROOT / 'tools/fuzz'))
     import fuzz
     k, n = map(int, part.get('shard', '0/1').split('/'))
-    lines = part.get('lines') or fuzz.whole_list()
+    lines = part.get('lines') or (others() if part.get('saved') else fuzz.whole_list())
     (OUT / f'{name}.lst').write_text(''.join(line + '\n' for line in lines[k::n]), encoding='utf-8')
     subprocess.run([sys.executable, 'tools/fuzz/fuzz.py', 'build', '--online', '--select', 'it:StructuredFuzzTest'], cwd=ROOT, check=True)
     code = bounded([sys.executable, 'tools/fuzz/fuzz.py', 'batch', str(OUT / f'{name}.lst'), '--known', '--jobs', str(part.get('jobs', 4)),
