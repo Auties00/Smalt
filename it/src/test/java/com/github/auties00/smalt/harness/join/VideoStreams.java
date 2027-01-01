@@ -64,7 +64,8 @@ final class VideoStreams {
         var rows = new ArrayList<Stream>();
         x264(rows, "plain", "yuv420p", "keyint=12:min-keyint=12:scenecut=0:bframes=0", Trait.PLAIN);
         x264(rows, "closed-gop", "yuv420p", "keyint=12:min-keyint=12:scenecut=0:bframes=2");
-        x264(rows, "open-gop", "yuv420p", "keyint=12:min-keyint=12:scenecut=0:bframes=2:open-gop=1");
+        // the one of these that x264 coded into other bytes on an older AMD: it may choose algorithms by the processor otherwise
+        x264(rows, "open-gop", "yuv420p", "keyint=12:min-keyint=12:scenecut=0:bframes=2:open-gop=1:cpu-independent=1");
         x264(rows, "open-gop-pyramid", "yuv420p",
                 "keyint=12:min-keyint=12:scenecut=0:bframes=5:b-adapt=0:b-pyramid=normal:ref=4:open-gop=1");
         x264(rows, "intra-refresh", "yuv420p", "keyint=12:intra-refresh=1:scenecut=0:bframes=0");

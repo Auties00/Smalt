@@ -198,7 +198,7 @@ public final class PlainSound {
             // of a sound of two packets ffmpeg does not guess what it is
             arguments.addAll(List.of("-f", "aac"));
         }
-        arguments.addAll(List.of("-i", (bare == null ? file : bare).toString(), "-map", "0:a:0", "-c:a", "pcm_f32le", "-f", "wav", "-"));
+        arguments.addAll(List.of("-i", (bare == null ? file : bare).toString(), "-map", "0:a:0", "-map_metadata", "-1", "-c:a", "pcm_f32le", "-f", "wav", "-"));
         var wav = ByteBuffer.wrap(run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new))).order(
                 ByteOrder.LITTLE_ENDIAN);
         var position = 12;

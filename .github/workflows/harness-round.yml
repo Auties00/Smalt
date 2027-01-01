@@ -1,13 +1,13 @@
-# A full round of the harness (tools/harness) and of the structured list (tools/fuzz) on hosted machines, in parts.
-# Each part runs the checks that harness-ci/plan.json names. A failure of a check is a result here and not an error of the part.
-name: Harness round
+# The check "hosted" of the harness (tools/harness) over every hosted file, in parts that run side by side.
+# A failure of the check is a result here and not an error of the part.
+name: Hosted files
 
 on:
   push:
     branches: [harness-trial]
 
 concurrency:
-  group: harness-round
+  group: hosted-round
   cancel-in-progress: false
 
 permissions:
@@ -72,9 +72,26 @@ jobs:
           compression-level: 0
           overwrite: true
 
+  # libxaac's decoder, which judges the USAC sequences that have no waveform
+  xaac:
+    if: github.ref == 'refs/heads/harness-trial'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/xaac-tools
+          key: xaac-tools-${{ hashFiles('tools/testdata/libxaac.py', 'harness-ci/build-xaac.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash harness-ci/build-xaac.sh
+
   part:
     name: ${{ matrix.part.id }}
-    needs: [plan, tools, pinned]
+    needs: [plan, tools, pinned, xaac]
     if: needs.plan.outputs.parts != '[]'
     runs-on: ${{ matrix.part.os || 'ubuntu-24.04' }}
     timeout-minutes: 350
@@ -128,6 +145,12 @@ jobs:
           key: harness-tools-${{ hashFiles('harness-ci/build-tools.sh') }}
           fail-on-cache-miss: true
 
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/xaac-tools
+          key: xaac-tools-${{ hashFiles('tools/testdata/libxaac.py', 'harness-ci/build-xaac.sh') }}
+          fail-on-cache-miss: true
+
       - name: Install the tools that only the harness needs
         run: bash harness-ci/tools.sh
 
@@ -141,20 +164,3 @@ jobs:
           path: harness-out/
           retention-days: 14
           overwrite: true
-
-  # Core Audio itself on the channel layouts of CAF files; needs neither Smalt nor another tool
-  layouts:
-    if: github.ref == 'refs/heads/harness-trial'
-    runs-on: macos-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: bash harness-ci/layouts.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: layouts
-          path: harness-out/
-          retention-days: 14

@@ -59,6 +59,11 @@ public final class CaseRun {
         }
     }
 
+    /** {@return the name of the case} */
+    public String id() {
+        return id;
+    }
+
     /**
      * States a rule.
      *
@@ -250,8 +255,7 @@ public final class CaseRun {
         return verdict;
     }
 
-    /** {@return the messages of the rules that do not hold so far} */
-    public String failures() {
+    String failures() {
         return failures.toString();
     }
 
@@ -262,6 +266,10 @@ public final class CaseRun {
         details.put("broken", broken);
         details.put("judges", List.copyOf(judges));
         details.put("measures", measures);
+        // what two runs of the same case are compared by: how often each rule was stated, and the tools that had answered by then
+        var ran = new LinkedHashMap<String, Object>();
+        times.forEach((rule, count) -> ran.put(rule, count + " " + String.join("+", stated.get(rule))));
+        details.put("ran", ran);
         if (error != null) {
             details.put("error", error);
         }

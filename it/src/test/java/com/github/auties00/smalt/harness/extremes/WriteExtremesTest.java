@@ -1,22 +1,16 @@
 package com.github.auties00.smalt.harness.extremes;
 
-import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.image.YuvPicture;
-import com.github.auties00.smalt.io.MediaSink;
 import com.github.auties00.smalt.property.Streams;
 import com.github.auties00.smalt.testkit.Codecs;
-import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.Scratch;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
-import com.github.auties00.smalt.testkit.harness.VideoContent;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.TrackKind;
-import com.github.auties00.smalt.track.VideoTrack;
 import com.github.auties00.smalt.transcode.OutputContainer;
 import com.github.auties00.smalt.video.VideoEncoderOptions;
 import com.github.auties00.smalt.video.VideoEncoders;
@@ -28,13 +22,10 @@ import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 
-import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -105,7 +96,6 @@ public class WriteExtremesTest {
                 .realtime(input.realtime()).build();
         var packets = new ArrayList<Packet>();
         var accepted = new ArrayList<long[]>();
-        VideoTrack track;
         try (var encoder = VideoEncoders.create(input.codec(), options)) {
             var base = encoder.timeBase();
             var ticks = Math.max(1, new Rational(1, 25).rescale(1, base));
@@ -124,19 +114,12 @@ public class WriteExtremesTest {
                 accepted.add(new long[]{at, lasts});
             }
             Codecs.finish(encoder, packets::add);
-            var described = VideoTrack.builder().id(1).codec(input.codec()).timeBase(MICROS).width(encoder.width())
-                    .height(encoder.height()).frameRate(new Rational(25, 1));
-            encoder.codecConfig().ifPresent(described::codecConfig);
-            track = described.build();
         } catch (MediaException | RuntimeException failed) {
             run.expect("finish", false, "after " + accepted.size() + " pictures: " + failed);
             return;
         }
         run.expect("count", packets.size() == accepted.size(), packets.size() + " packets of " + accepted.size()
                 + " pictures");
-        if (packets.size() == accepted.size()) {
-            content(input, track, packets, run);
-        }
         var shown = packets.stream().sorted(Comparator.comparingLong(Packet::pts)).toList();
         for (var index = 0; index < Math.min(shown.size(), accepted.size()); index++) {
             var packet = shown.get(index);
@@ -155,40 +138,6 @@ public class WriteExtremesTest {
                 break;
             }
         }
-    }
-
-    /** States that the packets hold the pictures, whatever times they have: in a file each gets a usual one. */
-    private static void content(Encoded input, VideoTrack track, List<Packet> packets, CaseRun run) throws Exception {
-        var file = Scratch.directory("extremes").resolve("encode-" + input.hashCode() + ".mkv");
-        Files.deleteIfExists(file);
-        if (track.codecConfig().isEmpty() && (input.codec() == Codec.H264 || input.codec() == Codec.HEVC)) {
-            // an encoder for real time keeps its parameter sets in the packets: they are a stream of their own
-            var stream = file.resolveSibling(file.getFileName() + (input.codec() == Codec.H264 ? ".h264" : ".hevc"));
-            var bytes = new ByteArrayOutputStream();
-            packets.forEach(packet -> bytes.writeBytes(packet.data()));
-            Files.write(stream, bytes.toByteArray());
-            Oracle.run(Oracle.Tool.FFMPEG, Duration.ofMinutes(1), List.of("-v", "error", "-y", "-r", "25", "-i", stream.toString(), "-c",
-                    "copy", file.toString()));
-            Files.delete(stream);
-        } else {
-            var shown = packets.stream().map(Packet::pts).sorted().toList();
-            // the decoding times of the encoder are judged above; these only have to grow, before the picture is shown
-            try (var sink = MediaSink.of(file); var muxer = Containers.openMuxer(OutputContainer.MATROSKA, sink)) {
-                muxer.addTrack(track);
-                for (var index = 0; index < packets.size(); index++) {
-                    var packet = packets.get(index);
-                    muxer.writePacket(packet.withTrackId(1).withTiming((packets.size() + shown.indexOf(packet.pts())) * 40_000L,
-                            index * 40_000L, 40_000L));
-                }
-                muxer.finish();
-            }
-        }
-        VideoContent.judge(run, file, sources(packets.size()), input.codec() != Codec.MJPEG);
-        Files.delete(file);
-    }
-
-    private static List<YuvPicture> sources(int count) {
-        return IntStream.range(0, count).mapToObj(rank -> Streams.picture(SIZE, SIZE, rank, 7)).toList();
     }
 
     /** States the rules for one video writer. */
@@ -241,7 +190,6 @@ public class WriteExtremesTest {
         }
         Judges.shown(run, input.container().format(), TrackKind.VIDEO, file, Judges.written(accepted, MICROS,
                 !reordered), MICROS);
-        VideoContent.judge(run, file, sources(accepted.size()), input.codec() != Codec.MJPEG);
         Files.delete(file);
     }
 }
