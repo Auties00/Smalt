@@ -125,6 +125,10 @@ class SoundWaysTest {
                 var sound = new PlainSound[1];
                 plain.putAll(play(opener, Long.MAX_VALUE, sound));
                 sound[0].judge(run, path, sample.format());
+                var original = Samples.copied(sample);
+                if (original.isPresent()) {
+                    sound[0].copied(run, path, sample.format(), Corpus.file(original.get().seconds(Samples.SHORT)), original.get().format());
+                }
             } catch (UnsupportedAudioFileException | IOException refused) {
                 // ffmpeg made and plays every one of these files
                 run.expect("file.opens", false, "the file itself is refused: " + refused);

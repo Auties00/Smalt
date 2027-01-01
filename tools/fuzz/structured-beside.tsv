@@ -57,6 +57,7 @@ seek-pictures/sized.first/matroska/h264/reordered	1 of 19: seek to 40001 us: fra
 remux-to-webm/sound-length/webm/vorbis/by-ffmpeg+live	the copy plays 8914 samples, the original 9600, its track states 9024
 read/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/ac3+mp3/by-ffmpeg	java.lang.AssertionError: the seek to 8296 gives no packet of track 257, whose last is t257 pts=23040 dts=23040 dur=1152 flags=KEY size=418 crc=a7fc670f
 damaged/refused(Malformed@FlacDemuxer.seekTo)/flac/flac/damaged-cut+short	java.lang.AssertionError: a file demuxes to its end and the same bytes read once do not
+damaged/refused(Malformed@SourceReader.fill)/matroska/opus/damaged-cut	java.lang.AssertionError: the seek to 236187 fails in a file that is read to its end, and another one does not
 late/recovered.unmarked/h264/intra-refresh/plain	1 of 1: start at 16 ------------------------XXXXXXXXXddXXXXX! (RECOVERY at 24) exact but marked frames [33, 34]
 lost/recovered.unmarked/h264/intra-refresh-b-frames/plain	1 of 1: lost 1 .XX-XXXXXXXXXXXXXXXXXddddddddddddddXdddd. (RECOVERY at 10) exact but marked frames [29, 30, 31, 32, 33, 34, 36, 37, 38, 39]
 lost/keyframe/h264/intra-refresh-b-frames/plain	1 of 1: lost 1: still asks for a key frame at frames [29, 30, 31, 32, 33, 34]

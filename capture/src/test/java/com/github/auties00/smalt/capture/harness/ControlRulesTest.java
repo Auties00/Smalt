@@ -24,6 +24,8 @@ class ControlRulesTest {
         private final List<String> faults;
         private final long start = System.nanoTime();
         private long value = 100;
+        /** What the automatic mode has settled on. */
+        private long settled = 100;
         private boolean automatic = true;
 
         private Camera(String... faults) {
@@ -38,13 +40,19 @@ class ControlRulesTest {
         @Override
         public State get(CameraControl control) {
             var seconds = (System.nanoTime() - start) / 1_000_000_000;
-            return new State(OptionalLong.of(automatic || faults.contains("counts") ? 7 + seconds : value),
-                    automatic && !faults.contains("hides"));
+            return new State(OptionalLong.of(faults.contains("settles") ? automatic ? settled : value
+                    : automatic || faults.contains("counts") ? 7 + seconds : value), automatic && !faults.contains("hides"));
+        }
+
+        /** Returns what the device itself says, whatever the controls do. */
+        private State device() {
+            return new State(get(CameraControl.GAIN).value(), automatic);
         }
 
         @Override
         public void set(CameraControl control, long value) {
-            automatic &= faults.contains("stays-automatic");
+            automatic &= faults.contains("stays-automatic") || faults.contains("same-stays") && automatic && value == settled;
+            settled = faults.contains("settles-there") ? value : settled;
             this.value = faults.contains("ignores") ? 100 : faults.contains("one-off") ? value + 1
                     : faults.contains("only-least") ? 0 : value;
         }
@@ -57,7 +65,8 @@ class ControlRulesTest {
 
     private static Set<String> broken(String... faults) throws Exception {
         var run = Rules.start("control", "planted", true);
-        ControlRules.takenOrRefused(run, "camera", new Camera(faults));
+        var camera = new Camera(faults);
+        ControlRules.takenOrRefused(run, "camera", camera, _ -> camera.device());
         return Rules.broken(run).stream().map(Rules.Broken::rule).collect(java.util.stream.Collectors.toSet());
     }
 
@@ -69,7 +78,12 @@ class ControlRulesTest {
             assertNotEquals(Set.of(), broken(fault), fault);
         }
         assertTrue(broken("stays-automatic").stream().anyMatch(rule -> rule.contains("manual")));
-        // also when the camera does not say that it still does
+        // also when the controls do not say that it still does
         assertNotEquals(Set.of(), broken("stays-automatic", "hides"));
+        // and when the value does not move: the camera settles on the one that was set, or had it before
+        assertEquals(Set.of(), broken("settles"));
+        assertEquals(Set.of("manual"), broken("settles", "settles-there", "stays-automatic"));
+        assertEquals(Set.of("manual"), broken("settles", "settles-there", "stays-automatic", "hides"));
+        assertEquals(Set.of("manual"), broken("settles", "same-stays"));
     }
 }

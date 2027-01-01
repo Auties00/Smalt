@@ -187,8 +187,10 @@ class ImageReaderTest {
             var base = Json.at(stream, "time_base").toString().split("/");
             var delays = new ArrayList<Long>();
             if (animated) {
-                // in hundredths of a second
-                identify(run, file, "%T\n").forEach(delay -> delays.add(10 * Long.parseLong(delay)));
+                // ImageMagick counts them in hundredths or in thousandths of a second, depending on its version
+                java.util.regex.Pattern.compile("(?m)^ *\\d+: +\\d+ +\\d+ +\\S+ +\\d+ +\\d+ +(\\d+) ").matcher(new String(run.judge(
+                        Oracle.Tool.WEBPMUX, "-info", file.toString()), StandardCharsets.UTF_8)).results().forEach(frame ->
+                        delays.add(Long.parseLong(frame.group(1))));
             } else {
                 // in the order they are shown, which is not the one they are coded in
                 Json.list(answer, "packets").stream().filter(packet -> index.equals(Json.at(packet, "stream_index")

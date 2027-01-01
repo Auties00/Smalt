@@ -44,6 +44,10 @@ def main():
     if code:
         print((OUT / 'build.log').read_text()[-3000:])
         sys.exit(1)
+    if part.get('direct'):
+        # ffmpeg itself, without the launcher that gives it the whole path of a DASH manifest
+        os.environ['PATH'] = str(pathlib.Path.home() / 'harness-tools/bin') + os.pathsep + os.environ['PATH']
+        say(ffmpeg=shutil.which('ffmpeg'))
     before = classes()
     say(classes=before)
     # ends in time for the upload of what is there
@@ -51,12 +55,17 @@ def main():
     codes = {}
     for number, run in enumerate(part['runs']):
         name = f"{number}-{run['check']}"
-        code = listed(run, limit, name) if run['check'] == 'list' else checked(run, limit, name)
+        code = listed(run, limit, name) if run['check'] == 'list' else bounded(['bash', f"harness-ci/{run['script']}"], limit,
+                OUT / f'{name}.log') if run['check'] == 'script' else checked(run, limit, name)
         # the next run of harness.py deletes the reports of this one
         for path in ROOT.glob('*/target/harness/*.jsonl'):
             shutil.copy(path, OUT / f'{name}-{path.parents[2].name}-{path.name}')
         codes[name] = code
         say(exits=codes)
+    if part.get('keep'):
+        # files that the tools of this machine made, to look at elsewhere
+        for path in sorted((ROOT / 'target/harness-corpus').glob(part['keep'])):
+            shutil.copy(path, OUT / f'corpus-{path.name}')
     if pathlib.Path('/tmp/chrome.log').exists():
         shutil.copy('/tmp/chrome.log', OUT / 'chrome.log')
     say(same=classes() == before)

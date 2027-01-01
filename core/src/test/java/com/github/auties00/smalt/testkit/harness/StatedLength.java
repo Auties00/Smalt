@@ -199,6 +199,12 @@ final class StatedLength {
                 && track.scale > 0).map(track -> (int) Math.round((double) track.start * rate / track.scale)).orElse(0);
     }
 
+    /** {@return the samples at the start of its first sound that an MP4 file leaves out, by its edit or by the codec's own word} */
+    static long before(Path file, int rate) throws IOException {
+        return new Movie(ByteBuffer.wrap(Files.readAllBytes(file))).sound().filter(track -> track.scale > 0).map(track ->
+                scaled(Math.max(0, track.edits == 0 ? track.skip : track.start), rate, track.scale)).orElse(0L);
+    }
+
     /**
      * Reads how long an MP4 file waits before the first sound: the empty edit before the one that is played.
      *

@@ -494,13 +494,14 @@ class BatchTest(unittest.TestCase):
 class ExpectedTest(unittest.TestCase):
     """A run is compared with what the unchanged Smalt fails with, input by input."""
 
-    def compared(self, failures, text='a'):
+    def compared(self, failures, text='a', made=None):
         with tempfile.TemporaryDirectory() as directory:
             file = Path(directory) / 'expected.tsv.gz'
             fuzz.write_expected(file, {'a': {'failures': [
                 {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short\nmore'},
-                {'bug': 'H2', 'signature': 'damaged/threads/x', 'message': 'X!'}]}, 'clean': {'failures': []}})
-            return fuzz.unexpected(fuzz.read_expected(file), {text: {'failures': [
+                {'bug': 'H2', 'signature': 'damaged/threads/x', 'message': 'X!'}]}, 'clean': {'failures': []},
+                'made': {'facts': {'made': '0123'}, 'failures': [{'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short'}]}})
+            return fuzz.unexpected(fuzz.read_expected(file), {text: {'facts': {'made': made} if made else {}, 'failures': [
                 {'bug': bug, 'signature': signature, 'message': message} for bug, signature, message in failures]}})
 
     def test_the_same(self):
@@ -518,6 +519,24 @@ class ExpectedTest(unittest.TestCase):
     def test_worse(self):
         bad, _ = self.compared([('H1', 'play/length/x', '500 short')])
         self.assertIn('was: 5 short', ''.join(bad))
+
+    def test_numbers_in_a_file_that_another_build_of_a_tool_made(self):
+        other = [('H1', 'play/length/x', '500 short')]
+        self.assertEqual(([], []), self.compared(other, 'made', '4567'))
+        self.assertIn('was: 5 short', ''.join(self.compared(other, 'made', '0123')[0]))
+        self.assertIn('was: 5 short', ''.join(self.compared([('H1', 'play/length/x', '5 long')], 'made', '4567')[0]))
+        self.assertIn('NEW HERE', ''.join(self.compared([('H3', 'seek/length/x', '5 short')], 'made', '4567')[0]))
+
+    def test_another_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / 'expected.tsv.gz'
+            row = lambda made: {'facts': {'made': made} if made else {}, 'failures': []}
+            fuzz.write_expected(file, {'a': row('1'), 'b': row('2'), 'c': row(None)})
+            self.assertEqual(['b'], fuzz.other_files(fuzz.read_expected(file), {'a': row('1'), 'b': row('3'), 'c': row(None)}))
+
+    def test_the_last_digits_of_a_measured_number_depend_on_the_processor(self):
+        self.assertEqual(fuzz.says('by -2.9229572049527546 dB', True), fuzz.says('by -2.9229572244573623 dB', True))
+        self.assertNotEqual(fuzz.says('by -2.92295 dB', True), fuzz.says('by -2.92296 dB', True))
 
     def test_fixed(self):
         bad, gone = self.compared([])

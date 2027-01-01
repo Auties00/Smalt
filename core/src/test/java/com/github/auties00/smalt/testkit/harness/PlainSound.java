@@ -309,8 +309,7 @@ public final class PlainSound {
             }
             if (theirFrames > stated) {
                 // what the file says to leave out, by what states it beside the length: all that ffmpeg may play too much
-                // (the edit that states the length of a movie counts in the ticks of the movie)
-                var left = movie ? padding(run, file, rate) + (long) Math.ceil(StatedLength.movieTick(file) * rate) : format.startsWith("caf/") ? StatedLength.remainder(file)
+                var left = movie ? padding(run, file, format, rate, stated) : format.startsWith("caf/") ? StatedLength.remainder(file)
                         + (List.of("caf/aac", "caf/opus").contains(format) ? StatedLength.primed(file) : 0) : 0;
                 run.measure("plain.left-out", left);
             }
@@ -836,18 +835,55 @@ public final class PlainSound {
         return pauses;
     }
 
-    /** {@return by how many samples the last packet of a movie lasts less than the most of them, by its table} */
-    private static long padding(CaseRun run, Path file, int rate) throws IOException {
+    /**
+     * Returns how much of its last packet a movie leaves out, which ffmpeg plays: it decodes every packet that holds a sample
+     * to be played, and all of it. The end that the movie states and what its edit leaves out at the start say which one that
+     * is, and the length that most packets of the table have says where it would end.
+     *
+     * @param stated the samples of a channel the movie states
+     * @return the samples of a channel, less than a packet
+     */
+    private static long padding(CaseRun run, Path file, String format, int rate, long stated) throws IOException {
         var lasts = Json.list(run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-select_streams", "a:0",
                 "-show_entries", "packet=duration_time", file.toString()), "packets").stream().map(packet -> Json.at(packet,
                 "duration_time")).filter(java.util.Objects::nonNull).map(Object::toString).toList();
-        if (lasts.size() < 2) {
+        if (lasts.isEmpty()) {
             return 0;
         }
         var usual = lasts.stream().collect(java.util.stream.Collectors.groupingBy(java.util.function.Function.identity(),
                 java.util.stream.Collectors.counting())).entrySet().stream().max(java.util.Map.Entry.comparingByValue())
                 .orElseThrow().getKey();
-        return Math.max(0, Math.round((Double.parseDouble(usual) - Double.parseDouble(lasts.getLast())) * rate));
+        // of one or two packets none is usual: the table may shorten each, and the codec says how long they are
+        var frame = switch (format.substring(format.indexOf('/') + 1)) {
+            case "opus" -> OPUS * rate / 48_000;
+            case "aac" -> PACKET;
+            case "mp3" -> 1152;
+            case "ac3", "eac3" -> 1536;
+            default -> 0;
+        };
+        var packet = Math.max(lasts.size() > 2 ? 0 : frame, Math.round(Double.parseDouble(usual) * rate));
+        return packet <= 0 ? 0 : Math.floorMod(-(StatedLength.before(file, rate) + stated), packet);
+    }
+
+    /**
+     * States that a file into which Smalt copied a sound ends where the original says. The rules for what is played hold the
+     * file to its own word, and the packets are the same with a word that is wrong by less than one of them.
+     *
+     * @param run the run
+     * @param file the copy
+     * @param format its container and codec, as the rows of {@link Samples} name them
+     * @param source the original
+     * @param was the container and codec of that
+     */
+    public void copied(CaseRun run, Path file, String format, Path source, String was) throws IOException {
+        var states = StatedLength.of(file, format, rate);
+        var original = StatedLength.of(source, was, rate);
+        if (states < 0 || original < 0) {
+            run.measure("plain.copied", "no exact end in " + (states < 0 ? format : was));
+            return;
+        }
+        run.expect("plain.copied", states == original, "Smalt wrote an end at " + states + " samples, the original states "
+                + original + ": " + (states - original));
     }
 
     /** {@return the samples at 48 kHz that an Opus sound in Matroska leaves out at its start, 0 for any other} */

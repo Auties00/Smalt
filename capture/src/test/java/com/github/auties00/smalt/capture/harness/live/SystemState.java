@@ -1,5 +1,8 @@
 package com.github.auties00.smalt.capture.harness.live;
 
+import com.github.auties00.smalt.capture.CameraControl;
+import com.github.auties00.smalt.capture.CameraControls;
+import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.capture.internal.Platform;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Json;
@@ -10,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.TimeUnit;
@@ -143,14 +147,46 @@ record SystemState(Map<String, String> values, List<Long> players) {
         // the controls of the cameras of the fixtures
         for (var node : List.of("/dev/video10", "/dev/video30")) {
             if (Files.exists(Path.of(node))) {
-                run("v4l2-ctl", "-d", node, "--list-ctrls").lines()
-                        // what no program can write, the camera itself changes
-                        .filter(line -> line.contains("value=") && !line.contains("read-only"))
-                        .forEach(line -> values.put(node + " " + line.strip().split(" ")[0],
-                                line.replaceAll(".*(value=\\S+).*", "$1")));
+                controls(run("v4l2-ctl", "-d", node, "--list-ctrls")).forEach((name, value) -> values.put(node + " "
+                        + name, value));
             }
         }
         return new SystemState(values, foreign(streams().values().stream().toList()));
+    }
+
+    /**
+     * Returns the controls of a camera that a program can write, each with its value. One that the camera sets by itself, as
+     * the gain while the automatic gain is on, has none: V4L2 marks it {@code inactive} and {@code volatile} for as long as
+     * it is. A session that ends the automatic mode changes the control of the mode, and this one gets a value.
+     *
+     * @param listed what {@code v4l2-ctl --list-ctrls} prints
+     * @return the values by their names
+     */
+    static Map<String, String> controls(String listed) {
+        var values = new TreeMap<String, String>();
+        // what no program can write, the camera itself changes
+        listed.lines().filter(line -> line.contains("value=") && !line.contains("read-only")).forEach(line -> {
+            var flags = List.of(line.replaceAll(".*flags=|^((?!flags=).)*$", "").split(", "));
+            values.put(line.strip().split(" ")[0], flags.contains("inactive") && flags.contains("volatile") ? "automatic"
+                    : line.replaceAll(".*(value=\\S+).*", "$1"));
+        });
+        return values;
+    }
+
+    /** Returns a control of a camera as the kernel has it, or as the session says where its name there is another. */
+    static CameraControls.State control(String node, CameraControl control, CameraControls session) throws CaptureException {
+        var name = control.name().toLowerCase(java.util.Locale.ROOT);
+        try {
+            var listed = run("v4l2-ctl", "-d", node, "--list-ctrls");
+            var line = listed.lines().filter(found -> found.strip().startsWith(name + " ")).findFirst();
+            if (line.isEmpty()) {
+                return session.get(control);
+            }
+            return new CameraControls.State(OptionalLong.of(Long.parseLong(line.get().replaceAll(".* value=(-?\\d+).*", "$1"))),
+                    "automatic".equals(controls(listed).get(name)) || "value=1".equals(controls(listed).get(name + "_automatic")));
+        } catch (IOException | InterruptedException failure) {
+            throw new IllegalStateException(failure);
+        }
     }
 
     /** Returns the streams that play on the sound server of Linux: their numbers and their processes. */

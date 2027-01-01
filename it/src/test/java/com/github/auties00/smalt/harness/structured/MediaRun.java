@@ -194,6 +194,9 @@ final class MediaRun {
         if (media == null) {
             return;
         }
+        if (description.toString().matches("(?s).*(ffmpeg|mkvmerge).*")) {
+            trial.made(media.path());
+        }
         trial.fact("container", media.container().name());
         trial.fact("tracks", media.codecs().stream().map(Enum::name).toList());
         trial.fact("seconds", media.seconds());

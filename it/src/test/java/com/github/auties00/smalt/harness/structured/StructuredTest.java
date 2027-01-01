@@ -236,10 +236,18 @@ class StructuredTest {
     void saved() {
         var text = "structured toy\n# H1 first/count/x\n# now 1\n";
         var failure = new Trial.Failure("first/count/x", "now 1\nmore");
-        Structured.saved(text, List.of());
-        Structured.saved(text, List.of(failure, new Trial.Failure("short/threads/hevc/x", "any")));
-        assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(failure, new Trial.Failure("second/count/x", "now 1"))));
-        assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(new Trial.Failure("first/count/x", "now 2"))));
+        Structured.saved(text, List.of(), null);
+        Structured.saved(text, List.of(failure, new Trial.Failure("short/threads/hevc/x", "any")), null);
+        // of a file that another build of a tool made only the numbers may differ
+        var made = text + "# made 0123456789ab\n";
+        var other = new Trial.Failure("first/count/x", "now 23");
+        Structured.saved(made, List.of(failure), "0123456789ab");
+        Structured.saved(made, List.of(other), "ba9876543210");
+        assertThrows(AssertionError.class, () -> Structured.saved(made, List.of(other), "0123456789ab"));
+        assertThrows(AssertionError.class, () -> Structured.saved(made, List.of(new Trial.Failure("first/count/x", "then 1")), "ba9876543210"));
+        assertThrows(AssertionError.class, () -> Structured.saved(made, List.of(new Trial.Failure("second/count/x", "now 1")), "ba9876543210"));
+        assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(failure, new Trial.Failure("second/count/x", "now 1")), null));
+        assertThrows(AssertionError.class, () -> Structured.saved(text, List.of(new Trial.Failure("first/count/x", "now 2")), null));
     }
 
     @Test

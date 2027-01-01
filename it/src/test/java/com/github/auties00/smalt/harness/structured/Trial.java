@@ -236,6 +236,16 @@ final class Trial {
         facts.put(name, value);
     }
 
+    /** Notes which file another program made for the input: it differs between builds of that program, and numbers with it. */
+    void made(java.nio.file.Path file) throws java.io.IOException {
+        try {
+            fact("made", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(
+                    java.nio.file.Files.readAllBytes(file)), 0, 6));
+        } catch (java.security.NoSuchAlgorithmException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
     /** {@return what the input is} */
     Map<String, Object> facts() {
         return facts;

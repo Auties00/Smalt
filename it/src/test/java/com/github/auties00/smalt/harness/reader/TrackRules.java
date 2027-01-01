@@ -433,9 +433,10 @@ public final class TrackRules {
         if (container.format() == ContainerFormat.OGG && stream.track().codec() == Codec.VORBIS) {
             // the last page says where the sound ends, which ffmpeg does not hold to
             var last = written.getLast();
-            // counted from the first packet, whose block lies before time zero in some streams
-            var ends = seconds(base, last.pts() + last.duration() - written.getFirst().pts());
-            run.expect("end", Math.abs(ends - reading.value(index, "duration")) <= tolerance, "written to " + ends
+            // the granule position of a page is a time of its own, whatever the first packet is given (RFC 5334 section 4)
+            var ends = seconds(base, last.pts() + last.duration());
+            run.expect("end", Math.abs(ends - reading.value(index, "duration")) <= tolerance, "written from "
+                    + seconds(base, written.getFirst().pts()) + " to " + ends
                     + " s, the last page ends at " + reading.value(index, "duration"));
         }
         pts.state(run, "pts", brief);

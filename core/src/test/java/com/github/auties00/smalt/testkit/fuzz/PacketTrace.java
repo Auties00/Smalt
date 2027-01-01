@@ -95,6 +95,20 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         }
     }
 
+    /** Returns whether the seeks to the start and to the middle fail too, for which the time of one that failed says nothing. */
+    private String others(Demuxer demuxer, long micros) throws Exception {
+        for (var other : new long[]{0, demuxer.durationMicros() / 2}) {
+            try {
+                demuxer.seek(other);
+                demuxer.read();
+                return other == micros ? ", and not once more" : ", and another one does not";
+            } catch (MediaException | EOFException _) {
+                // the next
+            }
+        }
+        return ", as every other one";
+    }
+
     private void seek(FuzzRun run, Demuxer demuxer, long micros, boolean first) throws Exception {
         var what = "the seek to " + micros;
         var read = new ArrayList<Packet>();
@@ -104,7 +118,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
             ended = read(run, demuxer, read, first ? packets.size() + 1 : SEEK_PACKETS);
         } catch (MediaException | EOFException exception) {
             if (complete) {
-                throw new AssertionError(what + " fails in a file that is read to its end", exception);
+                throw new AssertionError(what + " fails in a file that is read to its end" + others(demuxer, micros), exception);
             }
             throw exception;
         }

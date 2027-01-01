@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /** Feeds the virtual camera of a Linux CI machine faster than it is read, and sets the controls of its cameras. */
@@ -48,6 +49,8 @@ class CameraLiveTest {
                         });
                         var output = run.judge(Oracle.Tool.FFMPEG, "-nostdin", "-v", "error", "-f", "v4l2", "-i", path,
                                 "-frames:v", Integer.toString(FRAMES), "-f", "rawvideo", "-pix_fmt", "gray", "-");
+                        // another reader says what the kernel numbered and did not hand out
+                        var skipped = skipped(path);
                         stop[0] = true;
                         feeder.join();
                         // the numbers count modulo 200; the first pictures may be buffers the driver never filled
@@ -66,11 +69,26 @@ class CameraLiveTest {
                         }
                         run.measure("missing", missing);
                         run.measure("reported", writer.reported());
+                        run.measure("written", writer.written());
+                        run.measure("kernel", skipped);
                         run.expect("read", last >= 0, "ffmpeg read no picture of the writer");
                         run.expect("accounted", missing <= writer.reported(), missing + " pictures never reached the reader, "
                                 + writer.reported() + " reported as dropped");
                     }
                 });
+    }
+
+    /** Returns how v4l2-ctl numbers the pictures that the kernel gives it: how many it read, and how many numbers are missing. */
+    private static String skipped(String path) throws Exception {
+        var said = SystemState.run("v4l2-ctl", "-d", path, "--stream-mmap=4", "--stream-count=200", "--stream-to=/dev/null", "--verbose");
+        var numbers = Pattern.compile("dqbuf:.*?seq: *(\\d+)").matcher(said).results().map(found -> Long.parseLong(found.group(1)))
+                .toList();
+        var missing = 0L;
+        for (var at = 1; at < numbers.size(); at++) {
+            missing += Math.max(0, numbers.get(at) - numbers.get(at - 1) - 1);
+        }
+        return numbers.size() + " read, " + missing + " numbers missing" + (numbers.isEmpty() ? ": "
+                + said.substring(0, Math.min(400, said.length())) : ", from " + numbers.getFirst() + " to " + numbers.getLast());
     }
 
     @TestFactory
@@ -85,7 +103,9 @@ class CameraLiveTest {
             var camera = VideoDevices.camera(id);
             Skip.unlessDevice(camera.isPresent(), "camera-controls", id + " is not listed");
             try (var session = VideoDevices.openCapture(camera.get())) {
-                ControlRules.takenOrRefused(run, id, session.controls());
+                // the kernel's own values, past the session
+                var controls = session.controls();
+                ControlRules.takenOrRefused(run, id, controls, control -> SystemState.control(id, control, controls));
             } finally {
                 SystemState.unchanged(run, before);
             }

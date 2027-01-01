@@ -535,8 +535,9 @@ public final class Reading {
     private static Audio reference(CaseRun run, Path file, int stream, int channels) throws IOException {
         var bare = Files.createTempFile(com.github.auties00.smalt.testkit.Scratch.directory("reading"), "bare", ".flac");
         try {
-            var copied = run.ask(Oracle.Tool.FFMPEG, "-v", "warning", "-y", "-i", file.toString(), "-map", "0:" + stream, "-c", "copy",
-                    bare.toString());
+            var copied = run.ask(Oracle.Tool.FFMPEG, "-v", "warning", "-i", file.toString(), "-map", "0:" + stream, "-c", "copy",
+                    "-f", "flac", "-");
+            Files.write(bare, copied.stdout());
             var bits = Integer.parseInt(new String(run.judge(Oracle.Tool.METAFLAC, "--show-bps", bare.toString()),
                     StandardCharsets.UTF_8).strip());
             if (bits % 8 != 0) {

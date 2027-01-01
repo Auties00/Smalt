@@ -80,6 +80,11 @@ public final class ControlRules {
                 run.expect("automatic", device.state(control).automatic(), camera + ": " + control + " is not set by the"
                         + " camera itself after it was asked to be");
                 set(run, camera, controls, device, control, values.getFirst(), " in its automatic mode");
+                // also the value that the camera has just then, at which nothing moves
+                controls.setAutomatic(control, true);
+                var present = device.state(control).value().orElse(least);
+                set(run, camera, controls, device, control, present < least || present > most ? most : present,
+                        ", which it had, in its automatic mode");
                 controls.setAutomatic(control, true);
                 controls.setAutomatic(control, false);
                 run.expect("manual", !device.state(control).automatic(), camera + ": " + control + " is set by the camera"

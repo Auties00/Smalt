@@ -140,6 +140,9 @@ prepare`, and on Windows the newer VB-Audio driver, which has a second output an
 set-up writes. If a tone does not come through that one unchanged (`windows-cable-check.ps1`), the job warns, installs the
 older driver, and the cases that need a second output are skipped.
 
+A picture that shows something else than the window is kept in `capture/target/harness/pictures`, with the ones before and after
+it.
+
 Around each sound case the volumes, mutes, defaults and formats of all devices are read with the system's own tools and
 must be the same afterwards (`state-unchanged`). A run in which the machine held a thread for longer than the device
 buffers is repeated, twice at most, and only if something was lost; so is one of converted sound in which the second

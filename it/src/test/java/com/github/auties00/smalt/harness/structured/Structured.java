@@ -183,19 +183,25 @@ public final class Structured {
         if (!unknown.isEmpty()) {
             throw new Finding(unknown, description);
         }
-        saved(text, trial.failures());
+        var made = (String) trial.facts().get("made");
+        saved(text, trial.failures(), made);
         judged(text, trial.skips(), met.keySet());
         for (var line : text.lines().toList()) {
             var words = line.split(" ", 3);
             // a message may start like an id, "4 of 5: ...", but not go on with a step
             if (words.length == 3 && words[0].equals("#") && ids.contains(words[1]) && words[2].matches("[a-z0-9.-]+/.*")
                     && !trial.signatures().contains(words[2])) {
+                if (!same(text, made)) {
+                    throw Skip.now("input:other-file", "the tools of this machine made another file, which does not fail with "
+                            + words[1]);
+                }
                 throw new AssertionError("this no longer fails with " + words[1] + " " + words[2] + ": once it is fixed,"
                         + " its row goes from tools/fuzz/structured-known.tsv");
             }
         }
         if (!met.isEmpty()) {
-            throw Skip.now("input:known-bug", met.toString());
+            throw Skip.now("input:known-bug", met + (same(text, made) ? "" : ", numbers not compared: another build of a tool made"
+                    + " another file, " + made));
         }
         if (!trial.skips().isEmpty()) {
             throw skipped(trial.skips().iterator().next());
@@ -208,8 +214,10 @@ public final class Structured {
      *
      * @param text the text of the description, each failure a line {@code # <id> <signature>} and one of its message
      * @param failures the failures that it has now
+     * @param made the hash of the file that another program made for it, or {@code null}
      */
-    static void saved(String text, List<Trial.Failure> failures) {
+    static void saved(String text, List<Trial.Failure> failures, String made) {
+        var same = same(text, made);
         var lines = text.lines().toList();
         for (var failure : failures) {
             if (failure.signature().contains("/threads/")) {
@@ -222,11 +230,28 @@ public final class Structured {
                 throw new AssertionError("a known bug that this input did not have: " + failure.signature() + ": " + message);
             }
             var before = at + 1 < lines.size() ? lines.get(at + 1).replaceFirst("^# ?", "") : "";
-            if (!before.strip().equals(message.strip())) {
+            if (!says(before, same).equals(says(message, same))) {
                 throw new AssertionError("a known bug says something else here: " + failure.signature() + ": " + message
                         + ", before: " + before);
             }
         }
+    }
+
+    /** Begins the line with the hash of the file that another program made when the description was saved. */
+    static final String MADE = "# made ";
+
+    /** Whether the input is the one that was saved: Smalt alone made it, or the other program made the same file. */
+    private static boolean same(String text, String made) {
+        return made == null || text.lines().anyMatch((MADE + made)::equals);
+    }
+
+    /**
+     * Returns what two messages are compared by. The offsets, sizes and times in a file that another build of ffmpeg or
+     * mkvmerge made are others, and nothing else of the message may be; of the same file the numbers count too, but for the
+     * digits of a measured one behind the sixth, which depend on the processor.
+     */
+    private static String says(String message, boolean same) {
+        return same ? message.strip().replaceAll("(\\.\\d{6})\\d+", "$1") : message.strip().replaceAll("-?\\d+(\\.\\d+)?(E-?\\d+)?", "#");
     }
 
     /** Skips with a message that a skip gave before. */

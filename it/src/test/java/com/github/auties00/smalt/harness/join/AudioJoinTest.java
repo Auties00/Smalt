@@ -80,6 +80,11 @@ public class AudioJoinTest {
     }
 
     /** {@return the codec and the name of every stream {@link #fault} takes, in its order} */
+    public static java.nio.file.Path file(int stream) throws Exception {
+        return Corpus.file(AudioStreams.cases().get(stream).input().recipe());
+    }
+
+    /** {@return the names of the streams} */
     public static List<String> streams() {
         return AudioStreams.cases().stream().map(input -> input.format() + "/" + input.name()).toList();
     }

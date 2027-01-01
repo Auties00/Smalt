@@ -157,6 +157,9 @@ class PictureLiveTest {
         var firstNanos = 0L;
         var firstStamp = 0L;
         var asked = start;
+        // the session may write over a picture after the next one is read
+        byte[] before = null;
+        var wrong = false;
         while (System.nanoTime() - start < millis * 1_000_000) {
             VideoCaptureSession.Frame frame;
             try {
@@ -178,6 +181,15 @@ class PictureLiveTest {
             }
             watch.behind = (now - firstNanos) / 1_000_000 - (frame.timestampMicros() - firstStamp) / 1_000;
             var time = ClockWindow.time(frame.picture());
+            if (time < 0 || wrong) {
+                // the picture itself tells what the system gave, with the ones around it
+                if (time < 0 && before != null) {
+                    ClockWindow.keep(before, frame.picture().width(), "1-before");
+                }
+                ClockWindow.keep(ClockWindow.luma(frame.picture()), frame.picture().width(), time < 0 ? "2-wrong" : "3-after");
+            }
+            wrong = time < 0;
+            before = wrong ? null : ClockWindow.luma(frame.picture());
             if (time < 0) {
                 watch.unreadable++;
                 watch.lastUnreadable = watch.pictures;

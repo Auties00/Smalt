@@ -531,6 +531,15 @@ jobs:
             misses+=(--may-miss 'sound:window/default=env:screen-sound-unproven')
           fi
           python tools/harness/harness.py run --check live "${misses[@]}" || echo "exit $?: a failure is a result here"
+          # the pictures of the window captures once more, for the one in many that shows something else
+          if [ "$RUNNER_OS" = Windows ]; then
+            mkdir -p again/0; cp capture/target/harness/*.jsonl target/harness/results.jsonl again/0/
+            for n in 1 2 3 4 5 6; do
+              python tools/harness/harness.py run --check live --case '(moving|change|frozen):window/' "${misses[@]}" || echo "exit $?: a failure is a result here"
+              mkdir -p again/$n; cp capture/target/harness/*.jsonl again/$n/
+            done
+            cp again/0/results.jsonl target/harness/; rm capture/target/harness/*.jsonl again/0/results.jsonl; cp again/0/*.jsonl capture/target/harness/
+          fi
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -539,5 +548,7 @@ jobs:
           path: |
             target/harness/results.jsonl
             capture/target/harness/*.jsonl
+            capture/target/harness/pictures/
+            again/
           retention-days: 14
           overwrite: true

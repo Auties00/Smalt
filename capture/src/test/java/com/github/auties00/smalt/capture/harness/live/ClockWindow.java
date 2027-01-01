@@ -6,12 +6,18 @@ import com.github.auties00.smalt.capture.exception.CaptureException;
 import com.github.auties00.smalt.image.YuvPicture;
 import com.github.auties00.smalt.testkit.Skip;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.SplittableRandom;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A window that paints the time every ten milliseconds, so that each captured picture tells when it was painted, over
@@ -36,6 +42,8 @@ final class ClockWindow extends Child {
     static final int FIELD_HEIGHT = 100;
 
     private static final int BITS = 24;
+
+    private static final AtomicInteger KEPT = new AtomicInteger();
 
     private static final String SOURCE = """
             import java.awt.*;
@@ -270,6 +278,22 @@ final class ClockWindow extends Child {
             }
         }
         return best;
+    }
+
+    /** Keeps the luma of a picture beside the reports, {@code target/harness/pictures}, 60 at most. */
+    static void keep(byte[] luma, int width, String name) {
+        var number = KEPT.incrementAndGet();
+        if (number > 60) {
+            return;
+        }
+        var image = new BufferedImage(width, luma.length / width, BufferedImage.TYPE_BYTE_GRAY);
+        image.getRaster().setDataElements(0, 0, width, luma.length / width, luma);
+        try {
+            var folder = Files.createDirectories(Path.of("target", "harness", "pictures"));
+            ImageIO.write(image, "png", folder.resolve(ProcessHandle.current().pid() + "-%02d-%s.png".formatted(number, name)).toFile());
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
     }
 
     /** Returns the luma of a picture without the padding of its rows. */

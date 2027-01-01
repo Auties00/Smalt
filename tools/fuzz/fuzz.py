@@ -463,6 +463,19 @@ def first_line(message):
     return (message.splitlines() or [''])[0].replace('\t', ' ')
 
 
+def says(message, same):
+    """Returns what two messages are compared by, as Structured.says does: of a file that another build of ffmpeg or mkvmerge
+    made, all but the numbers; of the same one the numbers too, but for the digits of a measured one behind the sixth."""
+    if same:
+        return re.sub(r'(\.\d{6})\d+', r'\1', message.strip())
+    return re.sub(r'-?\d+(\.\d+)?(E-?\d+)?', '#', message.strip())
+
+
+def made(row):
+    """The hash of the file that another program made for a description, None where Smalt alone made it."""
+    return row.get('facts', {}).get('made')
+
+
 def read_expected(file):
     """Returns the failures that the unchanged Smalt has, by description: for each signature the first line of the message."""
     expected = {}
@@ -471,6 +484,7 @@ def read_expected(file):
             text, *failure = line.rstrip('\n').split('\t')
             expected.setdefault(text, {})
             if failure:
+                # the hash of the file has no bug: its signature is empty
                 expected[text][failure[1]] = (failure[0], failure[2])
     return expected
 
@@ -479,8 +493,16 @@ def write_expected(file, rows):
     with open(file, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as out:
         for text, row in sorted(rows.items()):
             out.write(f'{text}\n'.encode())
+            if made(row):
+                out.write('\t'.join([text, 'made', '', made(row)]).encode() + b'\n')
             for failure in sorted(row['failures'], key=lambda one: one['signature']):
                 out.write('\t'.join([text, failure['bug'], failure['signature'], first_line(failure['message'])]).encode() + b'\n')
+
+
+def other_files(expected, rows):
+    """Returns the descriptions of which a tool made another file than when the failures were saved: their numbers are not
+    compared. In CI, with the same tools, there should be none."""
+    return [text for text, row in rows.items() if text in expected and made(row) != expected[text].get('', ('', None))[1]]
 
 
 def unexpected(expected, rows):
@@ -491,6 +513,7 @@ def unexpected(expected, rows):
     for text, row in rows.items():
         before = expected.get(text)
         now = {failure['signature']: (failure['bug'], first_line(failure['message'])) for failure in row.get('failures', [])}
+        same = before is None or made(row) == before.pop('', ('', None))[1]
         if before is None:
             bad += [f'NOT COMPARED, no expected failures of {text}'] if now else []
             continue
@@ -498,7 +521,7 @@ def unexpected(expected, rows):
             race = '/threads/' in signature and bug != 'NEW'
             if signature not in before and not race:
                 bad.append(f'NEW HERE {bug} {signature}\n         {text}\n         {message}')
-            elif signature in before and before[signature][1] != message and not race:
+            elif signature in before and says(before[signature][1], same) != says(message, same) and not race:
                 bad.append(f'CHANGED  {bug} {signature}\n         {text}\n         now: {message}\n         was: '
                            + before[signature][1])
         gone += [f'GONE     {bug} {signature}\n         {text}' for signature, (bug, _) in before.items()
@@ -590,6 +613,10 @@ def batch(args):
             if len(ended) < len(expected):
                 sys.exit(f'{len(expected) - len(ended)} descriptions did not end: nothing is saved')
             write_expected(EXPECTED, ended)
+        other = other_files(read_expected(EXPECTED), ended)
+        if other:
+            print(f'::warning::{len(other)} descriptions have another file of ffmpeg or mkvmerge than the one saved: their numbers '
+                  f'were not compared, for example {other[0]}')
         worse, gone = unexpected(read_expected(EXPECTED), ended)
         print('\n'.join(gone + worse))
         print(f'against the unchanged Smalt: {len(worse)} failures new or other in their input, {len(gone)} gone')

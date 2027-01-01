@@ -73,6 +73,10 @@ public class WaysTest {
             try (var reader = AudioReader.open(MediaSource.of(file))) {
                 sound = PlainSound.of(reader);
                 sound.judge(run, file, sample.format());
+                var original = Samples.copied(sample);
+                if (original.isPresent()) {
+                    sound.copied(run, file, sample.format(), Corpus.file(original.get().seconds(Samples.SHORT)), original.get().format());
+                }
             } catch (MediaException refused) {
                 // stated below
                 run.measure("refused", refused.toString());

@@ -51,6 +51,13 @@ public final class Samples {
         }
     }
 
+    /** {@return the sample whose sound Smalt's muxer copied into another, if it is one of these} */
+    public static java.util.Optional<Sample> copied(Sample sample) {
+        return sample.options().equals("smalt-muxer") ? audio().stream().filter(other -> other.options().equals("defaults")
+                && other.format().equals(sample.format().endsWith("/opus") ? "ogg/opus" : "mp4/aac")).findFirst()
+                : java.util.Optional.empty();
+    }
+
     /** Returns the recipe of the file of a length. */
     @FunctionalInterface
     public interface Length {
