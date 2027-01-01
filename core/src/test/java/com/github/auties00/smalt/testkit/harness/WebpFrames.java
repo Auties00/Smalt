@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * The pictures of an animated WebP file as libwebp's own tools give them: webpmux lists the frames and takes them out,
  * dwebp decodes each, and they are put on the canvas as RFC 9649 section 2.7.1.1 says.
  */
-public final class WebpFrames {
+final class WebpFrames {
     private static final Pattern CANVAS = Pattern.compile("Canvas size: (\\d+) x (\\d+)");
 
     // number, width, height, alpha, x offset, y offset, duration, dispose, blend
@@ -35,7 +35,7 @@ public final class WebpFrames {
      * @param whole whether every frame has to cover the canvas without blending, so that nothing is composed here
      * @return the pixels
      */
-    public static byte[] decode(CaseRun run, Path file, boolean whole) throws Exception {
+    static byte[] decode(CaseRun run, Path file, boolean whole) throws Exception {
         var info = new String(run.judge(Oracle.Tool.WEBPMUX, "-info", file.toString()), StandardCharsets.UTF_8);
         var size = CANVAS.matcher(info);
         if (!size.find()) {

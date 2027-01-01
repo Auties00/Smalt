@@ -89,7 +89,7 @@ record PacketTrace(List<Track> tracks, List<Packet> packets, boolean complete) {
         run.check("seek to the start", () -> seek(run, demuxer, start == null ? 0 : start, start != null));
         if (end > 0) {
             run.check("seek to the middle", () -> seek(run, demuxer, end / 2, false));
-            run.check("seek anywhere", () -> seek(run, demuxer, Integer.toUnsignedLong(Arrays.hashCode(data)) % end,
+            run.check("seek anywhere", () -> seek(run, demuxer, run.place(data, end),
                     false));
             run.check("seek back to the start", () -> seek(run, demuxer, start == null ? 0 : start, start != null));
         }

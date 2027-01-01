@@ -117,8 +117,10 @@ public final class StructuredTool {
                 line.put("operations", trial.operations());
                 line.put("facts", trial.facts());
                 line.put("compared", List.copyOf(trial.compared()));
+                line.put("ran", trial.ran());
                 line.put("skips", List.copyOf(trial.skips()));
                 line.put("differences", List.copyOf(trial.differences()));
+                line.put("excused", trial.excused());
                 var failures = new ArrayList<Map<String, Object>>();
                 for (var failure : trial.failures()) {
                     failures.add(Map.of("bug", Structured.known().find(failure).map(KnownBugs.Known::id).orElse("NEW"),

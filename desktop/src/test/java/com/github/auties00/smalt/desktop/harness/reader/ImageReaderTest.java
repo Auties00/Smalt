@@ -25,6 +25,7 @@ import java.awt.image.BufferedImage;
 import java.awt.image.ComponentColorModel;
 import java.awt.image.DataBuffer;
 import java.awt.image.Raster;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,9 +91,71 @@ class ImageReaderTest {
                 decided(run, "depth", depth > 8 ? "16" : "8", format.matches(".*(9|10|12|14|16|48|64)[lb]e|.*f32le")
                         ? "16" : "8", () -> Integer.parseInt(identify(run, file, "%z\n").getFirst().strip()) > 8
                         ? "16" : "8");
+                if (file.toString().endsWith(".jxl")) {
+                    // cjxl codes with loss unless it is told otherwise, which it is for all but the plain row
+                    var lossy = Stills.stills().stream().anyMatch(still -> still.format().equals("jxl") && still.options().equals("defaults")
+                            && lossy(still, file));
+                    same(run, file, reader, count, lossy);
+                }
             } finally {
                 reader.dispose();
             }
+        }
+    }
+
+    /**
+     * States that every frame of a JPEG XL file has every pixel of the reference decoder's, at its place: a frame that comes
+     * twice or is moved by a pixel has the same size and depth. Where the file is lossy, two right decoders differ by the
+     * rounding of their transforms.
+     */
+    private static void same(CaseRun run, Path file, javax.imageio.ImageReader reader, int count, boolean lossy) throws Exception {
+        var shown = decoded(run, file);
+        var first = reader.read(0);
+        var width = first.getWidth();
+        var height = first.getHeight();
+        var theirs = ByteBuffer.wrap(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-f", demuxer(shown), "-i", shown.toString(),
+                "-fps_mode", "passthrough", "-pix_fmt", "rgba64le", "-f", "rawvideo", "-")).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        run.expect("pixels.frames", theirs.remaining() == 8L * width * height * count, count + " frames, djxl gives " + theirs.remaining()
+                / (8.0 * width * height));
+        if (theirs.remaining() != 8L * width * height * count) {
+            return;
+        }
+        // without loss a step of 8 bits, as 16 bits are cut or rounded to them, and half a one; three with it
+        var most = lossy ? 3 * 257 : 385;
+        for (var frame = 0; frame < count; frame++) {
+            var raster = reader.read(frame).getRaster();
+            var bands = raster.getNumBands();
+            var wrong = 0;
+            var worst = 0.0;
+            var place = "";
+            for (var y = 0; y < height; y++) {
+                for (var x = 0; x < width; x++) {
+                    for (var channel = 0; channel < 4; channel++) {
+                        // grey, grey with alpha, color, color with alpha
+                        var band = channel == 3 ? bands % 2 == 0 ? bands - 1 : -1 : bands < 3 ? 0 : channel;
+                        var ours = band < 0 ? 65_535.0 : raster.getSampleDouble(x, y, band) * 65_535
+                                / ((1L << raster.getSampleModel().getSampleSize(band)) - 1);
+                        var off = Math.abs(ours - (theirs.getShort(8 * ((frame * height + y) * width + x) + 2 * channel) & 0xFFFF));
+                        if (off > most) {
+                            wrong++;
+                            if (off > worst) {
+                                worst = off;
+                                place = "channel " + channel + " at " + x + "," + y;
+                            }
+                        }
+                    }
+                }
+            }
+            run.expect("pixels", wrong == 0, "frame " + frame + ": " + wrong + " samples of " + 4 * width * height
+                    + " differ from the reference decoder's, the most by " + Math.round(worst) + " of 65535, " + place);
+        }
+    }
+
+    private static boolean lossy(Stills.Image still, Path file) {
+        try {
+            return Corpus.file(still.width(Stills.SMALL)).equals(file);
+        } catch (Exception impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 
@@ -279,21 +342,56 @@ class ImageReaderTest {
                 run.expect("content", false, "picture " + frame + " has " + bytes.length + " bytes");
                 continue;
             }
-            var sum = 0.0;
-            for (var y = 0; y < HEIGHT; y++) {
-                for (var x = 0; x < WIDTH; x++) {
-                    var sample = sample(x, y, frame, written.deep());
-                    for (var channel = 0; channel < 3; channel++) {
-                        var wanted = written.deep() ? sample[channel] >> 8 : sample[channel];
-                        var difference = wanted - (bytes[3 * (y * WIDTH + x) + channel] & 0xFF);
-                        sum += difference * difference;
-                    }
-                }
-            }
+            var sum = error(bytes, frame, written, 0, 0);
             var ratio = sum == 0 ? Double.POSITIVE_INFINITY : 10 * Math.log10(255.0 * 255 * 3 * WIDTH * HEIGHT / sum);
             run.measure("content." + frame, ratio);
             run.expect("content", ratio >= SAME_PICTURE, "picture " + frame + ": " + ratio + " dB");
+            // whatever a lossy coder leaves of it, no other place fits better
+            for (var moved : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                var other = error(bytes, frame, written, moved[0], moved[1]);
+                var here = error(bytes, frame, written, moved[0], moved[1], 0, 0);
+                if (here > other && here > 20 * step(frame, written, moved[0], moved[1])) {
+                    // what the coder lost is so much more than a pixel's step that the better place is chance
+                    run.measure("place.undecided", "picture " + frame);
+                    continue;
+                }
+                run.expect("place", here <= other, "picture " + frame + " fits better " + moved[0] + " to the right and " + moved[1]
+                        + " down: " + other + ", at its place " + here);
+            }
         }
+    }
+
+    /** Returns the sum of the squared errors of a picture against the one written, moved by some pixels. */
+    private static double error(byte[] bytes, int frame, Written written, int right, int down) {
+        return error(bytes, frame, written, right, down, right, down);
+    }
+
+    /** Returns what a move by some pixels alone makes of a written picture. */
+    private static double step(int frame, Written written, int right, int down) {
+        var bytes = new byte[3 * WIDTH * HEIGHT];
+        for (var at = 0; at < WIDTH * HEIGHT; at++) {
+            var sample = sample(at % WIDTH, at / WIDTH, frame, written.deep());
+            for (var channel = 0; channel < 3; channel++) {
+                bytes[3 * at + channel] = (byte) (written.deep() ? sample[channel] >> 8 : sample[channel]);
+            }
+        }
+        return error(bytes, frame, written, right, down);
+    }
+
+    /** Returns it over the pixels that both have when it is moved by some. */
+    private static double error(byte[] bytes, int frame, Written written, int right, int down, int x0, int y0) {
+        var sum = 0.0;
+        for (var y = Math.max(0, down); y < HEIGHT + Math.min(0, down); y++) {
+            for (var x = Math.max(0, right); x < WIDTH + Math.min(0, right); x++) {
+                var sample = sample(x - x0, y - y0, frame, written.deep());
+                for (var channel = 0; channel < 3; channel++) {
+                    var wanted = written.deep() ? sample[channel] >> 8 : sample[channel];
+                    var difference = wanted - (bytes[3 * (y * WIDTH + x) + channel] & 0xFF);
+                    sum += difference * difference;
+                }
+            }
+        }
+        return sum;
     }
 
     private static void pixels(CaseRun run, Path file, Written written) throws Exception {

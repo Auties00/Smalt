@@ -48,23 +48,24 @@ class CameraLiveTest {
                                 }
                             }
                         });
+                        // a second reader of the same pictures, which also says how the kernel numbers what it hands out
+                        var beside = new java.util.concurrent.CompletableFuture<Second>();
+                        Thread.ofPlatform().daemon().start(() -> {
+                            try {
+                                beside.complete(second(path, FRAMES));
+                            } catch (Exception failure) {
+                                beside.completeExceptionally(failure);
+                            }
+                        });
                         var output = run.judge(Oracle.Tool.FFMPEG, "-nostdin", "-v", "error", "-f", "v4l2", "-i", path,
                                 "-frames:v", Integer.toString(FRAMES), "-f", "rawvideo", "-pix_fmt", "gray", "-");
                         var written = writer.written();
-                        // another reader says what the kernel numbered and did not hand out
-                        var skipped = skipped(path);
+                        var besides = beside.get(60, java.util.concurrent.TimeUnit.SECONDS);
+                        // and alone
+                        var alone = second(path, 200);
                         stop[0] = true;
                         feeder.join();
-                        // the numbers count modulo 200; the first pictures may be buffers the driver never filled
-                        var size = FastWriter.WIDTH * FastWriter.HEIGHT;
-                        var numbers = new ArrayList<Integer>();
-                        for (var frame = 0; frame < output.length / size; frame++) {
-                            var luma = output[frame * size] & 0xFF;
-                            if (luma < 16) {
-                                continue;
-                            }
-                            numbers.add(luma - 16);
-                        }
+                        var numbers = numbers(output, FastWriter.WIDTH * FastWriter.HEIGHT);
                         var gaps = FastWriter.gaps(numbers);
                         var missing = gaps.stream().filter(gap -> gap > 0).mapToInt(Integer::intValue).sum();
                         run.measure("steps", gaps.toString());
@@ -72,25 +73,67 @@ class CameraLiveTest {
                         run.measure("missing", missing);
                         run.measure("reported", writer.reported());
                         run.measure("written", writer.written());
-                        run.measure("kernel", skipped);
+                        run.measure("second.beside", besides.toString());
+                        run.measure("second.alone", alone.toString());
                         run.expect("read", !numbers.isEmpty(), "ffmpeg read no picture of the writer");
                         run.expect("accounted", missing <= writer.reported(), missing + " pictures never reached the reader, "
                                 + writer.reported() + " reported as dropped");
+                        // what the kernel hands out in order shows every picture, or the session lost one without a word
+                        for (var second : List.of(besides, alone)) {
+                            run.expect("second-reader", second.read > 0, "v4l2-ctl read no picture of the writer: " + second);
+                            run.expect("second-accounted", second.painted <= second.kernel + writer.reported(), "painted numbers are"
+                                    + " missing that the kernel counts as handed out: " + second);
+                        }
                     }
                 });
     }
 
-    /** Returns how v4l2-ctl numbers the pictures that the kernel gives it: how many it read, and how many numbers are missing. */
-    private static String skipped(String path) throws Exception {
-        var said = SystemState.run("v4l2-ctl", "-d", path, "--stream-mmap=4", "--stream-count=200", "--stream-to=/dev/null", "--verbose");
-        var numbers = Pattern.compile("dqbuf:.*?seq: *(\\d+)").matcher(said).results().map(found -> Long.parseLong(found.group(1)))
-                .toList();
+    /** Returns the numbers painted in pictures: they count modulo 200, and the first may be buffers the driver never filled. */
+    private static List<Integer> numbers(byte[] pictures, int size) {
+        var numbers = new ArrayList<Integer>();
+        for (var frame = 0; frame < pictures.length / size; frame++) {
+            var luma = pictures[frame * size] & 0xFF;
+            if (luma >= 16) {
+                numbers.add(luma - 16);
+            }
+        }
+        return numbers;
+    }
+
+    /**
+     * What v4l2-ctl read.
+     *
+     * @param read how many pictures with a number
+     * @param kernel how many numbers of the kernel are missing between them
+     * @param painted how many painted numbers are missing
+     * @param said the steps, for the report
+     */
+    private record Second(int read, long kernel, int painted, String said) {
+    }
+
+    /** Reads pictures with v4l2-ctl: the numbers painted in them, and those the kernel gives them. */
+    private static Second second(String path, int count) throws Exception {
+        var file = java.nio.file.Files.createTempFile("camera", ".yuv");
+        try {
+            var said = SystemState.run("v4l2-ctl", "-d", path, "--stream-mmap=4", "--stream-count=" + count, "--stream-to=" + file, "--verbose");
+            var painted = numbers(java.nio.file.Files.readAllBytes(file), FastWriter.WIDTH * FastWriter.HEIGHT * 3 / 2);
+            var gaps = FastWriter.gaps(painted);
+            var kernel = Pattern.compile("dqbuf:.*?seq: *(\\d+)").matcher(said).results().map(found -> Long.parseLong(found.group(1)))
+                    .toList();
+            return new Second(painted.size(), missing(kernel), gaps.stream().filter(gap -> gap > 0).mapToInt(Integer::intValue).sum(),
+                    "painted steps " + gaps + ", kernel's numbers " + (kernel.isEmpty() ? "none: " + said.substring(0, Math.min(400,
+                            said.length())) : kernel.getFirst() + " to " + kernel.getLast()));
+        } finally {
+            java.nio.file.Files.delete(file);
+        }
+    }
+
+    private static long missing(List<Long> numbers) {
         var missing = 0L;
         for (var at = 1; at < numbers.size(); at++) {
             missing += Math.max(0, numbers.get(at) - numbers.get(at - 1) - 1);
         }
-        return numbers.size() + " read, " + missing + " numbers missing" + (numbers.isEmpty() ? ": "
-                + said.substring(0, Math.min(400, said.length())) : ", from " + numbers.getFirst() + " to " + numbers.getLast());
+        return missing;
     }
 
     @TestFactory

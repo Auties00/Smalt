@@ -81,7 +81,6 @@ public final class Contents {
         return switch (track) {
             case AudioTrack audio -> audio.toBuilder().duration(-1).build();
             case VideoTrack video -> video.toBuilder().duration(-1).build();
-            case com.github.auties00.smalt.track.DataTrack data -> data.toBuilder().duration(-1).build();
             default -> track;
         };
     }

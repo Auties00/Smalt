@@ -140,6 +140,11 @@ prepare`, and on Windows the newer VB-Audio driver, which has a second output an
 set-up writes. If a tone does not come through that one unchanged (`windows-cable-check.ps1`), the job warns, installs the
 older driver, and the cases that need a second output are skipped.
 
+`PrintWindow` does not wait for the window to finish painting: `print-window.ps1`, without Smalt, got up to 3 torn pictures of
+600 on a hosted machine, of two paintings up to 64 ms apart. For that way alone a picture with the later painting above one seam
+and the one before it below passes, if everything under the painted time is that of a whole picture to the pixel. The report
+counts them: where more than one is torn, 600 more pictures are read, and at most 4 of 600 may be. Every other mixture fails.
+
 A picture that shows something else than the window is kept in `capture/target/harness/pictures`, with the ones before and after
 it.
 
@@ -361,44 +366,6 @@ It needs, beside ffmpeg and MP4Box:
 
 A case without its tool is skipped with the reason `oracle:chrome`, `oracle:hls.js`, `oracle:shaka-player` or
 `oracle:dashif`.
-
-## Hosted files
-
-`--check hosted` plays and shows every hosted file of other makers (`tools/testdata/vectors.tsv` and the archive sets of USAC,
-AAC and T.83), and holds the whole of it, every sample of every channel and every plane of every picture, to somebody else:
-
-| Cases | What is judged | By |
-|---|---|---|
-| `sound:usac/`, `sound:aac/`, `sound:minimp3/` | the sequences of ISO/IEC 23003-3, 14496-26, 11172-4 and 13818-4 | the waveform of the set, with the limit of its standard; libxaac or ffmpeg where a set has none |
-| `refused:aac/` | the streams of object types that Smalt leaves out | a refusal that names the feature and does not blame the file |
-| `sound:file/`, `video:file/` | the sound and the video of every other file | ffmpeg, and the length that the file states |
-| `video:h264/`, `video:hevc/` | the streams of ITU-T H.264.1 and H.265.1, put into a container by mkvmerge or MP4Box | the pictures or the checksum in the archive, else ffmpeg |
-| `video:vp80/`, `video:vp90/`, `video:av1/`, `video:dav1d/` and alike | the streams of libvpx, libaom and dav1d | the checksum that the project publishes, else ffmpeg |
-| `video:harmful/` | streams made to harm a decoder | pictures or a `MediaException`, and nothing else |
-| `image:` | every picture, PngSuite, the BMP suite, the pictures of libtiff and T.83 | the pictures of the set, libheif, avifdec, djxl, dwebp, djpeg, ffmpeg, ImageMagick |
-| `subtitle:` | every subtitle | ffmpeg, which reads what Smalt writes too |
-| `inventory:` | every hosted file has a case or is named with its kind | the manifest |
-
-Then the same file is entered at other places, opened in every way of `--check ways`, stripped of its place and of its tags, and
-copied into every container that takes its codec. Each of these has to give the very samples and pictures that were compared
-before, and ffprobe or GPAC the very packets.
-
-Where the reference of a set and ffmpeg disagree the set decides, and `ffmpeg.agrees` in the measures says where ffmpeg differs.
-Where a set begins its waveform behind the packets that prime a decoder, without saying so, the place is the one at which it lies
-in the sound of another decoder (`reference.placed-by`). Noise that every decoder draws for itself (`al18`, `al19`) is told from
-the rest by two outside decoders: where they agree, Smalt has to agree too, and elsewhere it has to be as loud, band by band and
-moment by moment. A stream that no tool gives ascending times (`ascends` is false) has no rule on times and seeks.
-
-`xaacdec` is built by `tools/testdata/libxaac.py` and found on the path. What no tool here can judge ends as `input:no-judge`.
-
-Faults planted into a copy of the product showed what the first rules let through. Keep what came from it:
-
-| Missed or nearly missed | What came from it |
-|---|---|
-| 12-bit JPEG a little too bright all over: every sample was within the 2 of 255 that two decoders may differ by | `judge.bias`: the mean difference of each channel has to stay near zero, closer the larger the picture is |
-| a wrong rounding in the plane prediction of H.264: two streams did not show it, a third (`CAMA1_TOSHIBA_B`) does | run whole sets; a few streams of a set do not stand for it |
-| a wrong filter of PNG: the vector kernel ran, and the fault was in the plain one | plant into both, and run the plain kernels too (`-Dsmalt.simd=false`) |
-| the turn that a HEIF or AVIF file states: nothing looked at it, as both pictures were compared unturned | `orientation`: the picture, turned as Smalt says, has to lie closest to what libheif shows |
 
 ## Training runs
 

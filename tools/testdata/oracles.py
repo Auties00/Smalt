@@ -21,6 +21,7 @@ import argparse
 import hashlib
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,8 @@ COLUMNS = ['platform', 'package', 'version', 'method', 'source', 'sha256', 'path
 WINDOWS = os.name == 'nt'
 MSYS2 = os.environ.get('SMALT_MSYS2', 'C:/msys64')
 EXE = '.exe' if WINDOWS else ''
+# The least release of a tool that not every platform pins. GPAC 2.2.1 gives up every MP4 whose channel layout lists its speakers.
+LEAST = {'MP4Box': (26, 7)}
 PACKAGE_MANAGERS = ('apt', 'brew', 'msys2')
 SYSTEM_DIRECTORIES = ('/bin', '/usr/bin', '/usr/local/bin')
 # The libargparse revision of libavif 1.3.0 (cmake/Modules/LocalLibargparse.cmake), MIT, with its SHA-256.
@@ -613,6 +616,13 @@ def build(row, target):
             run(configure(tree, build_dir, target), env=env)
             build_all(build_dir, target, env, 'TAppDecoder')
             shutil.copy2(find_file(tree, 'TAppDecoder' + EXE), executable)
+        elif name == 'gpac':
+            # for Linux, whose package (2.2.1) gives up every MP4 whose channel layout lists its speakers
+            tree = source_tree(row, work)
+            run(['./configure', '--static-bin'], cwd=tree, env=env)
+            run(['make', '-j%d' % (os.cpu_count() or 2)], cwd=tree, env=env)
+            for tool in ('MP4Box', 'gpac'):
+                shutil.copy2(os.path.join(tree, 'bin', 'gcc', tool), os.path.join(out, tool))
         elif name == 'mkvalidator':
             tree = source_tree(row, work)
             build_dir = os.path.join(work, 'build')
@@ -702,6 +712,17 @@ def owner(target):
     return owners
 
 
+def too_old(name, text):
+    """Returns why a tool may not judge, from what it says of its version, or None. Homebrew gives macOS the release of the day."""
+    if name not in LEAST:
+        return None
+    found = re.search(r'version (\d+)\.(\d+)', text)
+    if found and (int(found[1]), int(found[2])) >= LEAST[name]:
+        return None
+    return '%s is %s, older than %d.%02d, which reads what an older one refuses' % (
+        name, found[0] if found else 'of no version it names', *LEAST[name])
+
+
 def ffmpeg_check():
     """Loads tools/testdata/ffmpeg-oracle/check.py, the checks of the ffmpeg components."""
     import importlib.util
@@ -737,6 +758,9 @@ def command_versions(arguments):
         version = next((line for line in text if any(marker in line.lower() for marker in VERSION_MARKERS)),
                        text[0] if text else '?')
         lines.append('%s\t%s\t%s' % (name, found, version[:160]))
+        old = too_old(name, output)
+        if old:
+            failures.append(old)
         if name == 'ffmpeg':
             check = ffmpeg_check()
             missing = check.missing_features(found)

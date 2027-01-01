@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /** The hosted media files, and the few that cannot be judged on their own, which the report lists as skipped. */
-public final class Hosted {
+final class Hosted {
     private static final Pattern MEDIA = Pattern.compile(".*\\.(mp4|mov|m4a|m4v|3gp|mkv|webm|mka|ts|m2ts|ogg|opus|oga|"
             + "flac|mp3|wav|aiff|aif|aac|amr|caf)");
 
@@ -37,14 +37,9 @@ public final class Hosted {
         throw new AssertionError();
     }
 
-    /** {@return the list of the hosted files} */
-    public static Path manifest() {
-        return root().resolve("tools").resolve("testdata").resolve("vectors.tsv");
-    }
-
     /** {@return the names of the files, from the manifest} */
-    public static List<String> media() throws IOException {
-        return Files.readAllLines(manifest()).stream()
+    static List<String> media() throws IOException {
+        return Files.readAllLines(root().resolve("tools").resolve("testdata").resolve("vectors.tsv")).stream()
                 .filter(line -> line.startsWith("containers\t")).map(line -> line.split("\t")[1])
                 .filter(name -> MEDIA.matcher(name).matches()).toList();
     }
@@ -57,16 +52,16 @@ public final class Hosted {
         }
     };
 
-    public static boolean invalid(String name) {
+    static boolean invalid(String name) {
         return INVALID.matcher(name).matches();
     }
 
-    public static boolean damaged(String name) {
+    static boolean damaged(String name) {
         return DAMAGED.matcher(name).matches();
     }
 
     /** {@return a file, a segment with its initialization segment before it and those that follow it behind} */
-    public static com.github.auties00.smalt.testkit.harness.Recipe recipe(String name) throws IOException {
+    static com.github.auties00.smalt.testkit.harness.Recipe recipe(String name) throws IOException {
         var segment = SEGMENT.matcher(name);
         if (!segment.matches()) {
             return com.github.auties00.smalt.testkit.harness.Recipe.hosted(name);
@@ -85,7 +80,7 @@ public final class Hosted {
      * {@return the playlist of an encrypted segment and nothing else, with its key beside it, or empty for a file that
      * is read by itself}
      */
-    public static Optional<Path> playlist(String name) throws Exception {
+    static Optional<Path> playlist(String name) throws Exception {
         var segment = KEYED.matcher(name);
         if (!segment.matches()) {
             return Optional.empty();
@@ -112,7 +107,7 @@ public final class Hosted {
     }
 
     /** {@return why a file cannot be judged, or empty for one that can} */
-    public static Optional<String> leftOut(String name) {
+    static Optional<String> leftOut(String name) {
         return LEFT_OUT.entrySet().stream().filter(entry -> entry.getKey().matcher(name).matches())
                 .map(Map.Entry::getValue).findFirst();
     }

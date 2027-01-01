@@ -219,6 +219,63 @@ final class ClockWindow extends Child {
         return value;
     }
 
+    /**
+     * How far apart the two paintings of a picture of PrintWindow may be, in milliseconds: the most that a program without Smalt
+     * got on a hosted machine, {@code print-window.ps1}. The window paints every 10, later where the machine is busy.
+     */
+    static final int TORN_MILLIS = 64;
+
+    /**
+     * Returns the two times of a picture that the system put together from two paintings next to each other: the later one above,
+     * which was being drawn, one seam, and the earlier one under it to the end. One or two rows at the seam may take some bits from
+     * the one and some from the other.
+     *
+     * @param picture the picture
+     * @return the earlier time and the later one, or null for every other picture
+     */
+    static long[] seam(YuvPicture picture) {
+        var rows = new long[picture.height() / 3];
+        for (var row = 0; row < rows.length; row++) {
+            for (var bit = 0; bit < BITS; bit++) {
+                rows[row] |= luma(picture, (2 * bit + 1) * picture.width() / (2 * BITS), row) > 128 != row >= picture.height() / 6 ? 1L << bit : 0;
+            }
+        }
+        var later = rows[0];
+        var earlier = rows[rows.length - 1];
+        // not modulo 24 bits: a picture of one color, all bits clear above and set below, would be one of 1 ms
+        var apart = later - earlier;
+        if (apart <= 0 || apart > TORN_MILLIS) {
+            return null;
+        }
+        var from = 0;
+        while (rows[from] == later) {
+            from++;
+        }
+        var to = rows.length;
+        while (rows[to - 1] == earlier) {
+            to--;
+        }
+        for (var row = from; row < to; row++) {
+            if (to - from > 3 || ((rows[row] ^ later) & (rows[row] ^ earlier)) != 0) {
+                return null;
+            }
+        }
+        return new long[]{earlier, later};
+    }
+
+    /**
+     * Returns whether a torn picture shows below the painted time what a whole one shows there, which is the same in every
+     * painting: the patches, the field and the block. PrintWindow copies the pixels, so none may be off.
+     *
+     * @param torn the luma of the torn picture
+     * @param whole that of a whole picture of the same size
+     * @param width their width
+     */
+    static boolean sameBelow(byte[] torn, byte[] whole, int width) {
+        var from = torn.length / width / 3 * width;
+        return torn.length == whole.length && Arrays.equals(torn, from, torn.length, whole, from, whole.length);
+    }
+
     /** {@return what the rows of a picture say that shows no one time: the paintings it is put together from, or nothing of them} */
     static String torn(YuvPicture picture) {
         var times = new ArrayList<Long>();

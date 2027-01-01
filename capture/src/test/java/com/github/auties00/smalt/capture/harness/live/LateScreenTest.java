@@ -1,11 +1,16 @@
 package com.github.auties00.smalt.capture.harness.live;
 
+import com.github.auties00.smalt.image.ChromaFormat;
+import com.github.auties00.smalt.image.ColorInfo;
+import com.github.auties00.smalt.image.YuvPicture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
 import java.util.function.IntUnaryOperator;
 import java.util.stream.IntStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -27,6 +32,43 @@ class LateScreenTest {
         assertEquals(LateScreen.NONE, of(60, _ -> 59));
         assertEquals(new LateScreen(60 + REFRESH, 34 + REFRESH, 0), of(60, at -> at % 2 == 0 ? 20 : 120));
         assertNull(of(5, _ -> 110));
+    }
+
+    @Test
+    @DisplayName("a picture of two paintings next to each other is torn, and no other mixture")
+    void torn() {
+        int now = 0x3A5C10;
+        assertArrayEquals(new long[]{now - 11, now}, ClockWindow.seam(painted(row -> row < 52 ? now : now - 11)));
+        // one row at the seam with bits of both
+        assertArrayEquals(new long[]{now - 11, now}, ClockWindow.seam(painted(row -> row < 52 ? now : row == 52 ? now & ~0x1F | now - 11 & 0x1F : now - 11)));
+        assertNull(ClockWindow.seam(painted(_ -> now)), "whole");
+        assertNull(ClockWindow.seam(painted(row -> row < 52 ? now - 11 : now)), "the earlier painting above");
+        assertNull(ClockWindow.seam(painted(row -> row < 52 ? now : now - 65)), "not next to each other");
+        assertNull(ClockWindow.seam(painted(row -> row < 30 || row > 60 ? now : now - 11)), "two seams");
+        assertNull(ClockWindow.seam(painted(row -> row < 30 ? now : row < 60 ? now - 5 : now - 11)), "three paintings");
+        assertNull(ClockWindow.seam(painted(row -> row < 52 ? now : row == 52 ? 0x555555 : now - 11)), "a row of something else");
+        assertNull(ClockWindow.seam(painted(row -> row < 40 ? 0 : 0xFFFFFF)), "one color");
+        var whole = ClockWindow.luma(painted(_ -> now));
+        var torn = ClockWindow.luma(painted(row -> row < 52 ? now : row < 80 ? now - 11 : now));
+        assertTrue(ClockWindow.sameBelow(torn, whole, ClockWindow.WIDTH), "only the painted time differs");
+        for (var row : new int[]{80, 160, 239}) {
+            var other = torn.clone();
+            other[row * ClockWindow.WIDTH + 100] ^= 64;
+            assertFalse(ClockWindow.sameBelow(other, whole, ClockWindow.WIDTH), "another pixel in row " + row);
+        }
+        assertFalse(ClockWindow.sameBelow(torn, Arrays.copyOf(whole, whole.length - ClockWindow.WIDTH), ClockWindow.WIDTH));
+    }
+
+    /** {@return the window's picture, each row painted at a time of its own} */
+    private static YuvPicture painted(IntUnaryOperator time) {
+        var picture = YuvPicture.allocate(ClockWindow.WIDTH, ClockWindow.HEIGHT, ChromaFormat.YUV420, false, ColorInfo.BT709_LIMITED);
+        for (var row = 0; row < ClockWindow.HEIGHT; row++) {
+            for (var x = 0; x < ClockWindow.WIDTH; x++) {
+                var set = (time.applyAsInt(row) >> x * 24 / ClockWindow.WIDTH & 1) != 0;
+                picture.y()[row * picture.yStride() + x] = (byte) (set != row >= ClockWindow.HEIGHT / 6 ? 235 : 16);
+            }
+        }
+        return picture;
     }
 
     @Test

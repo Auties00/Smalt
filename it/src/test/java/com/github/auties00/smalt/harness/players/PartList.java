@@ -1,12 +1,16 @@
 package com.github.auties00.smalt.harness.players;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
  * What the playlists of a low-latency presentation say of its parts, judged without a player: one that runs dry on a busy
- * machine says nothing of who is at fault, but a part that is missing, listed twice, cut or late is a fault whoever plays it.
+ * machine says nothing of who is at fault, but a part that is missing, listed twice, cut or late, or that lasts another time
+ * than its playlist says, is a fault whoever plays it.
  */
 final class PartList {
     /** One part: its file, the bytes of it that are the part, or -1 for all, and the seconds it lasts. */
@@ -14,6 +18,7 @@ final class PartList {
     }
 
     private static final Pattern PART = Pattern.compile("#EXT-X-PART:DURATION=([0-9.]+),URI=\"([^\"]+)\"(.*)");
+    private static final Pattern MAP = Pattern.compile("#EXT-X-MAP:.*URI=\"([^\"]+)\".*");
     private static final Pattern RANGE = Pattern.compile("BYTERANGE=\"(\\d+)@(\\d+)\"");
 
     private PartList() {
@@ -64,6 +69,12 @@ final class PartList {
                 }
             }
             parts.addAll(segment);
+            var once = new HashSet<Map.Entry<String, Long>>();
+            for (var part : parts) {
+                if (!once.add(Map.entry(part.file, part.offset))) {
+                    faults.add(name + "a part is listed twice: " + part.file + (part.offset < 0 ? "" : " from byte " + part.offset));
+                }
+            }
             for (var index = 1; index < parts.size(); index++) {
                 var before = parts.get(index - 1);
                 var part = parts.get(index);
@@ -84,8 +95,23 @@ final class PartList {
                 all.addAll(parts);
             }
         }
+        var map = MAP.matcher(versions.isEmpty() ? "" : versions.getLast());
+        var head = map.find() ? published.file(map.group(1)) : null;
         for (var part : all) {
+            if (!published.wasThere(part.file)) {
+                faults.add("a part was never published: " + part.file);
+                continue;
+            }
             var file = published.file(part.file);
+            if (file != null && head != null && part.offset + part.length <= file.bytes().length) {
+                // the samples themselves say how long it lasts
+                var bytes = part.offset < 0 ? file.bytes() : Arrays.copyOfRange(file.bytes(), (int) part.offset, (int) (part.offset + part.length));
+                var lasts = Fragments.seconds(head.bytes(), bytes);
+                if (!(Math.abs(lasts - part.seconds) <= 0.002)) {
+                    faults.add("a part of " + part.seconds + " s holds " + lasts + " s: " + part.file + (part.offset < 0 ? ""
+                            : " from byte " + part.offset));
+                }
+            }
             if (file != null && (file.bytes().length == 0 || part.offset + part.length > file.bytes().length)) {
                 faults.add("a part ends at byte " + (part.offset + part.length) + " of " + part.file + ", which has "
                         + file.bytes().length);

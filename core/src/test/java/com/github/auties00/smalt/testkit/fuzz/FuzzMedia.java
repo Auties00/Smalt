@@ -857,7 +857,7 @@ public final class FuzzMedia {
         }
         var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).build();
         // a target derived from the input, so that mutations reach seeks into every part of a stream
-        var target = Integer.toUnsignedLong(Arrays.hashCode(data)) % 30_000_000L;
+        var target = run.place(data, 30_000_000L);
         run.step("stream demux", () -> {
             try (var source = MediaSource.of(new ByteArrayInputStream(data), -1, StreamSourceOptions.memoryOnly());
                  var demuxer = Containers.openDemuxer(source, options)) {

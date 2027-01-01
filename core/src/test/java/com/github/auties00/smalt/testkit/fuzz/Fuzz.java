@@ -60,6 +60,8 @@ public final class Fuzz {
 
     private static final ThreadLocal<java.util.List<Throwable>> FOUND = new ThreadLocal<>();
 
+    private static final ThreadLocal<Long> PLACE = new ThreadLocal<>();
+
     private Fuzz() {
         throw new AssertionError();
     }
@@ -83,7 +85,7 @@ public final class Fuzz {
      * @return the run, which also becomes {@link #last()}
      */
     public static FuzzRun start(String target, Class<? extends Exception> family) {
-        var run = new FuzzRun(target, family, THOROUGH.get(), FOUND.get());
+        var run = new FuzzRun(target, family, THOROUGH.get(), FOUND.get(), PLACE.get());
         LAST.set(run);
         return run;
     }
@@ -121,9 +123,26 @@ public final class Fuzz {
      * @return the run, or {@code null} if it ended early
      */
     public static FuzzRun all(Target target, java.util.List<Throwable> found) throws InterruptedException {
+        return all(target, found, null);
+    }
+
+    /**
+     * The same, with the seeks to any place at one that the caller chooses and not the bytes of the input.
+     *
+     * @param target the target
+     * @param found takes what the steps threw
+     * @param place evenly distributed bits that choose the place
+     * @return the run, or {@code null} if it ended early
+     */
+    public static FuzzRun all(Target target, java.util.List<Throwable> found, long place) throws InterruptedException {
+        return all(target, found, (Long) place);
+    }
+
+    private static FuzzRun all(Target target, java.util.List<Throwable> found, Long place) throws InterruptedException {
         var before = THOROUGH.get();
         THOROUGH.set(true);
         FOUND.set(found);
+        PLACE.set(place);
         try {
             return target.run();
         } catch (InterruptedException interrupted) {
@@ -133,6 +152,7 @@ public final class Fuzz {
             return null;
         } finally {
             FOUND.remove();
+            PLACE.remove();
             THOROUGH.set(before);
         }
     }

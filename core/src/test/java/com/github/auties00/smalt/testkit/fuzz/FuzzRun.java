@@ -23,6 +23,7 @@ public final class FuzzRun {
     private final String target;
     private final Class<? extends Exception> family;
     private final boolean thorough;
+    private final Long place;
     private final List<String> rejections = new ArrayList<>();
     private final List<Throwable> found;
     private final java.util.Map<String, Integer> checks = new java.util.LinkedHashMap<>();
@@ -32,7 +33,8 @@ public final class FuzzRun {
     private long outputs;
     private String skipped;
 
-    FuzzRun(String target, Class<? extends Exception> family, boolean thorough, List<Throwable> found) {
+    FuzzRun(String target, Class<? extends Exception> family, boolean thorough, List<Throwable> found, Long place) {
+        this.place = place;
         this.target = target;
         this.family = family;
         this.thorough = thorough;
@@ -51,11 +53,45 @@ public final class FuzzRun {
      * @return {@code true} if the alternative runs
      */
     public boolean sampled(byte[] data, int choice, int choices) {
-        if (thorough || Integer.remainderUnsigned(Arrays.hashCode(data), choices) == choice) {
+        if (thorough || Integer.remainderUnsigned(hash(data), choices) == choice) {
             return true;
         }
         leftOut.add("way " + (choice + 1) + " of " + choices);
         return false;
+    }
+
+    /**
+     * Returns a time at which an input is sought.
+     *
+     * <p>It follows from the input, so that mutations reach every part of a file and a replay seeks the same. Where the caller
+     * gave a place ({@link Fuzz#all(Fuzz.Target, List, long)}) it is that share of the time: then a file that another writer, or a
+     * fixed one, makes of the same sound is sought at the same places, though its bytes and its length are a little different.
+     *
+     * @param data the input
+     * @param end the time it has to be below
+     */
+    long place(byte[] data, long end) {
+        return place == null ? Integer.toUnsignedLong(hash(data)) % end : (long) ((place >>> 11) * 0x1p-53 * end);
+    }
+
+    /**
+     * Returns the hash of an input that chooses what is tried on it: without the serial numbers of Ogg streams, which are random
+     * in every file a muxer writes, and the sums of the pages over them, so that the same sound is tried the same way.
+     *
+     * @param data the input
+     */
+    static int hash(byte[] data) {
+        if (data.length < 4 || data[0] != 'O' || data[1] != 'g' || data[2] != 'g' || data[3] != 'S') {
+            return Arrays.hashCode(data);
+        }
+        var same = data.clone();
+        for (var at = 0; at + 27 <= data.length; at++) {
+            if (data[at] == 'O' && data[at + 1] == 'g' && data[at + 2] == 'g' && data[at + 3] == 'S') {
+                Arrays.fill(same, at + 14, at + 18, (byte) 0);
+                Arrays.fill(same, at + 22, at + 26, (byte) 0);
+            }
+        }
+        return Arrays.hashCode(same);
     }
 
     /** {@return how often each check ran, by its name, in the order of the first time} */

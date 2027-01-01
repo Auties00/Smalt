@@ -114,6 +114,8 @@ class PictureLiveTest {
     private static final class Watch {
         private int pictures;
         private int unreadable;
+        /** The pictures PrintWindow put together from two paintings next to each other. */
+        private int torn;
         /** The number of the last picture without the window's time. */
         private int lastUnreadable;
         /** The luma of that picture, in steps of 32: black, or torn between two paintings. */
@@ -133,6 +135,33 @@ class PictureLiveTest {
         /** The longest wait for a picture, in milliseconds. */
         private long longestWait;
 
+        /** What the last whole picture shows below the painted time, and the torn ones before the first whole one. */
+        private byte[] whole;
+        private final List<byte[]> waiting = new ArrayList<>();
+
+        /** Takes a torn picture whose lower part is that of a whole one; any other one is not the window's. */
+        private void below(byte[] luma, int width) {
+            if (whole == null) {
+                waiting.add(luma);
+            } else if (!ClockWindow.sameBelow(luma, whole, width)) {
+                torn--;
+                unreadable++;
+                lastUnreadable = pictures;
+                unreadableLuma = steps(luma) + ", torn, and its lower part is not the window's";
+            }
+        }
+
+        private void whole(byte[] luma, int width) {
+            whole = luma;
+            waiting.forEach(torn -> below(torn, width));
+            waiting.clear();
+        }
+
+        /** {@return whether no more pictures are torn than 4 of 600, or one: without Smalt PrintWindow gave 1 to 3 of 600} */
+        private boolean seldomTorn() {
+            return torn <= Math.max(1, pictures * 4 / 600);
+        }
+
         /** {@return the age nine of ten pictures stay below, which a single slow one does not move} */
         private long age() {
             return LateScreen.below(ages, 0.9);
@@ -145,13 +174,22 @@ class PictureLiveTest {
 
         @Override
         public String toString() {
-            return pictures + " pictures, " + unreadable + " not the window's" + (unreadable == 0 ? "" : " (the last of them number " + lastUnreadable + ", luma " + unreadableLuma + ")") + ", " + backwards + " backwards, nine of ten at most "
+            return pictures + " pictures, " + unreadable + " not the window's" + (unreadable == 0 ? "" : " (the last of them number " + lastUnreadable + ", luma " + unreadableLuma + ")") + (torn == 0 ? "" : ", " + torn + " torn by PrintWindow") + ", " + backwards + " backwards, nine of ten at most "
                    + age() + " ms old, the oldest " + oldest + " ms, stamps off by " + stampDrift() + " ms, longest wait " + longestWait + " ms" + (ended ? ", ended" : "") + (failure == null ? "" : ", " + failure);
         }
     }
 
     /** Reads a session for a while. */
     private static Watch watch(VideoCaptureSession session, long millis) throws InterruptedException {
+        return watch(session, millis, false);
+    }
+
+    /**
+     * Reads a session for a while.
+     *
+     * @param printed whether the pictures come from PrintWindow, which also gives a program without Smalt torn ones
+     */
+    private static Watch watch(VideoCaptureSession session, long millis, boolean printed) throws InterruptedException {
         var watch = new Watch();
         var start = System.nanoTime();
         var firstNanos = 0L;
@@ -181,6 +219,17 @@ class PictureLiveTest {
             }
             watch.behind = (now - firstNanos) / 1_000_000 - (frame.timestampMicros() - firstStamp) / 1_000;
             var time = ClockWindow.time(frame.picture());
+            var painted = time;
+            var torn = false;
+            if (time < 0 && printed && ClockWindow.seam(frame.picture()) instanceof long[] times) {
+                watch.torn++;
+                torn = true;
+                watch.below(ClockWindow.luma(frame.picture()), frame.picture().width());
+                ClockWindow.keep(ClockWindow.luma(frame.picture()), frame.picture().width(), "torn");
+                // as old as its older part
+                painted = times[0];
+                time = times[1];
+            }
             if (time < 0 || wrong) {
                 // the picture itself tells what the system gave, with the ones around it
                 if (time < 0 && before != null) {
@@ -196,8 +245,11 @@ class PictureLiveTest {
                 watch.unreadableLuma = steps(ClockWindow.luma(frame.picture())) + ", " + ClockWindow.torn(frame.picture());
                 continue;
             }
+            if (!torn && printed) {
+                watch.whole(before, frame.picture().width());
+            }
             watch.colorError = Math.max(watch.colorError, ClockWindow.colorError(frame.picture()));
-            var age = ClockWindow.age(time, now);
+            var age = ClockWindow.age(painted, now);
             if (watch.firstNew < 0 && age <= (now - start) / 1_000_000) {
                 watch.firstNew = (now - start) / 1_000_000;
             }
@@ -210,10 +262,33 @@ class PictureLiveTest {
             watch.ages.add(age);
             watch.offsets.add(frame.timestampMicros() / 1_000 - time);
         }
+        // torn ones with no whole one to hold them against
+        watch.torn -= watch.waiting.size();
+        watch.unreadable += watch.waiting.size();
         return watch;
     }
 
-    private record Moving(Way way, int rate) {
+    /**
+     * Returns whether PrintWindow tears no more pictures than it does without Smalt. Two torn ones in a few seconds say nothing
+     * about that, so then 600 more are counted with them.
+     */
+    private static boolean seldomTorn(CaseRun run, VideoCaptureSession session, Watch seen) throws InterruptedException {
+        if (seen.seldomTorn()) {
+            return true;
+        }
+        var more = watch(session, 600 * 1_000 / RATE, true);
+        run.measure("torn.more", more.toString());
+        more.torn += seen.torn;
+        more.pictures += seen.pictures;
+        return more.seldomTorn();
+    }
+
+    /** {@return whether a session of a window takes its pictures with PrintWindow} */
+    private static boolean printed(VideoCaptureSession session) {
+        return Platform.current() == Platform.WINDOWS && Grabbers.name(session).equals("fallback");
+    }
+
+    private record Moving(Way way, int rate, boolean window) {
     }
 
     /**
@@ -255,7 +330,7 @@ class PictureLiveTest {
         for (var way : ways()) {
             // two pictures a second leave the system time to queue older ones
             for (var rate : new int[]{RATE, 2}) {
-                cases.add(new Case<>(way.format(), way.name() + "-" + rate + "fps", new Moving(way.input(), rate)));
+                cases.add(new Case<>(way.format(), way.name() + "-" + rate + "fps", new Moving(way.input(), rate, way.format().equals("window"))));
             }
         }
         return Check.of(PictureLiveTest.class).cases("moving", cases, (moving, run) -> {
@@ -264,7 +339,8 @@ class PictureLiveTest {
                 if (Platform.current() == Platform.WINDOWS) {
                     run.measure("api", Grabbers.name(session));
                 }
-                if (Platform.current() == Platform.WINDOWS && Grabbers.name(session).equals("fallback") && rate == RATE) {
+                var printed = moving.window && printed(session);
+                if (printed && rate == RATE) {
                     // how often a program that is not Smalt gets a picture put together from two paintings by the same call
                     run.measure("outside", SystemState.run("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
                             SystemState.script("print-window.ps1").toString(), window.title(), "600").strip());
@@ -280,7 +356,7 @@ class PictureLiveTest {
                 for (var attempt = 1; attempt <= 3; attempt++) {
                     // the work of a picture of the window, on a thread as the session's is
                     try (var starvation = new Starvation(Thread.NORM_PRIORITY, 4 * ClockWindow.WIDTH * ClockWindow.HEIGHT)) {
-                        var seen = watch(session, 5_000);
+                        var seen = watch(session, 5_000, printed);
                         var suffix = attempt == 1 ? "" : "." + attempt;
                         run.measure("seen" + suffix, seen.toString());
                         run.measure("longest-wait-ms" + suffix, starvation.millis());
@@ -297,6 +373,7 @@ class PictureLiveTest {
                         }
                         run.expect("goes-on", seen.failure == null && !seen.ended, seen.toString());
                         run.expect("readable", seen.unreadable == 0, "pictures of something else: " + seen);
+                        run.expect("seldom-torn", seldomTorn(run, session, seen), "more torn pictures than PrintWindow gives without Smalt: " + seen);
                         if (Platform.current() != Platform.MACOS) {
                             // macOS converts to the colors of the display; elsewhere three steps are the rounding of 8 bits twice
                             run.expect("colors", seen.colorError <= 3, "the colored patches are off by " + seen.colorError);
@@ -523,12 +600,13 @@ class PictureLiveTest {
                     long wait;
                     Watch seen;
                     try (var starvation = new Starvation()) {
-                        seen = watch(session, 2_000);
+                        seen = watch(session, 2_000, printed(session));
                         wait = starvation.millis();
                     }
                     run.measure("seen", seen.toString());
                     run.measure("longest-wait-ms", wait);
-                    run.expect("goes-on", seen.failure == null && !seen.ended && seen.unreadable == 0 && seen.backwards == 0,
+                    run.expect("goes-on", seen.failure == null && !seen.ended && seen.unreadable == 0 && seen.backwards == 0
+                                    && seldomTorn(run, session, seen),
                             seen.toString());
                     // here only the change is judged; the moving cases hold the age of the pictures to its limit
                     run.expect("fresh", seen.oldest <= CHANGE_MILLIS + wait, "old pictures: " + seen);

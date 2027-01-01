@@ -33,6 +33,7 @@ public final class CaseRun {
     // a check may ask several tools side by side
     private final Set<String> judges = new ConcurrentSkipListSet<>();
     private final Map<String, Set<String>> stated = new LinkedHashMap<>();
+    private final Map<String, Integer> times = new LinkedHashMap<>();
     private final List<Map<String, Object>> broken = new ArrayList<>();
     private final StringBuilder failures = new StringBuilder();
     private int rules;
@@ -58,11 +59,6 @@ public final class CaseRun {
         }
     }
 
-    /** {@return the name of the case} */
-    public String id() {
-        return id;
-    }
-
     /**
      * States a rule.
      *
@@ -78,6 +74,7 @@ public final class CaseRun {
         rules++;
         looked++;
         stated.computeIfAbsent(rule, ignored -> new TreeSet<>()).addAll(judges);
+        times.merge(rule, 1, Integer::sum);
         if (holds) {
             return;
         }
@@ -164,6 +161,15 @@ public final class CaseRun {
     }
 
     /**
+     * Notes that what a tool said in an earlier case judges this one too, so that the rules name it whichever case came first.
+     *
+     * @param tool the tool
+     */
+    public void said(Oracle.Tool tool) {
+        judges.add(tool.executable());
+    }
+
+    /**
      * Asks an outside tool and returns its output with what it wrote on standard error, for a rule about its warnings;
      * the rules of {@link #judge} apply, but the output may be empty when the tool warned about something.
      *
@@ -222,6 +228,11 @@ public final class CaseRun {
     /** {@return the rules that compared something, each with the outside tools that had answered by then} */
     Map<String, Set<String>> stated() {
         return stated;
+    }
+
+    /** {@return how often each of those rules was stated} */
+    Map<String, Integer> times() {
+        return times;
     }
 
     void requireRules() {

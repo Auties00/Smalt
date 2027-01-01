@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Tests of fuzz.py: its summary, over directories laid out as ClusterFuzzLite and "budget" leave them, the input limits
 and seeds of the targets, and a run, with a stand-in for the fuzzer."""
+import copy
 import concurrent.futures
 import contextlib
 import hashlib
@@ -17,6 +18,7 @@ from pathlib import Path
 from unittest import mock
 
 import fuzz
+import unchanged
 import table
 
 TRACE = """INFO: something
@@ -491,61 +493,135 @@ class BatchTest(unittest.TestCase):
         self.assertNotIn(self.run_batch(['a\tunchangd: typo'], [self.ran('a')])[0], (0, None))
 
 
-class ExpectedTest(unittest.TestCase):
-    """A run is compared with what the unchanged Smalt fails with, input by input."""
+class UnchangedTest(unittest.TestCase):
+    """A run is compared with what the unchanged Smalt does, input by input."""
 
-    def compared(self, failures, text='a', made=None):
+    ROW = {'steps': 3, 'rules': 5, 'looked': 9, 'skips': ['[input:no-judge] x'], 'compared': ['play\tx\tlength\tffmpeg', 'read\tx\tend\t'],
+           'facts': {}, 'failures': [
+               {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short\nmore'},
+               {'bug': 'H1', 'signature': 'play/length/x', 'message': 'quite\tanother'},
+               {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short'},
+               {'bug': 'H2', 'signature': 'damaged/threads/x', 'message': 'X!'}]}
+
+    def row(self, **changed):
+        return {**copy.deepcopy(self.ROW), **changed}
+
+    def kept(self, *rows, others=()):
         with tempfile.TemporaryDirectory() as directory:
-            file = Path(directory) / 'expected.tsv.gz'
-            fuzz.write_expected(file, {'a': {'failures': [
-                {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short\nmore'},
-                {'bug': 'H2', 'signature': 'damaged/threads/x', 'message': 'X!'}]}, 'clean': {'failures': []},
-                'made': {'facts': {'made': '0123'}, 'failures': [{'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short'}]}})
-            return fuzz.unexpected(fuzz.read_expected(file), {text: {'facts': {'made': made} if made else {}, 'failures': [
-                {'bug': bug, 'signature': signature, 'message': message} for bug, signature, message in failures]}})
+            file = Path(directory) / 'unchanged.tsv.gz'
+            unchanged.write(file, {str(index): row for index, row in enumerate(rows)}, others)
+            return unchanged.read(file)
 
-    def test_the_same(self):
-        self.assertEqual(([], []), self.compared([('H1', 'play/length/x', '5 short'), ('H2', 'damaged/threads/x', 'X')]))
+    def kinds(self, before, now, others=()):
+        """Returns the kinds of the findings, and whether the numbers were not compared."""
+        findings, gone, loose = unchanged.compare(self.kept(before, others=others), {'0': now})
+        return [change.kind for _, change in findings], [change.kind for _, change in gone], loose == ['0']
 
-    def test_a_known_bug_in_an_input_that_was_clean(self):
-        bad, _ = self.compared([('H1', 'play/length/x', '5 short')], 'clean')
-        self.assertEqual(1, len(bad))
-        self.assertIn('NEW HERE H1 play/length/x', bad[0])
+    def failures(self, *texts, signature='play/length/x', bug='H1'):
+        """Returns the row with these messages instead of the first failures."""
+        row = self.row()
+        row['failures'] = [{'bug': bug, 'signature': signature, 'message': text} for text in texts] + row['failures'][3:]
+        return row
 
-    def test_another_known_bug_beside_the_one_it_had(self):
-        bad, _ = self.compared([('H1', 'play/length/x', '5 short'), ('H3', 'seek/length/x', '5 short')])
-        self.assertIn('NEW HERE H3', ''.join(bad))
+    def test_a_run_against_itself(self):
+        self.assertEqual(([], [], False), self.kinds(self.ROW, self.ROW))
+        # in another order
+        self.assertEqual(([], [], False), self.kinds(self.ROW, self.failures('5 short', '5 short', 'quite another')))
 
-    def test_worse(self):
-        bad, _ = self.compared([('H1', 'play/length/x', '500 short')])
-        self.assertIn('was: 5 short', ''.join(bad))
+    def test_each_of_several_failures_counts(self):
+        self.assertEqual((['OTHER'], [], False), self.kinds(self.ROW, self.failures('a new message', 'quite another', '5 short')))
+        self.assertEqual((['OTHER'], [], False), self.kinds(self.ROW, self.failures('5 short', 'a new message', '5 short')))
+        self.assertEqual((['OTHER'], [], False), self.kinds(self.ROW, self.failures('500 short', 'quite another', '5 short')))
+        self.assertEqual((['HERE'], [], False), self.kinds(self.ROW, self.failures('5 short', 'quite another', '5 short', '5 short')))
+        self.assertEqual(([], ['GONE'], False), self.kinds(self.ROW, self.failures('5 short', 'quite another')))
+
+    def test_a_known_bug_in_an_input_that_did_not_have_it(self):
+        clean = self.row(failures=[])
+        self.assertEqual((['HERE'], [], False), self.kinds(clean, self.row(failures=self.ROW['failures'][:1])))
+        self.assertEqual((['NEW'], [], False), self.kinds(self.ROW, self.row(failures=[
+            *self.ROW['failures'], {'bug': 'NEW', 'signature': 'seek/length/x', 'message': '5 short'}])))
+
+    def test_a_race_is_bound_to_the_inputs_that_had_it(self):
+        clean = self.row(failures=self.ROW['failures'][:3])
+        self.assertEqual((['HERE'], [], False), self.kinds(clean, self.ROW))
+        self.assertEqual(([], [], False), self.kinds(clean, self.ROW, others=[{'0': self.ROW}]))
+        self.assertEqual(([], [], False), self.kinds(self.ROW, clean))
+        other = self.row()
+        other['failures'][3]['message'] = '!X'
+        self.assertEqual(([], [], False), self.kinds(self.ROW, other))
 
     def test_numbers_in_a_file_that_another_build_of_a_tool_made(self):
-        other = [('H1', 'play/length/x', '500 short')]
-        self.assertEqual(([], []), self.compared(other, 'made', '4567'))
-        self.assertIn('was: 5 short', ''.join(self.compared(other, 'made', '0123')[0]))
-        self.assertIn('was: 5 short', ''.join(self.compared([('H1', 'play/length/x', '5 long')], 'made', '4567')[0]))
-        self.assertIn('NEW HERE', ''.join(self.compared([('H3', 'seek/length/x', '5 short')], 'made', '4567')[0]))
+        before = self.row(facts={'made': '0123'})
+        other = {**self.failures('500 short', 'quite another', '5 short'), 'facts': {'made': '4567'}}
+        self.assertEqual(([], [], True), self.kinds(before, other))
+        self.assertEqual((['OTHER'], [], False), self.kinds(before, {**other, 'facts': {'made': '0123'}}))
+        self.assertEqual((['OTHER'], [], True), self.kinds(before, {**self.failures('5 long', 'quite another', '5 short'),
+                                                                    'facts': {'made': '4567'}}))
 
-    def test_another_file_is_reported(self):
-        with tempfile.TemporaryDirectory() as directory:
-            file = Path(directory) / 'expected.tsv.gz'
-            row = lambda made: {'facts': {'made': made} if made else {}, 'failures': []}
-            fuzz.write_expected(file, {'a': row('1'), 'b': row('2'), 'c': row(None)})
-            self.assertEqual(['b'], fuzz.other_files(fuzz.read_expected(file), {'a': row('1'), 'b': row('3'), 'c': row(None)}))
+    def test_a_check_that_does_not_run_any_more(self):
+        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(looked=8)))
+        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(rules=4)))
+        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(compared=self.ROW['compared'][:1])))
+        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(skips=['[input:no-judge] x', '[tool:y] gone'])))
+        self.assertEqual(([], [], False), self.kinds(self.ROW, self.row(looked=10, rules=6, skips=[])))
+        # the random seeks of another file meet a packet less
+        self.assertEqual(([], [], True), self.kinds(self.ROW, self.row(looked=7, facts={'made': '1'})))
+        self.assertEqual((['LOST'], [], True), self.kinds(self.ROW, self.row(looked=6, facts={'made': '1'})))
 
-    def test_the_last_digits_of_a_measured_number_depend_on_the_processor(self):
-        self.assertEqual(fuzz.says('by -2.9229572049527546 dB', True), fuzz.says('by -2.9229572244573623 dB', True))
-        self.assertNotEqual(fuzz.says('by -2.92295 dB', True), fuzz.says('by -2.92296 dB', True))
+    def test_a_judge_that_is_gone_is_lost_and_one_more_is_not(self):
+        one, two, none = ({'compared': ['play\tx\tthe length\t' + tools, 'read\tx\tend\t']} for tools in ('ffmpeg', 'ffmpeg+smalt-hmdec', ''))
+        for less, more in ((none, one), (one, two), (none, two)):
+            self.assertEqual(([], [], False), self.kinds(self.row(**less), self.row(**more)))
+            self.assertEqual((['LOST'], [], False), self.kinds(self.row(**more), self.row(**less)))
+        # another judge in its place
+        other = {'compared': ['play\tx\tthe length\tMP4Box', 'read\tx\tend\t']}
+        self.assertEqual((['LOST'], [], False), self.kinds(self.row(**one), self.row(**other)))
 
-    def test_fixed(self):
-        bad, gone = self.compared([])
-        self.assertEqual([], bad)
-        self.assertEqual(1, len(gone))
+    def test_a_rule_that_runs_less_often_is_lost_though_another_runs_more(self):
+        before = self.row(ran={'play\tx\tlength': 3, 'read\tx\tend': 2})
+        self.assertEqual(([], [], False), self.kinds(before, before))
+        self.assertEqual(([], [], False), self.kinds(before, self.row(ran={'play\tx\tlength': 4, 'read\tx\tend': 2, 'read\tx\tnew': 1})))
+        self.assertEqual((['LOST'], [], False), self.kinds(before, self.row(ran={'play\tx\tlength': 2, 'read\tx\tend': 3})))
+        self.assertEqual((['LOST'], [], False), self.kinds(before, self.row(ran={'play\tx\tlength': 3})))
+        # the random seeks of another file
+        self.assertEqual(([], [], True), self.kinds(before, self.row(ran={'play\tx\tlength': 1, 'read\tx\tend': 2}, facts={'made': '1'})))
+
+    def test_a_new_excuse_is_a_finding(self):
+        before = self.row(excused={'play\tx\tlength\ta-row': 2})
+        self.assertEqual(([], [], False), self.kinds(before, before))
+        self.assertEqual(([], [], False), self.kinds(before, self.ROW))
+        self.assertEqual((['EXCUSED'], [], False), self.kinds(self.ROW, before))
+        for more in ({'play\tx\tlength\ta-row': 3}, {'play\tx\tlength\ta-row': 2, 'play\tx\tlength\tb-row': 1},
+                     {'play\tx\tlength\ta-row': 2, 'copy\tx\tlength\ta-row': 1}):
+            self.assertEqual((['EXCUSED'], [], False), self.kinds(before, self.row(excused=more)))
+
+    def test_a_place_in_the_file_is_no_other_message(self):
+        late = 'seek to {} us: offset {} of a stream source was read after its parser released every byte below {}; 0.5 s'
+        self.assertEqual(unchanged.says(late.format(5, 20, 1412), True), unchanged.says(late.format(5, 2000, 14), True))
+        self.assertNotEqual(unchanged.says(late.format(5, 20, 1412), True), unchanged.says(late.format(6, 20, 1412), True))
+        cost = '{}, more than the budget of {} (5 s and the index, {} % of the file)'
+        self.assertEqual(unchanged.says(cost.format(4720001, 1333576, 96), True), unchanged.says(cost.format(4719959, 1333532, 96), True))
+        self.assertNotEqual(unchanged.says(cost.format(4720001, 1333576, 96), True), unchanged.says(cost.format(4720001, 1333576, 97), True))
+        self.assertNotEqual(unchanged.says('50, more than the budget of 40 (ms)', True), unchanged.says('51, more than the budget of 40 (ms)', True))
+        self.assertNotEqual(unchanged.says('an offset 0.5 s', True), unchanged.says('an offset 0.7 s', True))
+        self.assertNotEqual(unchanged.says('20 bytes are missing', True), unchanged.says('21 bytes are missing', True))
 
     def test_an_input_nobody_ran_before(self):
-        self.assertIn('NOT COMPARED', ''.join(self.compared([('H1', 'play/length/x', '5 short')], 'b')[0]))
-        self.assertEqual([], self.compared([], 'b')[0])
+        findings, _, _ = unchanged.compare(self.kept(self.ROW), {'another': self.row(failures=[])})
+        self.assertEqual(['NEW'], [change.kind for _, change in findings])
+
+    def test_the_last_digits_of_a_measured_number_depend_on_the_processor(self):
+        self.assertEqual(unchanged.says('by -2.9229572049527546 dB', True), unchanged.says('by -2.9229572244573623 dB', True))
+        self.assertNotEqual(unchanged.says('by -2.92295 dB', True), unchanged.says('by -2.92296 dB', True))
+
+    def test_the_committed_ones_against_themselves(self):
+        before = unchanged.read(fuzz.EXPECTED)
+        rows = {text: {'steps': one['counts'][0], 'rules': one['counts'][1], 'looked': one['counts'][2], 'skips': one['skips'],
+                       'compared': one['compared'], 'ran': one['ran'], 'excused': one['excused'], 'facts': {'made': one['made']} if one['made'] else {}, 'failures': [
+                           {'bug': bug, 'signature': signature, 'message': message} for bug, signature, message in one['failures']]}
+                for text, one in before.items()}
+        self.assertGreater(len(rows), 2000)
+        self.assertEqual(([], [], []), unchanged.compare(before, rows))
 
 
 class JobsTest(unittest.TestCase):

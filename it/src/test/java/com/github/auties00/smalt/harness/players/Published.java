@@ -66,6 +66,13 @@ final class Published implements PackageOutput {
 
     private final Map<String, Body> files = new ConcurrentHashMap<>();
     private final Map<String, List<String>> versions = new ConcurrentHashMap<>();
+    /** Every name that was ever there, also of files that were deleted since. */
+    private final java.util.Set<String> names = ConcurrentHashMap.newKeySet();
+
+    /** {@return a presentation without files} */
+    static Published of() {
+        return new Published();
+    }
 
     /** Reads the files another packager wrote into a directory. */
     static Published of(Path directory) throws IOException {
@@ -86,6 +93,7 @@ final class Published implements PackageOutput {
     public MediaSink open(String name) {
         var body = new Body();
         if (!isManifest(name)) {
+            names.add(name);
             files.put(name, body);
         }
         return new MediaSink() {
@@ -145,6 +153,11 @@ final class Published implements PackageOutput {
     /** {@return a file, or {@code null} when there is none} */
     Body file(String name) {
         return files.get(name);
+    }
+
+    /** {@return whether a segment was ever there, if only for a while} */
+    boolean wasThere(String name) {
+        return names.contains(name) || files.containsKey(name);
     }
 
     /** {@return the text of a file} */

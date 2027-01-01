@@ -19,6 +19,7 @@ import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.Json;
 import com.github.auties00.smalt.testkit.harness.Reading;
+import com.github.auties00.smalt.testkit.harness.PlainSound;
 import com.github.auties00.smalt.testkit.harness.Recipe;
 import com.github.auties00.smalt.testkit.harness.Samples;
 import com.github.auties00.smalt.testkit.harness.Unusual;
@@ -42,6 +43,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -63,8 +65,8 @@ class DescribeReaderTest {
                 describe(Corpus.file(recipe), run));
     }
 
-    /** A file, and whether its table lists its key frames. */
-    private record Keys(Recipe recipe, boolean listed) {
+    /** A file, and the key frames it says it has, by their places. */
+    private record Keys(Recipe recipe, List<Integer> listed) {
     }
 
     /**
@@ -76,22 +78,32 @@ class DescribeReaderTest {
     Stream<DynamicTest> keys() throws Exception {
         var cases = new ArrayList<Case<Keys>>();
         for (var container : List.of("mp4", "mov")) {
+            // 20 frames, the 1st, 6th, 11th and 16th of them key frames
             var plain = Recipe.ffmpeg(container, "-f", "lavfi", "-i", "testsrc=s=64x64:r=25:d=0.8", "-c:v", "libx264",
-                    "-g", "10", "-bf", "2", "-sc_threshold", "0", "-pix_fmt", "yuv420p");
-            cases.add(new Case<>(container + "/h264", "key-frames-listed", new Keys(plain, true)));
-            cases.add(new Case<>(container + "/h264", "no-key-frame-listed", new Keys(Recipe.java("no key frame in the table",
-                    container, List.of(plain), (inputs, output) -> {
-                        var data = Files.readAllBytes(inputs.getFirst());
-                        var table = new String(data, StandardCharsets.ISO_8859_1).indexOf("stss");
-                        var buffer = ByteBuffer.wrap(data);
-                        if (buffer.getInt(table - 4) != 24 || buffer.getInt(table + 8) != 2) {
-                            throw new IOException("ffmpeg listed " + buffer.getInt(table + 8) + " key frames, not 2");
-                        }
-                        // the place of the two entries becomes a free box
-                        buffer.putInt(table - 4, 16).putInt(table + 8, 0).putInt(table + 12, 8).putInt(table + 16,
-                                0x66726565);
-                        Files.write(output, data);
-                    }), false)));
+                    "-g", "5", "-bf", "0", "-sc_threshold", "0", "-pix_fmt", "yuv420p");
+            cases.add(new Case<>(container + "/h264", "key-frames-listed", new Keys(plain, List.of(0, 5, 10, 15))));
+            // a list is what the file says, however short: ISO/IEC 14496-12 section 8.6.2
+            for (var left : List.of(0, 1, 2)) {
+                cases.add(new Case<>(container + "/h264", left == 0 ? "no-key-frame-listed" : left == 1 ? "one-key-frame-listed"
+                        : "two-key-frames-listed", new Keys(Recipe.java(left + " key frames in the table", container, List.of(plain),
+                        (inputs, output) -> Files.write(output, listed(Files.readAllBytes(inputs.getFirst()), left))),
+                        List.of(0, 5).subList(0, left))));
+            }
+        }
+        // fragments say it in flags: of the first sample in trun, of the samples of the fragment in tfhd, of those of the track in
+        // trex (section 8.8); ffmpeg writes the first kind alone
+        var groups = fragmented("5");
+        cases.add(new Case<>("fragmented-mp4/h264", "key-frames-listed", new Keys(groups, List.of(0, 5, 10, 15))));
+        var every = fragmented("1");
+        for (var where : List.of("trun", "tfhd", "trex")) {
+            for (var lost : new boolean[]{false, true}) {
+                // a key frame in every fragment, or in the first one alone; the flags of a track are those of all
+                var left = !lost ? 20 : where.equals("trex") ? 0 : 1;
+                cases.add(new Case<>("fragmented-mp4/h264", "flags-in-" + where + (lost ? "-of-" + (left == 0 ? "none" : "the-first") : ""),
+                        new Keys(Recipe.java("the flags of the samples in " + where + ", " + left + " key frames", "mp4", List.of(every),
+                                (inputs, output) -> Files.write(output, flagged(Files.readAllBytes(inputs.getFirst()), where, lost))),
+                                IntStream.range(0, left).boxed().toList())));
+            }
         }
         return Check.of(DescribeReaderTest.class).cases("keys", cases, (keys, run) -> {
             var file = Corpus.file(keys.recipe);
@@ -104,14 +116,107 @@ class DescribeReaderTest {
                     }
                 }
             }
-            var theirs = Reading.of(run, file).packets(0).stream().filter(Reading.Packet::key).map(Reading.Packet::pts)
-                    .toList();
-            run.expect("more", ours.stream().allMatch(time -> theirs.stream().anyMatch(other -> Math.abs(other - time)
-                    < 1e-5)), "Smalt calls " + ours.size() + " frames key frames, ffprobe " + theirs.size());
-            // where the table lists none ffprobe still finds those that the frames themselves say to be one
-            run.expect("fewer", !keys.listed || ours.size() == theirs.size(), "Smalt calls "
-                    + ours.size() + " frames key frames, ffprobe " + theirs.size());
+            var packets = Reading.of(run, file).packets(0);
+            var times = packets.stream().map(Reading.Packet::pts).sorted().toList();
+            var theirs = packets.stream().filter(Reading.Packet::key).map(Reading.Packet::pts).toList();
+            // the file says which ones they are; ffprobe adds those that the frames themselves say to be one
+            var stated = keys.listed.stream().map(times::get).toList();
+            run.expect("judge", theirs.containsAll(stated), "ffprobe calls " + theirs + " key frames, the file " + stated);
+            run.expect("more", ours.stream().allMatch(time -> stated.stream().anyMatch(other -> Math.abs(other - time) < 1e-5)),
+                    "Smalt calls " + ours.size() + " of " + times.size() + " frames key frames, the file " + stated.size());
+            run.expect("fewer", stated.stream().allMatch(time -> ours.stream().anyMatch(other -> Math.abs(other - time) < 1e-5)),
+                    "Smalt calls " + ours.size() + " of " + times.size() + " frames key frames, the file " + stated.size());
         });
+    }
+
+    private static Recipe fragmented(String group) {
+        return Recipe.ffmpeg("mp4", "-f", "lavfi", "-i", "testsrc=s=64x64:r=25:d=0.8", "-c:v", "libx264", "-g", group, "-bf", "0",
+                "-sc_threshold", "0", "-pix_fmt", "yuv420p", "-movflags",
+                "+frag_keyframe+empty_moov+default_base_moof");
+    }
+
+    /** Leaves so many key frames in the table stss of a file with four; the place of the others becomes a free box. */
+    private static byte[] listed(byte[] data, int left) throws IOException {
+        var table = new String(data, StandardCharsets.ISO_8859_1).indexOf("stss");
+        var buffer = ByteBuffer.wrap(data);
+        if (buffer.getInt(table - 4) != 32 || buffer.getInt(table + 8) != 4) {
+            throw new IOException("ffmpeg listed " + buffer.getInt(table + 8) + " key frames, not 4");
+        }
+        buffer.putInt(table - 4, 16 + 4 * left).putInt(table + 8, left).putInt(table + 12 + 4 * left, 16 - 4 * left)
+                .putInt(table + 16 + 4 * left, 0x66726565);
+        return data;
+    }
+
+    /** The flags of a sample that depends on no other, and of one that does and is no sync sample (ISO/IEC 14496-12 section 8.8.3.1). */
+    private static final int KEY = 0x0200_0000;
+    private static final int NO_KEY = 0x0101_0000;
+
+    /**
+     * Moves the flags of the samples in the fragments of a file with one track and a key frame in each.
+     *
+     * @param where the box that has them: trun, tfhd or trex
+     * @param lost whether only the first fragment keeps its key frame, or none where the track has the flags
+     */
+    private static byte[] flagged(byte[] data, String where, boolean lost) throws IOException {
+        var out = new ByteArrayOutputStream();
+        var fragments = 0;
+        for (var at = 0; at + 8 <= data.length; ) {
+            var size = ByteBuffer.wrap(data).getInt(at);
+            var type = new String(data, at + 4, 4, StandardCharsets.ISO_8859_1);
+            var box = Arrays.copyOfRange(data, at, at + size);
+            at += size;
+            if (type.equals("moof")) {
+                var flags = lost && fragments++ > 0 ? NO_KEY : KEY;
+                var run = new String(box, StandardCharsets.ISO_8859_1).indexOf("trun");
+                var runs = ByteBuffer.wrap(box).getInt(run + 4) & 0xFFFFFF;
+                if ((runs & 0x405) != 5 || ByteBuffer.wrap(box).getInt(run + 8) != 1) {
+                    throw new IOException("ffmpeg wrote another trun");
+                }
+                if (where.equals("trun")) {
+                    ByteBuffer.wrap(box).putInt(run + 16, flags);
+                } else {
+                    box = without(box, "trun", run + 16, 4);
+                    var header = new String(box, StandardCharsets.ISO_8859_1).indexOf("tfhd");
+                    var said = ByteBuffer.wrap(box).getInt(header + 4) & 0xFFFFFF;
+                    if ((said & 0x20) == 0) {
+                        throw new IOException("ffmpeg wrote no flags into tfhd");
+                    }
+                    // behind the identifier of the track, each only if it is there
+                    var place = header + 12 + ((said & 1) != 0 ? 8 : 0) + ((said & 2) != 0 ? 4 : 0) + ((said & 8) != 0 ? 4 : 0)
+                            + ((said & 0x10) != 0 ? 4 : 0);
+                    if (where.equals("tfhd")) {
+                        ByteBuffer.wrap(box).putInt(place, flags);
+                    } else {
+                        box = without(box, "tfhd", place, 0x20);
+                    }
+                }
+            }
+            // the index at the end counts bytes that are others now
+            if (!type.equals("mfra")) {
+                out.write(box);
+            }
+        }
+        var changed = out.toByteArray();
+        if (where.equals("trex")) {
+            ByteBuffer.wrap(changed).putInt(new String(changed, StandardCharsets.ISO_8859_1).indexOf("trex") + 24, lost ? NO_KEY : KEY);
+        }
+        return changed;
+    }
+
+    /** Takes a field of four bytes out of a box of a movie fragment, with its flag, and moves the samples up. */
+    private static byte[] without(byte[] moof, String type, int place, int flag) {
+        var buffer = ByteBuffer.wrap(moof);
+        var text = new String(moof, StandardCharsets.ISO_8859_1);
+        for (var name : List.of("moof", "traf", type)) {
+            var start = text.indexOf(name) - 4;
+            buffer.putInt(start, buffer.getInt(start) - 4);
+        }
+        buffer.putInt(text.indexOf(type) + 4, buffer.getInt(text.indexOf(type) + 4) & ~flag);
+        var offset = text.indexOf("trun") + 12;
+        buffer.putInt(offset, buffer.getInt(offset) - 4);
+        var left = new byte[moof.length - 4];
+        buffer.get(0, left, 0, place).get(place + 4, left, place, left.length - place);
+        return left;
     }
 
     /**
@@ -129,28 +234,42 @@ class DescribeReaderTest {
         }
         return Check.of(DescribeReaderTest.class).cases("cut", cases, (recipe, run) -> {
             var whole = Files.readAllBytes(Corpus.file(recipe));
-            var packets = new ArrayList<byte[]>();
+            var packets = new ArrayList<Cut>();
             var broken = packets(MediaSource.of(whole), packets);
-            var start = whole.length - packets.stream().mapToInt(packet -> packet.length).sum();
+            var start = whole.length - packets.stream().mapToInt(packet -> packet.data.length).sum();
             // ffprobe says what the packets of the whole file are, and the data chunk is at the end of it
-            var hashes = Reading.of(run, Corpus.file(recipe)).packets(0).stream().map(Reading.Packet::hash).toList();
-            run.expect("whole", broken == null && packets.size() >= 10 && hashes.equals(packets.stream().map(TrackRules::md5)
+            var judged = Reading.of(run, Corpus.file(recipe)).packets(0);
+            var hashes = judged.stream().map(Reading.Packet::hash).toList();
+            run.expect("whole", broken == null && packets.size() >= 10 && hashes.equals(packets.stream().map(packet -> TrackRules.md5(packet.data))
                     .toList()), "the whole file gives " + packets.size() + " packets, then " + broken + ", ffprobe reads "
                     + hashes.size() + ", others");
+            // ffmpeg leaves the priming in, so its times begin elsewhere: each packet begins as far behind the first
+            var late = IntStream.range(0, Math.min(judged.size(), packets.size())).filter(index -> Math.abs(packets.get(index).seconds
+                    - packets.getFirst().seconds - judged.get(index).pts() + judged.getFirst().pts()) > 1e-4).boxed().toList();
+            run.expect("whole.times", late.isEmpty(), "other times than in ffprobe: packets " + late);
+            // and the first itself begins where the file does, or its priming before that
+            var off = packets.getFirst().seconds - judged.getFirst().pts();
+            var primed = PlainSound.primed(Corpus.file(recipe)) / 48_000.0;
+            run.expect("whole.start", Math.abs(off) <= 1e-4 || Math.abs(off + primed) <= 1e-4, "the first packet is " + off
+                    + " s off ffprobe's, the priming is " + primed + " s");
             for (var percent : new int[]{30, 60, 90}) {
                 var cut = Arrays.copyOf(whole, start + (whole.length - start) * percent / 100);
                 var there = 0;
-                for (var end = start; there < packets.size() && (end += packets.get(there).length) <= cut.length; ) {
+                for (var end = start; there < packets.size() && (end += packets.get(there).data.length) <= cut.length; ) {
                     there++;
                 }
                 for (var way : List.of("file", "stream")) {
-                    var found = new ArrayList<byte[]>();
+                    var found = new ArrayList<Cut>();
                     var end = packets(way.equals("file") ? MediaSource.of(cut)
                             : MediaSource.of(new ByteArrayInputStream(cut), -1), found);
                     var right = 0;
-                    while (right < Math.min(there, found.size()) && Arrays.equals(found.get(right), packets.get(right))) {
+                    while (right < Math.min(there, found.size()) && Arrays.equals(found.get(right).data, packets.get(right).data)) {
                         right++;
                     }
+                    var moved = IntStream.range(0, Math.min(there, found.size())).filter(index -> found.get(index).seconds
+                            != packets.get(index).seconds || found.get(index).lasts != packets.get(index).lasts).boxed().toList();
+                    run.expect(way + ".times", moved.isEmpty(), "cut to " + percent + "% these packets have another time or length"
+                            + " than in the whole file: " + moved);
                     // nothing behind them: what is there of the next packet is none
                     run.expect(way, right == there && found.size() == there, "cut to " + percent + "% it gives " + found.size()
                             + " packets of the " + there + " that are there, " + right + " of them right, then " + end);
@@ -159,11 +278,17 @@ class DescribeReaderTest {
         });
     }
 
+    /** A packet with its time and how long it lasts, in seconds. */
+    private record Cut(byte[] data, double seconds, double lasts) {
+    }
+
     /** Reads the packets of a source, and returns what ended it early, or {@code null}. */
-    private static String packets(MediaSource source, List<byte[]> packets) throws IOException, InterruptedException {
+    private static String packets(MediaSource source, List<Cut> packets) throws IOException, InterruptedException {
         try (source; var demuxer = Containers.openDemuxer(source)) {
             for (var packet = demuxer.read(); packet != null; packet = demuxer.read()) {
-                packets.add(packet.data());
+                var base = demuxer.tracks().getFirst().timeBase();
+                packets.add(new Cut(packet.data(), packet.pts() * (double) base.numerator() / base.denominator(),
+                        packet.duration() * (double) base.numerator() / base.denominator()));
             }
             return null;
         } catch (MediaException exception) {

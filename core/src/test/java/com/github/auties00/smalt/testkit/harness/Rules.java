@@ -57,6 +57,12 @@ public final class Rules {
                 .distinct().toList();
     }
 
+    /** {@return the rules of a run that do not hold for a legitimate difference, each with its id behind a tab} */
+    public static List<String> excused(CaseRun run) {
+        return Json.list(run.result(), "details", "broken").stream().filter(entry -> Json.at(entry, "difference") instanceof String)
+                .map(entry -> Json.at(entry, "rule") + "\t" + Json.at(entry, "difference")).toList();
+    }
+
     /** {@return the outside tools that answered in a run} */
     public static List<String> judges(CaseRun run) {
         return Json.list(run.result(), "details", "judges").stream().map(String::valueOf).toList();
@@ -84,6 +90,11 @@ public final class Rules {
     /** {@return the rules of a run that compared something, each with the outside tools that had answered by then} */
     public static Map<String, Set<String>> compared(CaseRun run) {
         return run.stated();
+    }
+
+    /** {@return how often a run stated each of those rules} */
+    public static Map<String, Integer> times(CaseRun run) {
+        return run.times();
     }
 
     /** {@return the reason of an input that ended without a judgment} */

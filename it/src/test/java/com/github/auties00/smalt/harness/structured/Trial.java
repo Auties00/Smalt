@@ -15,6 +15,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.SplittableRandom;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -45,6 +46,7 @@ final class Trial {
     }
 
     private final boolean asks;
+    private final int description;
     private final List<Failure> failures = new ArrayList<>();
     private final Set<String> judges = new TreeSet<>();
     private final Set<String> differences = new TreeSet<>();
@@ -55,6 +57,8 @@ final class Trial {
     private final Map<String, Integer> checks = new TreeMap<>();
     private final Set<String> leftOut = new TreeSet<>();
     private final Set<String> compared = new TreeSet<>();
+    private final Map<String, Integer> ran = new TreeMap<>();
+    private final Map<String, Integer> excused = new TreeMap<>();
     private final Map<String, Object> facts = new TreeMap<>();
     private int rules;
     private int looked;
@@ -64,9 +68,11 @@ final class Trial {
      * Starts a run.
      *
      * @param asks whether outside tools are asked
+     * @param description the text of the input, which chooses where its files are sought
      */
-    Trial(boolean asks) {
+    Trial(boolean asks, String description) {
         this.asks = asks;
+        this.description = description.hashCode();
     }
 
     boolean asks() {
@@ -136,8 +142,11 @@ final class Trial {
         });
         Rules.compared(run).forEach((rule, tools) -> compared.add(String.join("\t", name, format, rule.replaceAll(
                 "\\d+", "#"), String.join("+", tools))));
+        Rules.times(run).forEach((rule, times) -> ran.merge(String.join("\t", name, format, rule.replaceAll("\\d+", "#")), times,
+                Integer::sum));
         judges.addAll(Rules.judges(run));
         differences.addAll(Rules.differences(run));
+        Rules.excused(run).forEach(rule -> excused.merge(String.join("\t", name, format, rule.replaceAll("\\d+(?=.*\t)", "#")), 1, Integer::sum));
         rules += Rules.stated(run);
         looked += Rules.looked(run);
         return ended;
@@ -152,7 +161,8 @@ final class Trial {
             InterruptedException {
         var found = new ArrayList<Throwable>();
         step(name, format, run -> {
-            var ended = Fuzz.all(target, found);
+            // the same places in whatever file Smalt writes for this input
+            var ended = Fuzz.all(target, found, new SplittableRandom(31L * description + (name + "/" + format).hashCode()).nextLong());
             if (!accepted) {
                 run.reached("accepted");
                 return;
@@ -163,6 +173,7 @@ final class Trial {
             run.checks().forEach((check, times) -> {
                 compared.add(String.join("\t", name, format, "check " + check, ""));
                 checks.merge(name + ": " + check, times, Integer::sum);
+                ran.merge(String.join("\t", name, format, "check " + check), times, Integer::sum);
                 looked += times;
             });
             if (accepted) {
@@ -196,6 +207,11 @@ final class Trial {
      */
     Set<String> compared() {
         return compared;
+    }
+
+    /** {@return how often each rule and check of {@link #compared} ran, by the step, the format and its name} */
+    Map<String, Integer> ran() {
+        return ran;
     }
 
     /**
@@ -236,11 +252,18 @@ final class Trial {
         facts.put(name, value);
     }
 
-    /** Notes which file another program made for the input: it differs between builds of that program, and numbers with it. */
-    void made(java.nio.file.Path file) throws java.io.IOException {
+    /**
+     * Notes what other programs made for the input, before Smalt wrote anything of it: it differs between builds of such a
+     * program, and the numbers in a message with it. A file that Smalt wrote has no place here, since a change of its writer
+     * would then look like another build.
+     */
+    void made(List<java.nio.file.Path> files) throws java.io.IOException {
         try {
-            fact("made", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(
-                    java.nio.file.Files.readAllBytes(file)), 0, 6));
+            var digest = java.security.MessageDigest.getInstance("SHA-256");
+            for (var file : files) {
+                digest.update(java.nio.file.Files.readAllBytes(file));
+            }
+            fact("made", java.util.HexFormat.of().formatHex(digest.digest(), 0, 6));
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new AssertionError(impossible);
         }
@@ -353,6 +376,11 @@ final class Trial {
 
     Set<String> differences() {
         return differences;
+    }
+
+    /** {@return how often each rule did not hold for a legitimate difference, by the step, the format, its name and the difference} */
+    Map<String, Integer> excused() {
+        return excused;
     }
 
     /** {@return the reasons for which steps did not run} */
