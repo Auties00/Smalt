@@ -1,0 +1,13 @@
+structured media
+container WEBM
+repeat 200
+t1.codec OPUS
+t1.rate 48000
+t1.samples 44100
+op1.kind cost
+# H129 start/start.sound-written/webm/opus/long
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H20 cost/first.bytes/webm/opus/long
+# 2098331, more than the budget of 1215121 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 112 % of the file)
+# H164 cost/repeat.bytes/webm/opus/long
+# 1310794, more than the budget of 1215121 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 70 % of the file)

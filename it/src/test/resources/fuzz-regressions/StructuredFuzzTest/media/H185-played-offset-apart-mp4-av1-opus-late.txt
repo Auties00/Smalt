@@ -1,0 +1,15 @@
+structured media
+container MP4
+t1.codec AV1
+t1.pictures 25
+t1.base 1000000
+t1.start 500000
+t2.codec OPUS
+t2.rate 48000
+t2.samples 65536
+t2.base 1000000
+t2.start 500000
+op1.kind transcode
+op1.amount 2
+# H185 played-offset/apart/mp4/av1+opus/late
+# the sound was 0 us after the pictures and is -500000: -500000 us later, the pictures begin where they did

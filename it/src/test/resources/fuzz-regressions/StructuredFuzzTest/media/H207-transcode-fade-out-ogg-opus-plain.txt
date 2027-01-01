@@ -1,0 +1,8 @@
+structured media
+container OGG
+t1.codec OPUS
+t1.rate 48000
+op1.kind transcode
+op1.with 15
+# H207 transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/ogg/opus/plain
+# java.lang.IllegalArgumentException: a fade-out at the end of the output needs a known duration: the input declares none, so give the fade a start or the transcode a range

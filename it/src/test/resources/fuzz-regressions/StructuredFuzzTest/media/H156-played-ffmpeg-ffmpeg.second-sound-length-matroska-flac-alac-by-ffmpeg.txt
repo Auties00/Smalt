@@ -1,0 +1,14 @@
+structured media
+writer ffmpeg
+t1.codec FLAC
+t1.coder ffmpeg
+t1.samples 44100
+t2.codec ALAC
+t2.coder ffmpeg
+t2.rate 48000
+t2.samples 44100
+op1.kind transcode
+op1.amount 2
+op1.with 14
+# H156 played-ffmpeg/ffmpeg.second-sound-length/matroska/flac+alac/by-ffmpeg
+# ffmpeg plays 44064 samples, of the original 44100, which is the rounded length of the original

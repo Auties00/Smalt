@@ -1,0 +1,8 @@
+structured writer
+start.power 2^39
+start.add 103
+gap.power 2^41
+gap.add 58
+gap.place 2
+# H30 encode/decoding-times/none/h264/gap-31-bits+late
+# packet 4 is decoded at 549755813992 and shown at 549755813992, the one before decoded at 549755813993

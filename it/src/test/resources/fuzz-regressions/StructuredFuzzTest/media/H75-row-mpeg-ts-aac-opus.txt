@@ -1,0 +1,28 @@
+structured media
+container MPEG_TS
+tags full
+open stream
+t1.codec AAC
+t1.rate 44100
+t1.samples 132300
+t2.codec OPUS
+t2.rate 48000
+t2.samples 132300
+op1.kind seek
+op2.kind ways
+op2.with 0
+op3.kind edit
+op4.kind remux
+op4.with 0
+op4.amount 1
+op5.kind transcode
+op5.amount 2
+op5.with 14
+# H75 start/start.second-sound-written/mpeg-ts/aac+opus/plain
+# the second sound was given 0 us after the sound, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# 4 seek-sound/sized.chain/mpeg-ts/aac+opus/plain
+# 4 of 5: seek to 1014075 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 56212; a stream is read once, so it cannot seek back to released bytes; seek to 1690034 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 56212; a stream is read once, so it cannot seek back to released bytes; seek to 2365992 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 56212; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/refusal/mpeg-ts/aac+opus/plain
+# 5 of 5: seek to 1014075 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 56212; a stream is read once, so it cannot seek back to released bytes; seek to 1690034 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 56212; a stream is read once, so it cannot seek back to released bytes; seek to 2365992 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 56212; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.back/mpeg-ts/aac+opus/plain
+# 1 of 1: seek to 1690034 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 118064; a stream is read once, so it cannot seek back to released bytes

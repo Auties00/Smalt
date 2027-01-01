@@ -1,0 +1,17 @@
+structured media
+tags title
+t1.codec AC3
+t1.rate 32000
+t1.channels 1
+t1.samples 100
+op1.kind play
+op2.kind remux
+op2.with 3
+op3.kind play
+op4.kind edit
+# H187 remux-to-fragmented-mp4/sound-length/matroska/ac3/short
+# the copy plays 0 samples, the original 1536 of 100 coded, its track states 0, which is where its last packet begins
+# H187 play-copy/plain.length/fragmented-mp4/ac3/rounded+short
+# Smalt plays 0 samples, ffmpeg 1536, coded were 100: -1536, which is where its last packet begins
+# without [input:no-judge] the length that the file states is not read: the sound is only held to ffmpeg
+# without [input:no-judge] ffprobe finds no duration of the file

@@ -1,0 +1,10 @@
+structured damage
+stream usac/frequency-domain
+change lost
+place 130
+# H17 lost/recovered.alike/usac/frequency-domain/plain
+# 1 of 1: lost 73: an RMS difference of 8.76e-03 from an outside decoder after the same fault, 1.53e-05 allowed
+# H17 lost/recovered.close/usac/frequency-domain/plain
+# 2 of 2: lost 73: an RMS error of 8.76e-03 after the pre-roll, 1.53e-05 allowed; concealed 73: an RMS error of 8.76e-03 after the pre-roll, 1.53e-05 allowed
+# H17 lost/recovered.close.all/usac/frequency-domain/plain
+# 2 of 2: lost: an RMS error of 8.76e-03 over all places, 1.53e-05 allowed; concealed: an RMS error of 8.76e-03 over all places, 1.53e-05 allowed

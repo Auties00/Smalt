@@ -1,0 +1,6 @@
+structured writer
+kind write
+container MPEG_TS
+gap.power 2^53
+# H26 write-video/bounded/mpeg-ts/h264/gap-31-bits
+# after 10 packets: java.lang.OutOfMemoryError: Java heap space

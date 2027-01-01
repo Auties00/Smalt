@@ -1,0 +1,5 @@
+structured damage
+stream eac3/defaults
+change short
+# H12 short/reported/eac3/defaults/plain
+# 1 of 1: packet 1 gives 0 other samples and no failure, ffmpeg says [eac3] incomplete frame

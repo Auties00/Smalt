@@ -4,6 +4,7 @@ import com.github.auties00.smalt.audio.AudioBuffer;
 import com.github.auties00.smalt.audio.AudioEncoderOptions;
 import com.github.auties00.smalt.audio.AudioEncoders;
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.audio.Speaker;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -132,10 +133,12 @@ public final class Streams {
         var planes = new float[layout.channels()][frames];
         var scale = bits == 0 ? 0 : 1 << (bits - 1);
         for (var channel = 0; channel < planes.length; channel++) {
-            var frequency = 180.0 + 97 * channel;
+            // a coder keeps only the deep tones of the channel that is for them
+            var deep = layout.speakers().get(channel) == Speaker.LOW_FREQUENCY;
+            var frequency = deep ? 60 : 180.0 + 97 * channel;
             for (var index = 0; index < frames; index++) {
                 var time = (double) index / sampleRate;
-                var value = 0.45 * Math.sin(2 * Math.PI * (frequency + 60 * time) * time) + 0.05 * random.nextGaussian();
+                var value = 0.45 * Math.sin(2 * Math.PI * (frequency + (deep ? 0 : 60 * time)) * time) + 0.05 * random.nextGaussian();
                 value = Math.clamp(value, -1, 1);
                 if (scale != 0) {
                     value = Math.clamp(Math.round(value * scale), -scale, scale - 1) / (double) scale;

@@ -1,0 +1,7 @@
+structured damage
+stream hevc/temporal-layers
+change swapped
+# H2 swapped/intact/hevc/temporal-layers/plain
+# 1 of 1: swapped 1 .!!!.....................................
+# H2 swapped/times/hevc/temporal-layers/plain
+# 1 of 1: swapped 1: frames only Smalt shows [1, 2, 3], only ffmpeg [], all wrong and unmarked

@@ -1,0 +1,4 @@
+structured media
+container WEBM
+t1.codec VORBIS
+t1.coder ffmpeg

@@ -1,0 +1,53 @@
+structured media
+container MATROSKA
+open stream
+t1.codec OPUS
+t1.rate 48000
+t1.samples 132300
+t2.base 1000000
+t2.start 500000
+t2.codec VP9
+t2.pictures 50
+op1.kind seek
+op2.kind play
+op3.kind ways
+op3.with 2
+op4.kind remux
+op4.with 4
+op5.kind play
+# H129 start/start.written/matroska/opus+vp9/late
+# the sound was given -500000 us after the pictures, ffprobe finds it at -493500, 6500 us later, the delay of Opus of the later one
+# 4 seek-sound/sized.back/matroska/opus+vp9/late
+# 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 86319, which a source read once no longer holds
+# 4 seek-sound/one-way.back/matroska/opus+vp9/late
+# 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 86319, which a source read once no longer holds
+# H181 seek-ffmpeg/seek.sound/matroska/opus+vp9/late
+# a seek to 860000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/matroska/opus+vp9/late
+# a seek to 860000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/matroska/opus+vp9/late
+# a seek to 1820000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/matroska/opus+vp9/late
+# a seek to 1820000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/matroska/opus+vp9/late
+# a seek to 860000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/matroska/opus+vp9/late
+# a seek to 860000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/matroska/opus+vp9/late
+# a seek to 1820000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/matroska/opus+vp9/late
+# a seek to 1820000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# 4 seek-pictures/sized.forward/matroska/opus+vp9/late
+# 1 of 5: seek to 540001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 5445, which a source read once no longer holds
+# 4 seek-pictures/sized.chain/matroska/opus+vp9/late
+# 2 of 5: seek to 1020001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 13711, which a source read once no longer holds; seek to 1980001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 49834, which a source read once no longer holds
+# 4 seek-pictures/sized.back/matroska/opus+vp9/late
+# 1 of 1: seek to 1500001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 86319, which a source read once no longer holds
+# 4 seek-pictures/one-way.forward/matroska/opus+vp9/late
+# 1 of 5: seek to 540001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 5445, which a source read once no longer holds
+# 4 seek-pictures/one-way.chain/matroska/opus+vp9/late
+# 2 of 5: seek to 1020001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 13711, which a source read once no longer holds; seek to 1980001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 49834, which a source read once no longer holds
+# 4 seek-pictures/one-way.back/matroska/opus+vp9/late
+# 1 of 1: seek to 1500001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 86319, which a source read once no longer holds
+# H129 remux-to-webm/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/matroska/opus+vp9/late
+# java.lang.AssertionError: the first picture was 0.493 s after the first sound and is 0.486 s after it in the remuxed file

@@ -1,0 +1,9 @@
+structured damage
+stream h264/intra-refresh
+place 100
+# H139 late/recovered.unmarked/h264/intra-refresh/plain
+# 1 of 1: start at 16 ------------------------XXXXXXXXXddddddd. (RECOVERY at 24) exact but marked frames [33, 34, 35, 36, 37, 38, 39]
+# H139 late/times/h264/intra-refresh/plain
+# 1 of 1: start at 16: frames only Smalt shows [24, 25, 26, 27, 28, 29, 30, 31, 32], only ffmpeg []
+# H139 late/keyframe/h264/intra-refresh/plain
+# 1 of 1: start at 16: still asks for a key frame at frames [33, 34, 35, 36, 37, 38, 39]

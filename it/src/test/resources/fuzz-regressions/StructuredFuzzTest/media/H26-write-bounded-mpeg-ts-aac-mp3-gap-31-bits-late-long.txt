@@ -1,0 +1,27 @@
+structured media
+container MPEG_TS
+repeat 5
+damage.kind cut
+damage.place 119
+t1.coder ffmpeg
+t1.rate 16000
+t1.channels 1
+t1.samples 2048
+t1.base 90000
+t1.start 8589934593
+t1.gap 9007199254740991
+t1.place 9
+t2.codec MP3
+t2.rate 48000
+t2.samples 1
+op1.kind transcode
+op1.place 98
+op1.with 9
+op2.kind read
+op3.kind read
+op4.kind seek
+op5.kind read
+# H26 write/bounded/mpeg-ts/aac+mp3/gap-31-bits+late+long
+# after 20 packets: java.lang.OutOfMemoryError: Java heap space
+# H26 write/empty-file/mpeg-ts/aac+mp3/gap-31-bits+late+long
+# nothing is written

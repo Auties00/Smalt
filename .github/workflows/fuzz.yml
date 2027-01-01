@@ -1,0 +1,246 @@
+# Every commit pushed to master: every fuzz target for 30 minutes of new inputs, the replay of its corpus not counted
+# (tools/fuzz/README.md, The run of every commit). The run is always the same one, whatever the commit changed.
+#
+# Runs do not cancel each other: one runs at a time and up to 100 wait, in the order of the pushes, without holding a
+# machine (queue: max). So each run starts from the corpus the one before it left. That is for the machines and not for the
+# corpus: of two runs at the same time both corpora stay, and the next run takes both (pipeline.py fetch).
+#
+# It never runs for a pull request: a fork cannot start it, and nothing it reads or writes comes from one. A pull request
+# replays every seed and every saved finding in the tests of ci.yml. No job has a token that can write.
+name: Fuzzing
+
+on:
+  push:
+    branches: [master]
+  # A trial, or a run again by hand. Only master leaves a corpus behind.
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Seconds of new inputs for each target
+        default: '1800'
+      jobs:
+        description: Targets fuzzed at a time on each machine
+        default: '2'
+      select:
+        description: Targets, as fuzz.py takes them (empty for all; for a trial only)
+        default: ''
+
+concurrency:
+  group: fuzz-${{ github.ref }}
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  contents: read
+
+env:
+  JAVA_VERSION: '26'
+
+jobs:
+  plan:
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      # the corpus of the last run
+      actions: read
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - name: Test the scripts
+        run: python tools/fuzz/test_fuzz.py && python tools/fuzz/test_pipeline.py
+
+      - name: Fetch the corpus of the last run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/fuzz/pipeline.py fetch --out corpus
+
+      - name: Spread the targets over the machines
+        id: plan
+        env:
+          SECONDS_EACH: ${{ inputs.seconds || '1800' }}
+          JOBS: ${{ inputs.jobs || '2' }}
+          SELECT: ${{ inputs.select }}
+        run: >
+          python tools/fuzz/pipeline.py plan --time "$SECONDS_EACH" --jobs "$JOBS" --select "$SELECT"
+          --times corpus/times.tsv --out plan.json
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-start
+          path: |
+            plan.json
+            corpus/
+          retention-days: 7
+          # a job that is started again replaces what it left
+          overwrite: true
+
+  fuzz:
+    name: fuzz (${{ matrix.shard.name }})
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      # a finding on one machine says nothing about the targets of the others
+      fail-fast: false
+      # what is left of the 20 jobs of the account is for the other tests
+      max-parallel: 10
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    permissions:
+      contents: read
+      # the hosted test data on GHCR (.github/actions/testdata)
+      packages: read
+      # the cache listing of .github/scripts/cache-policy.sh
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: ./.github/actions/maven-cache
+
+      # the structured targets build their files with these tools and ask them about the result
+      - uses: ./.github/actions/oracles
+        if: matrix.shard.structured
+
+      - uses: ./.github/actions/testdata
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fuzz-start
+          path: start
+
+      - name: Lay out the corpus
+        run: python tools/fuzz/pipeline.py unpack --corpus start/corpus --plan start/plan.json --shard "${{ matrix.shard.name }}"
+
+      - name: Fuzz
+        env:
+          SECONDS_EACH: ${{ inputs.seconds || '1800' }}
+          JOBS: ${{ inputs.jobs || '2' }}
+        run: >
+          python tools/fuzz/fuzz.py budget --online --select @target/fuzz/shard.txt --time "$SECONDS_EACH"
+          --jobs "$JOBS" --keep-going 20 --prune --usual start/corpus/times.tsv --report target/fuzz/report.tsv
+
+      - name: Name the findings on the page of the run
+        if: ${{ !cancelled() }}
+        run: if [ -d target/fuzz ]; then python tools/fuzz/fuzz.py summary target/fuzz; fi
+
+      - name: Gather the corpus, the measurements and the findings
+        if: always()
+        run: python tools/fuzz/pipeline.py collect --plan start/plan.json --shard "${{ matrix.shard.name }}" --out out
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fuzz-shard-${{ matrix.shard.name }}
+          path: out/
+          retention-days: 30
+          # a job that is started again replaces what it left
+          overwrite: true
+
+  # The descriptions that people once asked for, which no fuzzer has to find again: a new failure of one fails the run.
+  list:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      packages: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: ./.github/actions/maven-cache
+
+      - uses: ./.github/actions/oracles
+
+      - uses: ./.github/actions/testdata
+
+      - name: Run the list
+        run: |
+          python tools/fuzz/fuzz.py build --online --select it:StructuredFuzzTest
+          python tools/fuzz/fuzz.py batch tools/fuzz/structured-media.lst --known --saved --expect --jobs 4 --time 16800 --table table.md
+
+      # what the list compared, and by which tool; a cell that is no longer filled has failed the step before
+      - name: Show the table
+        if: ${{ always() && hashFiles('table.md') != '' }}
+        run: cat table.md >> "$GITHUB_STEP_SUMMARY"
+
+  # Runs even where a shard failed: its targets keep the corpus they had. The run is clean only if this job is.
+  finish:
+    needs: [plan, fuzz, list]
+    if: ${{ always() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: fuzz-start
+          path: start
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fuzz-shard-*
+          path: shards
+
+      - name: Merge the corpus
+        id: merge
+        run: |
+          mkdir -p shards
+          python tools/fuzz/pipeline.py merge --previous start/corpus --shards shards --plan start/plan.json --out corpus
+
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && steps.merge.outcome == 'success' }}
+        with:
+          # never written over: a job that is started again leaves a corpus of its own beside the first
+          name: fuzz-corpus-${{ github.run_attempt }}
+          path: corpus/
+          retention-days: 90
+
+      - name: Hold the run to its plan
+        if: ${{ !cancelled() }}
+        env:
+          LIST: ${{ needs.list.result }}
+        run: |
+          python tools/fuzz/pipeline.py verify --plan start/plan.json --shards shards
+          test "$LIST" = success

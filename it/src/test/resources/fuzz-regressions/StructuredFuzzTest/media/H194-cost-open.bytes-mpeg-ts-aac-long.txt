@@ -1,0 +1,10 @@
+structured media
+container MPEG_TS
+repeat 200
+t1.codec AAC
+t1.samples 44100
+op1.kind cost
+# H194 cost/open.bytes/mpeg-ts/aac/long
+# 9033728, more than the budget of 6571707 (the headers, the index and the first block, 157 % of the file)
+# H20 cost/first.bytes/mpeg-ts/aac/long
+# 5685248, more than the budget of 1684066 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 98 % of the file)

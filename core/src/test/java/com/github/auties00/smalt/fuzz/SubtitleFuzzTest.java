@@ -72,11 +72,11 @@ class SubtitleFuzzTest {
     void read(byte[] data) throws Exception {
         var run = Fuzz.start("read");
         var cues = run.value("read", () -> Subtitles.read(MediaSource.of(data),
-                SubtitleReaderOptions.builder().limits(Fuzz.LIMITS).build()));
+                SubtitleReaderOptions.builder().limits(Fuzz.FILE_LIMITS).build()));
         Throwing.ifPresent(cues, list -> Throwing.forEach(list.stream().limit(MAX_CUES), cue -> convert(run, cue)));
         // read in another markup, the track is converted with its header in view (ASS styles, WebVTT layout)
         run.step("read as ASS", () -> Subtitles.read(MediaSource.of(data), SubtitleReaderOptions.builder()
-                .limits(Fuzz.LIMITS).markup(SubtitleMarkup.ASS).build()));
+                .limits(Fuzz.FILE_LIMITS).markup(SubtitleMarkup.ASS).build()));
     }
 
     @FuzzTest
@@ -165,7 +165,7 @@ class SubtitleFuzzTest {
         var run = Fuzz.start("readBitmaps");
         var rendered = new int[1];
         Throwing.ifPresent(run.value("read", () -> Subtitles.readBitmaps(MediaSource.of(data), SubtitleReaderOptions.builder()
-                .limits(Fuzz.LIMITS).build())), cues -> render(run, cues, rendered));
+                .limits(Fuzz.FILE_LIMITS).build())), cues -> render(run, cues, rendered));
     }
 
     @FuzzTest

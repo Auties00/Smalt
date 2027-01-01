@@ -1,0 +1,10 @@
+structured media
+t1.codec EAC3
+t1.samples 9600
+op1.kind remux
+op1.with 3
+op2.kind play
+# H157 play-copy/plain.length/fragmented-mp4/eac3/rounded
+# Smalt plays 10752 samples, the file states 10761, ffmpeg 10752, coded were 9600: -9
+# H157 play-copy/plain.ffmpeg-shorter/fragmented-mp4/eac3/rounded
+# 9, more than the budget of 0 (ffmpeg plays 10752 samples, the file states 10761)

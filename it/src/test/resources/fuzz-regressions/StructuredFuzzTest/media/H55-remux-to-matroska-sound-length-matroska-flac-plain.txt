@@ -1,0 +1,7 @@
+structured media
+t1.codec FLAC
+t1.samples 44100
+op1.kind remux
+op1.with 4
+# H55 remux-to-matroska/sound-length/matroska/flac/plain
+# the copy plays 40969 samples, the original 44100, its track states 40969, which is where its last packet begins

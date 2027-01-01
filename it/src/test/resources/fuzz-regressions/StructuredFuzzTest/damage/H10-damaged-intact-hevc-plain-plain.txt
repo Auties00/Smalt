@@ -1,0 +1,8 @@
+structured damage
+stream hevc/plain
+change damaged
+place 60
+# H10 damaged/intact/hevc/plain/plain
+# 1 of 1: damaged 9 .........X!!............................. 1 failures
+# H14 damaged/threads/hevc/plain/plain
+# 1 of 1: damaged 9 .........X!!............................. 1 failures with one thread, .........X!!............................. 1 failures with four

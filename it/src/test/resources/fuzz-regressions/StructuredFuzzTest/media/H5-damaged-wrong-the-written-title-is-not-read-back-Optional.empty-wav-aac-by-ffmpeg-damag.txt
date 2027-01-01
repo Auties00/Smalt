@@ -1,0 +1,21 @@
+structured media
+container WAV
+writer ffmpeg
+open stream
+damage.kind cut
+damage.place 111
+t1.coder ffmpeg
+t1.samples 311
+op1.kind ways
+op1.with 1
+op2.kind package
+op2.amount 5
+op2.with 12
+op3.kind program
+op3.place 157
+op3.amount 9
+op5.kind package
+op5.amount 12
+op5.with 1
+# H5 damaged/wrong(the written title is not read back: Optional.empty)/wav/aac/by-ffmpeg+damaged-cut+short
+# java.lang.AssertionError: the written title is not read back: Optional.empty

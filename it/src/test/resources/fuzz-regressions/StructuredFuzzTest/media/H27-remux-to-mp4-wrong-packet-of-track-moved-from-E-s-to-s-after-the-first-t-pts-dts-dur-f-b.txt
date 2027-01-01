@@ -1,0 +1,15 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t2.codec HEVC
+t2.base 1000000
+t2.gap 9007199254740991
+op2.kind remux
+# H129 start/start.written/matroska/opus+hevc/gap-31-bits+reordered
+# the sound was given 0 us after the pictures, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H191 read/wrong(the seek to # starts track # too early, at t# pts=# dts=# dur=# flags=KEY size=# crc, not)/matroska/opus+hevc/gap-31-bits+reordered
+# java.lang.AssertionError: the seek to 4503599627590496 starts track 1 too early, at t1 pts=1296 dts=1296 dur=960 flags=KEY size=186 crc=22c0304c, not at t1 pts=22416 dts=22416 dur=282 flags=KEY size=232 crc=f1bc7384 side=[discard=0/678], the first in the file behind the packet with which another track passes that time
+# H191 read/wrong(the seek to # starts track # too early, at t# pts=# dts=# dur=# flags=KEY size=# crc, not)/matroska/opus+hevc/gap-31-bits+reordered
+# java.lang.AssertionError: the seek to 746160788 starts track 1 too early, at t1 pts=1296 dts=1296 dur=960 flags=KEY size=186 crc=22c0304c, not at t1 pts=22416 dts=22416 dur=282 flags=KEY size=232 crc=f1bc7384 side=[discard=0/678], the first in the file behind the packet with which another track passes that time
+# H27 remux-to-mp4/wrong(packet # of track # moved from #E# s to # s after the first: t# pts=# dts=? dur=# flags=-)/matroska/opus+hevc/gap-31-bits+reordered
+# java.lang.AssertionError: packet 1 of track 2 moved from 9.007199254821E9 s to 4294967.375 s after the first: t2 pts=9007199254821 dts=? dur=40 flags=- size=1882 crc=ab682f2c became t1 pts=4294967375 dts=4294967255 dur=40 flags=- size=1882 crc=ab682f2c

@@ -1,0 +1,98 @@
+{
+ "parts": [
+  {
+   "id": "list-extremes",
+   "runs": [
+    {
+     "check": "list"
+    },
+    {
+     "check": "replay"
+    },
+    {
+     "check": "siblings"
+    },
+    {
+     "check": "extremes"
+    }
+   ]
+  },
+  {
+   "id": "privacy-edits",
+   "runs": [
+    {
+     "check": "privacy"
+    },
+    {
+     "check": "edits"
+    }
+   ]
+  },
+  {
+   "id": "reader-ways",
+   "runs": [
+    {
+     "check": "reader"
+    },
+    {
+     "check": "ways"
+    }
+   ]
+  },
+  {
+   "id": "quality-cost",
+   "runs": [
+    {
+     "check": "quality"
+    },
+    {
+     "check": "cost"
+    }
+   ]
+  },
+  {
+   "id": "join-training",
+   "runs": [
+    {
+     "check": "join"
+    },
+    {
+     "check": "training"
+    }
+   ]
+  },
+  {
+   "id": "players-1",
+   "runs": [
+    {
+     "check": "players",
+     "shard": "1/2"
+    }
+   ]
+  },
+  {
+   "id": "players-2",
+   "runs": [
+    {
+     "check": "players",
+     "shard": "2/2"
+    }
+   ]
+  },
+  {
+   "id": "live-linux",
+   "os": "ubuntu-24.04",
+   "live": true
+  },
+  {
+   "id": "live-windows",
+   "os": "windows-latest",
+   "live": true
+  },
+  {
+   "id": "live-macos",
+   "os": "macos-latest",
+   "live": true
+  }
+ ]
+}

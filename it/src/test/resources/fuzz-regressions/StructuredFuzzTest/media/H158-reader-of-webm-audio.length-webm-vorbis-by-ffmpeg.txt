@@ -1,0 +1,19 @@
+structured media
+container WEBM
+writer ffmpeg
+layout live
+t1.codec VORBIS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 9600
+op1.kind strip
+op2.kind remux
+op2.with 13
+op3.kind package
+op3.amount 4
+op3.with 7
+# H55 remux-to-webm/sound-length/webm/vorbis/by-ffmpeg+live
+# the copy plays 9024 samples, the original 9600, its track states 9024, which is where its last packet begins
+# H158 reader-of-webm/audio.length/webm/vorbis/by-ffmpeg+live
+# 9472 samples were played, now 9600, of ffmpeg's copy 9472: 128; the original leaves out 0 at its start and 128 at its end, the copy 0 and 0
+# without [input:no-judge] ffprobe finds no duration of the file

@@ -20,7 +20,8 @@ import java.util.concurrent.TimeUnit;
  * Runs the reference media tools (ffmpeg, ffprobe, the libwebp, libjxl, libjpeg-turbo and libtiff
  * tools, exiftool, flac) that serve as independent oracles in differential tests.
  *
- * <p>Tools are looked up on {@code PATH} once. Tests call {@link #assume(Tool)} so they are
+ * <p>Tools are looked up once, on {@code PATH} and then where {@code tools/testdata/oracles.py} installs them, so
+ * that an installed tool is found without a change to {@code PATH}. Tests call {@link #assume(Tool)} so they are
  * skipped, not failed, on machines without the tool, with the reason id {@code oracle:<executable>}; a tool
  * without a {@link Tool} constant is found and run by its executable name. When
  * {@code smalt.test.requireOracles} (see {@link Skip}) names a tool, a missing tool fails the test instead,
@@ -58,6 +59,9 @@ public final class Oracle {
 
         /** libjxl's JPEG XL decoder CLI. */
         DJXL("djxl"),
+
+        /** libjxl's SSIMULACRA 2 CLI, which scores a picture against its original. */
+        SSIMULACRA2("ssimulacra2"),
 
         /** libwebp's container muxing CLI. */
         WEBPMUX("webpmux"),
@@ -116,6 +120,21 @@ public final class Oracle {
         /** TSDuck's transport stream processor. */
         TSP("tsp"),
 
+        /** TSDuck's section and table extractor. */
+        TSTABLES("tstables"),
+
+        /** GPAC's filter runner, which muxes and reads the formats of MP4Box. */
+        GPAC("gpac"),
+
+        /** ImageMagick. */
+        MAGICK("magick"),
+
+        /** The LAME MP3 encoder and decoder. */
+        LAME("lame"),
+
+        /** The FLAC metadata editor. */
+        METAFLAC("metaflac"),
+
         /** SoX, the audio file converter. */
         SOX("sox"),
 
@@ -143,11 +162,17 @@ public final class Oracle {
         /** libavif's AVIF decoder CLI. */
         AVIFDEC("avifdec"),
 
+        /** libavif's AVIF encoder CLI. */
+        AVIFENC("avifenc"),
+
         /** libheif's HEIF decoder CLI. */
         HEIF_DEC("heif-dec"),
 
         /** libheif's HEIF decoder CLI under the name of libheif 1.17 and earlier. */
         HEIF_CONVERT("heif-convert"),
+
+        /** libheif's HEIF encoder CLI, which codes HEIC with x265. */
+        HEIF_ENC("heif-enc"),
 
         /** libheif's HEIF structure dump CLI. */
         HEIF_INFO("heif-info");
@@ -206,20 +231,20 @@ public final class Oracle {
     }
 
     /**
-     * Returns the executable of a tool, searching {@code PATH}; fails the calling test when the tool is
-     * missing and {@code smalt.test.requireOracles} requires it.
+     * Returns the executable of a tool, on {@code PATH} or installed by {@code oracles.py}; fails the calling test when
+     * the tool is missing and {@code smalt.test.requireOracles} requires it.
      */
     public static Optional<Path> find(Tool tool) {
         var found = RESOLVED.computeIfAbsent(tool, key -> lookup(key.executable));
         if (found.isEmpty() && required(tool)) {
             Assertions.fail(Skip.message("oracle:" + tool.id(), tool.executable
-                    + " is not on PATH and smalt.test.requireOracles requires it"));
+                    + " is neither on PATH nor installed by oracles.py, and smalt.test.requireOracles requires it"));
         }
         return found;
     }
 
     /**
-     * Returns the executable of a tool by name, searching {@code PATH}; a name with a {@link Tool}
+     * Returns the executable of a tool by name, as {@link #find(Tool)} looks for it; a name with a {@link Tool}
      * constant behaves as {@link #find(Tool)}.
      */
     public static Optional<Path> find(String executable) {
@@ -241,16 +266,65 @@ public final class Oracle {
     }
 
     private static Optional<Path> lookup(String executable) {
+        var found = onPath(executable);
+        return found.isPresent() ? found : Optional.ofNullable(Installed.TOOLS.get(executable));
+    }
+
+    /**
+     * The tools under {@code <root>/<platform>}, where {@code tools/testdata/oracles.py} installs them: the root is the
+     * {@code SMALT_ORACLES} environment variable, else {@code ~/.smalt/oracles}.
+     */
+    private static final class Installed {
+        /** The depth of the deepest executable, {@code <package>-<version>/TSDuck/bin/tsp}. */
+        private static final int DEPTH = 4;
+
+        /** The executables by name without extension: of several, that of {@code bin}, else the last by path. */
+        static final Map<String, Path> TOOLS = list();
+
+        private static Map<String, Path> list() {
+            var root = Path.of(Skip.setting("smalt.oracles", "SMALT_ORACLES").isBlank()
+                    ? System.getProperty("user.home") + "/.smalt/oracles"
+                    : Skip.setting("smalt.oracles", "SMALT_ORACLES")).resolve(platform());
+            var tools = new java.util.HashMap<String, Path>();
+            if (!Files.isDirectory(root)) {
+                return tools;
+            }
+            var bin = root.resolve("bin");
+            try (var files = Files.find(root, DEPTH, (file, attributes) -> attributes.isRegularFile()
+                    && (!windows() || file.toString().endsWith(".exe")) && Files.isExecutable(file))) {
+                for (var file : files.sorted().toList()) {
+                    var name = file.getFileName().toString();
+                    tools.merge(windows() ? name.substring(0, name.length() - 4) : name, file,
+                            (first, second) -> first.startsWith(bin) ? first : second);
+                }
+                return tools;
+            } catch (IOException exception) {
+                throw new IllegalStateException("cannot list the tools installed in " + root, exception);
+            }
+        }
+
+        /** Returns the platform directory, named as {@code oracles.py} names it. */
+        private static String platform() {
+            var system = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT);
+            var arch = System.getProperty("os.arch", "").matches("aarch64|arm64") ? "arm64" : "x64";
+            return (windows() ? "windows-" : system.contains("mac") ? "macos-" : "linux-") + arch;
+        }
+    }
+
+    private static boolean windows() {
+        return System.getProperty("os.name", "").startsWith("Windows");
+    }
+
+    private static Optional<Path> onPath(String executable) {
         var path = System.getenv("PATH");
         if (path == null) {
             return Optional.empty();
         }
-        var windows = System.getProperty("os.name", "").toLowerCase().contains("win");
         for (var directory : path.split(java.io.File.pathSeparator)) {
             if (directory.isBlank()) {
                 continue;
             }
-            for (var candidate : windows ? List.of(executable + ".exe", executable) : List.of(executable)) {
+            for (var candidate : windows() ? List.of(executable + ".exe", executable) : List.of(executable)) {
                 try {
                     var file = Path.of(directory.trim(), candidate);
                     if (Files.isRegularFile(file) && Files.isExecutable(file)) {
@@ -269,7 +343,8 @@ public final class Oracle {
      * {@code smalt.test.requireOracles} requires the tool.
      */
     public static void assume(Tool tool) {
-        Skip.unless(find(tool).isPresent(), "oracle:" + tool.id(), tool.executable + " is not on PATH");
+        Skip.unless(find(tool).isPresent(), "oracle:" + tool.id(), tool.executable
+                + " is neither on PATH nor installed by oracles.py");
     }
 
     /**
@@ -278,7 +353,7 @@ public final class Oracle {
      */
     public static void assume(String executable) {
         Skip.unless(find(executable).isPresent(), "oracle:" + executable.toLowerCase(java.util.Locale.ROOT),
-                executable + " is not on PATH");
+                executable + " is neither on PATH nor installed by oracles.py");
     }
 
     /**
@@ -510,7 +585,7 @@ public final class Oracle {
      * released again, in about one run in fifteen of a realtime AV1 fixture under a test suite's load, and in
      * Homebrew's build too); the run is otherwise deterministic, so a repeat yields the fixture. A run that hangs
      * past its timeout is repeated the same way: a five-frame libx265 encode on a loaded Linux runner once ran for
-     * the full 300 seconds. A crash or hang that repeats, or one of another tool, is returned or thrown as it is.
+     * the full 300 seconds. So is a run that lost the names of the channels (see {@link #garbled(String)}). A crash or hang that repeats, or one of another tool, is returned or thrown as it is.
      */
     private static Result execute(Path executable, Duration timeout, byte[] stdin, List<String> arguments,
                                   java.io.OutputStream stdout) throws IOException {
@@ -527,12 +602,29 @@ public final class Oracle {
                 System.err.println(exception.getMessage() + ", running it again");
                 continue;
             }
-            if (!repeatable || !crashed(result.exitCode()) || attempt == CRASH_ATTEMPTS) {
+            var garbled = garbled(result.stderr());
+            if (!repeatable || !crashed(result.exitCode()) && !garbled || attempt == CRASH_ATTEMPTS) {
                 return result;
             }
-            System.err.println(executable.getFileName() + " crashed with exit code " + result.exitCode()
-                    + ", running it again: " + arguments);
+            System.err.println(executable.getFileName() + (garbled ? " lost the names of the channels"
+                    : " crashed with exit code " + result.exitCode()) + ", running it again: " + arguments);
         }
+    }
+
+    /** Names of channels by a number that no layout has: ffmpeg names those by a number that it does not know. */
+    private static final java.util.regex.Pattern GARBLED = java.util.regex.Pattern.compile(
+            "Input channel layout '[^']*USR\\d{5,}[@+)]");
+
+    /**
+     * Returns whether ffmpeg says that it read the names of channels from memory it had released, and stopped playing
+     * there. ffmpeg 8.0.1 does so in about one run in forty of FLAC with eight channels in an order of their own, as CAF
+     * gives them, while other runs of the same file play it whole. A file that states such numbers fails every time.
+     *
+     * @param messages what ffmpeg wrote
+     * @return whether the names are none
+     */
+    public static boolean garbled(String messages) {
+        return GARBLED.matcher(messages).find();
     }
 
     /**
@@ -550,6 +642,15 @@ public final class Oracle {
     }
 
     /**
+     * Returns an argument with the full path of a DASH manifest: ffmpeg looks for the segments of one with a relative path
+     * and slashes below that path once more, and finds none.
+     */
+    static String rooted(String argument) {
+        return argument.endsWith(".mpd") && !argument.contains("://") ? Path.of(argument).toAbsolutePath().toString()
+                .replace('\\', '/') : argument;
+    }
+
+    /**
      * Runs an executable, draining both outputs on helper threads so the process never blocks on a
      * full pipe; {@code stdout}, when given, receives the standard output instead of the result.
      */
@@ -557,7 +658,8 @@ public final class Oracle {
                                       java.io.OutputStream stdout) throws IOException {
         var command = new ArrayList<String>();
         command.add(executable.toString());
-        command.addAll(arguments);
+        command.addAll(executable.getFileName().toString().startsWith("ff") ? arguments.stream().map(Oracle::rooted)
+                .toList() : arguments);
         Process process = null;
         try {
             process = new ProcessBuilder(command).start();
@@ -659,7 +761,8 @@ public final class Oracle {
      * validators of {@link #assertDecodesCleanly(Path)}.
      */
     public static void assertFfmpegDecodes(Path input) throws IOException {
-        run(Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-xerror", "-i", input.toString(), "-f", "null", "-"));
+        run(Tool.FFMPEG, Duration.ofMinutes(5), List.of("-v", "error", "-xerror", "-i", input.toString(),
+                "-f", "null", "-"));
     }
 
     private static Drain drain(InputStream stream, java.io.OutputStream target) {

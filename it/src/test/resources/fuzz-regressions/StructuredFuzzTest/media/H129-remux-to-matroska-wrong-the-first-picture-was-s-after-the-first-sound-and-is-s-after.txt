@@ -1,0 +1,14 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t2.codec VP8
+op1.kind remux
+op1.with 13
+# H129 reader/pts/matroska/opus/plain
+# 24 of 24, packet 0: written -0.0065, read 0.0
+# H129 start/start.written/matroska/opus+vp8/plain
+# the sound was given 0 us after the pictures, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H129 remux-to-matroska/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/matroska/opus+vp8/plain
+# java.lang.AssertionError: the first picture was -0.007 s after the first sound and is -0.014 s after it in the remuxed file
+# H129 reader-of-matroska/audio.pts/matroska/opus+vp8/plain
+# 24 of 24, packet 0: written 0.0, read 0.007

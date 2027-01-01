@@ -1,0 +1,7 @@
+structured writer
+kind animate
+animation jxl
+# H36 animate/smalt.count/jxl/none/plain
+# 9 frames, written 10: 1 missing, 1 under the unit of the format
+# H36 animate/judge.count/jxl/none/plain
+# 9 frames, written 10: 1 missing, 1 under the unit of the format

@@ -1,0 +1,6 @@
+structured media
+container MATROSKA
+t1.codec VORBIS
+op1.kind play
+# H158 play-sound/plain.length/matroska/vorbis/plain
+# Smalt plays 22050 samples, ffmpeg 22144, coded were 22050: -94

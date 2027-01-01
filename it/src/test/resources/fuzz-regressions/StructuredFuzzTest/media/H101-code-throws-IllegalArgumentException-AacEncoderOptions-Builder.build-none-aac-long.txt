@@ -1,0 +1,24 @@
+structured media
+container ADTS
+repeat 20
+tags title
+damage.kind flip
+damage.place 148
+t1.rate 8000
+t1.channels 1
+t1.samples 132300
+op1.kind seek
+op2.kind edit
+op3.kind transcode
+op3.place 107
+op3.amount 3
+op3.with 2
+op4.kind transcode
+op4.place 6
+op4.amount 2
+op4.with 13
+op5.kind package
+op5.amount 2
+op5.with 4
+# H101 code/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/none/aac/long
+# java.lang.IllegalArgumentException: bitrate 64000 is not in [6000, 48000], at 8000 Hz

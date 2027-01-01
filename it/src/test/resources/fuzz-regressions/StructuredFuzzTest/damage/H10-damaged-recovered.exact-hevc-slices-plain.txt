@@ -1,0 +1,14 @@
+structured damage
+stream hevc/slices
+change damaged
+place 54
+# H10 damaged/intact/hevc/slices/plain
+# 1 of 1: damaged 9 .......X..---!!!!!!!!!!!................. 1 failures
+# H10 damaged/recovered.present/hevc/slices/plain
+# 1 of 1: damaged 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) without frames [12]
+# H10 damaged/recovered.exact/hevc/slices/plain
+# 1 of 1: damaged 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) wrong frames [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+# H10 damaged/times/hevc/slices/plain
+# 1 of 1: damaged 9: frames only Smalt shows [], only ffmpeg [10, 11, 12]
+# H14 damaged/threads/hevc/slices/plain
+# 1 of 1: damaged 9 .......X..---!!!!!!!!!!!................. 1 failures with one thread, .......X......!!!!!!!!!!................. 1 failures with four

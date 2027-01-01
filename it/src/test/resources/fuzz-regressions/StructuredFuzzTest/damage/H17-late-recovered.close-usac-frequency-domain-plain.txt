@@ -1,0 +1,9 @@
+structured damage
+stream usac/frequency-domain
+place 40
+# H17 late/recovered.alike/usac/frequency-domain/plain
+# 1 of 1: start at 22: an RMS difference of 1.52e-02 from an outside decoder after the same fault, 1.53e-05 allowed
+# H17 late/recovered.close/usac/frequency-domain/plain
+# 1 of 1: start at 22: an RMS error of 1.52e-02 after the pre-roll, 1.53e-05 allowed
+# H17 late/recovered.close.all/usac/frequency-domain/plain
+# 1 of 1: start: an RMS error of 1.52e-02 over all places, 1.53e-05 allowed

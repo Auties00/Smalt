@@ -1,0 +1,55 @@
+structured media
+container MPEG_TS
+open stream
+t1.codec OPUS
+t1.rate 48000
+t1.samples 132300
+t2.base 90000
+t2.start 40000
+t2.codec HEVC
+t2.pictures 50
+op1.kind seek
+op2.kind play
+op3.kind ways
+op3.with 2
+op4.kind remux
+op4.with 0
+op5.kind play
+# H75 start/start.written/mpeg-ts/opus+hevc/late+reordered
+# the sound was given -444444 us after the pictures, ffprobe finds it at -437944, 6500 us later, the delay of Opus of the later one
+# 4 seek-sound/sized.first/mpeg-ts/opus+hevc/late+reordered
+# 10 of 10: seek to 0 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes; seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes; seek to 612637 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/refusal/mpeg-ts/opus+hevc/late+reordered
+# 21 of 21: seek to 0 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes; seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes; seek to 612637 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.forward/mpeg-ts/opus+hevc/late+reordered
+# 5 of 5: seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 4324; a stream is read once, so it cannot seek back to released bytes; seek to 918887 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 4324; a stream is read once, so it cannot seek back to released bytes; seek to 1531387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 4324; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.chain/mpeg-ts/opus+hevc/late+reordered
+# 5 of 5: seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes; seek to 918887 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes; seek to 1531387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 69184; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.back/mpeg-ts/opus+hevc/late+reordered
+# 1 of 1: seek to 1531387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 117312; a stream is read once, so it cannot seek back to released bytes
+# H181 seek-ffmpeg/seek.sound/mpeg-ts/opus+hevc/late+reordered
+# a seek to 844445 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/mpeg-ts/opus+hevc/late+reordered
+# a seek to 844445 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/mpeg-ts/opus+hevc/late+reordered
+# a seek to 1844445 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/mpeg-ts/opus+hevc/late+reordered
+# a seek to 1844445 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/mpeg-ts/opus+hevc/late+reordered
+# a seek to 844445 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/mpeg-ts/opus+hevc/late+reordered
+# a seek to 844445 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/mpeg-ts/opus+hevc/late+reordered
+# a seek to 1844445 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/mpeg-ts/opus+hevc/late+reordered
+# a seek to 1844445 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# 4 seek-pictures/sized.forward/mpeg-ts/opus+hevc/late+reordered
+# 3 of 5: seek to 484445 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 15604; a stream is read once, so it cannot seek back to released bytes; seek to 964445 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 15604; a stream is read once, so it cannot seek back to released bytes; seek to 1444445 us: java.io.IOException: offset 14664 of a stream source was read after its parser released every byte below 15604; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/refusal/mpeg-ts/opus+hevc/late+reordered
+# 8 of 8: seek to 484445 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 15604; a stream is read once, so it cannot seek back to released bytes; seek to 964445 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 15604; a stream is read once, so it cannot seek back to released bytes; seek to 1444445 us: java.io.IOException: offset 14664 of a stream source was read after its parser released every byte below 15604; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/sized.chain/mpeg-ts/opus+hevc/late+reordered
+# 4 of 5: seek to 964445 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 45496; a stream is read once, so it cannot seek back to released bytes; seek to 1444445 us: java.io.IOException: offset 29328 of a stream source was read after its parser released every byte below 45496; a stream is read once, so it cannot seek back to released bytes; seek to 1924445 us: java.io.IOException: offset 29328 of a stream source was read after its parser released every byte below 45496; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/sized.back/mpeg-ts/opus+hevc/late+reordered
+# 1 of 1: seek to 1444445 us: java.io.IOException: offset 58656 of a stream source was read after its parser released every byte below 117312; a stream is read once, so it cannot seek back to released bytes
+# H157 play-copy/plain.length/mp4/opus+hevc/late+reordered
+# Smalt plays 132288 samples, the file states 132300, ffmpeg 133128, coded were 132300: -12, the rounded length is 132288

@@ -1,0 +1,10 @@
+structured damage
+stream usac/frequency-domain
+change short
+place 120
+# H18 short/reported/usac/frequency-domain/plain
+# 1 of 1: packet 67 gives 1024 other samples and no failure, ffmpeg says [aist#0:0/aac] [dec:aac] Error submitting packet to decoder: Invalid argument
+# H17 short/recovered.close/usac/frequency-domain/plain
+# 1 of 1: changed 67: an RMS error of 8.76e-03 after the pre-roll, 1.53e-05 allowed
+# H17 short/recovered.close.all/usac/frequency-domain/plain
+# 1 of 1: changed: an RMS error of 8.76e-03 over all places, 1.53e-05 allowed

@@ -1,0 +1,10 @@
+structured writer
+kind write
+container FRAGMENTED_MP4
+start.power 2^43
+start.add 8
+gap.power 2^43
+# H28 write-video/smalt.pts/fragmented-mp4/h264/gap-31-bits+late
+# packet 1 is 240000000.000 ns after the first, written 8796093022208000.000 ns after it, a jump of 8796093022208 ticks read as 240000, whose low 32 bits are 0
+# H28 write-video/ffprobe.pts/fragmented-mp4/h264/gap-31-bits+late
+# packet 1 is 240000000.000 ns after the first, written 8796093022208000.000 ns after it, a jump of 8796093022208 ticks read as 240000, whose low 32 bits are 0

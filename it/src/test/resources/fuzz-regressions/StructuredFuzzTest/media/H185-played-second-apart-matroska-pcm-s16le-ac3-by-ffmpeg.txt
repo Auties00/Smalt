@@ -1,0 +1,15 @@
+structured media
+writer ffmpeg
+t1.codec PCM_S16LE
+t1.coder ffmpeg
+t1.samples 44100
+t2.codec AC3
+t2.coder ffmpeg
+t2.rate 48000
+t2.channels 6
+t2.samples 65536
+op1.kind transcode
+op1.amount 2
+op1.with 14
+# H185 played-second/apart/matroska/pcm_s16le+ac3/by-ffmpeg
+# the second sound was -5000 us after the sound and is 0: 5000 us later, the sound begin -5000 us later than before

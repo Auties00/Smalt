@@ -102,7 +102,8 @@ official build exists, pinned sources built by `oracles.py` otherwise (libtiff 4
 `opus_compare`, mkvalidator on Windows and the small programs of this directory), so that every runner has the same
 version of every tool a test runs. The package managers provide the build dependencies, GPAC's MP4Box and
 mkvtoolnix on Linux and macOS and TSDuck on macOS, which the container validators of the test kit run where they are
-installed, and sox and opus-tools, which no test runs; their versions are recorded, not pinned. mkvalidator is
+installed, and sox and opus-tools, which no test runs; their versions are recorded, not pinned. On Windows MP4Box is
+GPAC's installer of release 26.07, pinned and unpacked with 7-Zip without running it. mkvalidator is
 provisioned on Windows only, where its project builds it: its GCC build of the pinned revision misreads the Seek
 elements of every file and crashes; core's `ValidatorsTest` checks the provisioned build against mkvmerge's output.
 

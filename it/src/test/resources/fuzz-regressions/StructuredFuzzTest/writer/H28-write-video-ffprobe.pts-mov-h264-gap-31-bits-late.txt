@@ -1,0 +1,11 @@
+structured writer
+kind write
+container MOV
+start.power 2^20
+start.add 255
+gap.power 2^34
+gap.add 255
+# H28 write-video/smalt.pts/mov/h264/gap-31-bits+late
+# packet 1 is 2147243647000.000 ns after the first, written 17179869183000.000 ns after it, a jump of 17179869183 ticks read as 2147243647, the most that its offset holds
+# H28 write-video/ffprobe.pts/mov/h264/gap-31-bits+late
+# packet 1 is 240001000.000 ns after the first, written 17179869183000.000 ns after it, a jump of 17179869183 ticks read as 240001

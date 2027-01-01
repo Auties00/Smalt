@@ -1,0 +1,12 @@
+structured media
+container MOV
+t1.base 1000000
+t1.gap 4294967296
+# H27 times/smalt.pts/mov/aac/gap-31-bits
+# packet 1 is 4294967295000.000 ns after the first, written 4294967296000.000 ns after it, a jump of 4294967296 ticks read as 4294967295, the most that 32 bits hold
+# H27 times/smalt.dts/mov/aac/gap-31-bits
+# packet 1 is decoded 4294967295000.000 ns after the first is shown, written 4294967296000.000, a jump of 4294967296 ticks read as 4294967295, the most that 32 bits hold
+# H27 times/ffprobe.pts/mov/aac/gap-31-bits
+# packet 1 is 1000.000 ns after the first, written 4294967296000.000 ns after it, a jump of 4294967296 ticks read as 1
+# H27 times/ffprobe.dts/mov/aac/gap-31-bits
+# packet 1 is decoded 1000.000 ns after the first is shown, written 4294967296000.000, a jump of 4294967296 ticks read as 1

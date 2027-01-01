@@ -1,0 +1,11 @@
+structured media
+container MP4
+t1.codec H264
+t2.codec OPUS
+t2.rate 48000
+op1.kind remux
+op1.with 3
+# H129 remux-to-matroska/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/mp4/h264+opus/reordered
+# java.lang.AssertionError: the first picture was 0.0 s after the first sound and is -0.007 s after it in the remuxed file
+# H129 reader-of-matroska/audio.pts/mp4/h264+opus/reordered
+# 24 of 24, packet 0: written -0.0065, read 0.0

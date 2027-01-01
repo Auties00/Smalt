@@ -1,0 +1,5 @@
+structured picture
+kind way
+open http-no-length
+# H31 way/http-no-length.metadata/jpeg/defaults/plain
+# refused: Malformed, not JPEG Optional.empty NORMAL Optional.empty [Lavc62.11.100] {} false false 0

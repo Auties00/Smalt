@@ -1,0 +1,17 @@
+structured media
+container WEBM
+t1.codec AV1
+t1.pictures 25
+t2.codec OPUS
+t2.rate 48000
+t2.samples 65536
+t2.base 1000000
+t2.start 500000
+op1.kind transcode
+op1.amount 1
+# H129 times/smalt.start/webm/opus/late
+# the first packet is at 507000000.000 ns, written at 500000000.000, later by the delay of Opus
+# H129 start/start.written/webm/av1+opus/late
+# the sound was given 500000 us after the pictures, ffprobe finds it at 506500, 6500 us later, the delay of Opus of the later one
+# H185 played-offset/apart/webm/av1+opus/late
+# the sound was 506500 us after the pictures and is 6500: -500000 us later, the pictures begin where they did

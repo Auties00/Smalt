@@ -1,0 +1,10 @@
+structured damage
+stream vp9/10-bit
+change lost
+place 113
+# H195 lost/failures/vp9/10-bit/plain
+# 1 of 1: lost 17 com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: vp9 profile 4 is not supported
+# H195 lost/recovered.present/vp9/10-bit/plain
+# 1 of 1: lost 17 .................------------------------ (CLOSED at 24) without frames [24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]
+# H195 lost/times/vp9/10-bit/plain
+# 1 of 1: lost 17: frames only Smalt shows [], only ffmpeg [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40]

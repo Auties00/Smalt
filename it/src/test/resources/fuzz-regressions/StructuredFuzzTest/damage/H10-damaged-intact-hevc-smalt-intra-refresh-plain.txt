@@ -1,0 +1,12 @@
+structured damage
+stream hevc/smalt-intra-refresh
+change damaged
+place 168
+# H10 damaged/intact/hevc/smalt-intra-refresh/plain
+# 1 of 1: damaged 25 .........................X-!!!!!!!!...... 1 failures
+# H138 damaged/recovered.exact/hevc/smalt-intra-refresh/plain
+# 1 of 1: damaged 25 .........................X-!!!!!!!!...... 1 failures (RECOVERY at 26) wrong frames [30, 31, 32, 33, 34]
+# H63 damaged/times/hevc/smalt-intra-refresh/plain
+# 1 of 1: damaged 25: frames only Smalt shows [], only ffmpeg [26]
+# H14 damaged/threads/hevc/smalt-intra-refresh/plain
+# 1 of 1: damaged 25 .........................X-!!!!!!!!...... 1 failures with one thread, .........................X!!!!........... 1 failures with four

@@ -1,0 +1,9 @@
+structured writer
+kind length
+container MATROSKA
+codec OPUS
+samples.low 100
+# H37 write-sound/smalt.length/matroska/opus/short
+# 412 samples, written 100, 312 more
+# H37 write-sound/ffmpeg.length/matroska/opus/short
+# 412 samples, written 100, 312 more

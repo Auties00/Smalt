@@ -1,0 +1,7 @@
+structured damage
+stream hevc/INITQP_B_Main10_Sony_1
+change swapped
+# H2 swapped/intact/hevc/INITQP_B_Main10_Sony_1/plain
+# 1 of 1: swapped 1 .!.......................................
+# H2 swapped/times/hevc/INITQP_B_Main10_Sony_1/plain
+# 1 of 1: swapped 1: frames only Smalt shows [1], only ffmpeg [], all wrong and unmarked

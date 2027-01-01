@@ -1,0 +1,8 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t1.base 1000000
+# H129 times/smalt.start/matroska/opus/plain
+# the first packet is at 7000000.000 ns, written at 0.000, later by the delay of Opus
+# H129 start/start.sound-written/matroska/opus/plain
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one

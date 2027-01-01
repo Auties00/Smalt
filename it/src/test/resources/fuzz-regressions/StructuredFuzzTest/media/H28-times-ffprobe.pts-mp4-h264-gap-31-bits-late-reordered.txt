@@ -1,0 +1,17 @@
+structured media
+container MP4
+tags title
+t1.codec H264
+t1.group 12
+t1.base 1000000
+t1.start 2147483647
+t1.gap 2147483648
+t1.place 5
+op1.kind ways
+op2.kind edit
+op3.kind strip
+op4.kind program
+# H28 times/smalt.pts/mp4/h264/gap-31-bits+late+reordered
+# packet 1 is 2147403647000.000 ns after the first, written 2147763648000.000 ns after it, a jump of 2147763648 ticks read as 2147403647, the most that its offset holds
+# H28 times/ffprobe.pts/mp4/h264/gap-31-bits+late+reordered
+# packet 1 is 2147403647000.000 ns after the first, written 2147763648000.000 ns after it, a jump of 2147763648 ticks read as 2147403647, the most that its offset holds

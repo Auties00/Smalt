@@ -1,0 +1,12 @@
+structured media
+writer ffmpeg
+t1.codec MP3
+t1.coder ffmpeg
+t1.samples 44100
+op1.kind remux
+op1.with 4
+op2.kind play
+# H94 reader-of-matroska/audio.length/matroska/mp3/by-ffmpeg
+# 45205 samples were played, now 46080, of ffmpeg's copy 45205: 875; the original leaves out 0 at its start and 875 at its end, the copy 0 and 0
+# H94 play-copy/plain.length/matroska/mp3/by-ffmpeg
+# Smalt plays 45215 samples, ffmpeg 46080, coded were 44100: -865, all that its track states

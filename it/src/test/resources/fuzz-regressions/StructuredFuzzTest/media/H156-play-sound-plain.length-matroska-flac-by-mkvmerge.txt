@@ -1,0 +1,8 @@
+structured media
+container MATROSKA
+writer mkvmerge
+t1.codec FLAC
+t1.coder ffmpeg
+op1.kind play
+# H156 play-sound/plain.length/matroska/flac/by-mkvmerge
+# Smalt plays 22049 samples, ffmpeg 22050, coded were 22050: -1, the rounded length is 22049

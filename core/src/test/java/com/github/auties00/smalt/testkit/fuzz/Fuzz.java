@@ -41,6 +41,13 @@ public final class Fuzz {
             .maxBytes(64L << 20)
             .build();
 
+    /**
+     * The limits the targets of containers read under: {@link #LIMITS}, but 16384 frames. The MP4 demuxer counts the
+     * samples of a file against the frame limit, so that 32 refuse all but the shortest files; 16384 are five minutes
+     * of AAC, or nine of video at 30 frames a second.
+     */
+    public static final MediaLimits FILE_LIMITS = LIMITS.toBuilder().maxFrames(1 << 14).build();
+
     /** The most packets a target reads from a demuxer or hands to a decoder. */
     public static final int MAX_PACKETS = 1024;
 
@@ -50,6 +57,8 @@ public final class Fuzz {
     private static final ThreadLocal<FuzzRun> LAST = new ThreadLocal<>();
 
     private static final ThreadLocal<Boolean> THOROUGH = ThreadLocal.withInitial(() -> false);
+
+    private static final ThreadLocal<java.util.List<Throwable>> FOUND = new ThreadLocal<>();
 
     private Fuzz() {
         throw new AssertionError();
@@ -74,7 +83,7 @@ public final class Fuzz {
      * @return the run, which also becomes {@link #last()}
      */
     public static FuzzRun start(String target, Class<? extends Exception> family) {
-        var run = new FuzzRun(target, family, THOROUGH.get());
+        var run = new FuzzRun(target, family, THOROUGH.get(), FOUND.get());
         LAST.set(run);
         return run;
     }
@@ -95,6 +104,37 @@ public final class Fuzz {
      */
     public static void thorough(boolean thorough) {
         THOROUGH.set(thorough);
+    }
+
+    /** A target that a check runs. */
+    @FunctionalInterface
+    public interface Target {
+        /** {@return the run of the target} */
+        FuzzRun run() throws Exception;
+    }
+
+    /**
+     * Runs a target with every sampled step, and goes on after a step that fails, so that one failure hides no other.
+     *
+     * @param target the target
+     * @param found takes what the steps threw; what is thrown outside a step ends the run and comes last
+     * @return the run, or {@code null} if it ended early
+     */
+    public static FuzzRun all(Target target, java.util.List<Throwable> found) throws InterruptedException {
+        var before = THOROUGH.get();
+        THOROUGH.set(true);
+        FOUND.set(found);
+        try {
+            return target.run();
+        } catch (InterruptedException interrupted) {
+            throw interrupted;
+        } catch (Throwable thrown) {
+            found.add(thrown);
+            return null;
+        } finally {
+            FOUND.remove();
+            THOROUGH.set(before);
+        }
     }
 
     /**

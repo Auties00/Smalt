@@ -1,0 +1,7 @@
+structured media
+container AIFF
+t1.codec PCM_S16LE
+t1.rate 24000
+t1.channels 6
+# H97 reader/layout.unnamed/aiff/pcm_s16le/plain
+# written 6 channels [BL, BR, FC, FL, FR, LFE], ffprobe reads 6 channels without names

@@ -1,0 +1,14 @@
+structured media
+container WEBM
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 132300
+op1.kind play
+op2.kind remux
+op2.with 6
+op3.kind play
+# H129 reader-of-ogg/audio.length/webm/opus/plain
+# 132300 samples were played, now 132612, of ffmpeg's copy 133128: 312; the original leaves out 0 at its start and 828 at its end, the copy 312 and 516
+# H129 play-copy/plain.coded/ogg/opus/rounded
+# Smalt and the file agree on 132612 samples, coded were 132300: 312

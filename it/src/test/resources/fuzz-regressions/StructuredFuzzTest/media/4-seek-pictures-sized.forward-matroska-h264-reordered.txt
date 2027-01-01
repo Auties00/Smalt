@@ -1,0 +1,16 @@
+structured media
+t1.codec H264
+t1.pictures 50
+op1.kind seek
+# 4 seek-pictures/sized.forward/matroska/h264/reordered
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 303, which a source read once no longer holds
+# 4 seek-pictures/sized.chain/matroska/h264/reordered
+# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 9688, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 30508, which a source read once no longer holds
+# 4 seek-pictures/sized.back/matroska/h264/reordered
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 46869, which a source read once no longer holds
+# 4 seek-pictures/one-way.forward/matroska/h264/reordered
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 303, which a source read once no longer holds
+# 4 seek-pictures/one-way.chain/matroska/h264/reordered
+# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 9688, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 30508, which a source read once no longer holds
+# 4 seek-pictures/one-way.back/matroska/h264/reordered
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 46869, which a source read once no longer holds

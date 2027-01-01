@@ -1,0 +1,7 @@
+structured media
+t1.rate 22050
+op1.kind transcode
+op1.amount 2
+op1.with 2
+# H44 transcode-high-pass-15k-to-flac/throws(IllegalArgumentException@Biquad.coefficients)/matroska/aac/plain
+# java.lang.IllegalArgumentException: frequency 15000.0 Hz is not below half the sampling rate 22050

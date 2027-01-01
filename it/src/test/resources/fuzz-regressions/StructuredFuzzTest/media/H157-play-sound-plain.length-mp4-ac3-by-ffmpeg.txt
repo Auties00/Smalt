@@ -1,0 +1,9 @@
+structured media
+container MP4
+writer ffmpeg
+t1.codec AC3
+t1.coder ffmpeg
+t1.rate 48000
+op1.kind play
+# H157 play-sound/plain.length/mp4/ac3/by-ffmpeg
+# Smalt plays 22752 samples, the file states 22784, ffmpeg 22784, coded were 22050: -32, the rounded length is 22752

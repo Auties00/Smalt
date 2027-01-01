@@ -1,0 +1,4 @@
+structured media
+t1.rate 8000
+# H101 code/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/none/aac/plain
+# java.lang.IllegalArgumentException: bitrate 128000 is not in [12000, 96000], at 8000 Hz

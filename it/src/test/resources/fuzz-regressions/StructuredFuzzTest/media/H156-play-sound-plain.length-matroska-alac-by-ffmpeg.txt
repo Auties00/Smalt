@@ -1,0 +1,9 @@
+structured media
+container MATROSKA
+writer ffmpeg
+t1.codec ALAC
+t1.coder ffmpeg
+t1.samples 65536
+op1.kind play
+# H156 play-sound/plain.length/matroska/alac/by-ffmpeg
+# Smalt plays 65533 samples, ffmpeg 65536, coded were 65536: -3, the rounded length is 65533

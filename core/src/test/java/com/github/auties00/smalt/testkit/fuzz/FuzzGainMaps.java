@@ -66,8 +66,7 @@ public final class FuzzGainMaps {
         var options = ImageDecoderOptions.builder().limits(Fuzz.LIMITS).build();
         var gainMap = run.value("gain map", () -> decoder.gainMap(MediaSource.of(data), options)).flatMap(map -> map);
         Throwing.ifPresent(gainMap, map -> {
-            check(map.image().width(), map.image().height(), "gain map");
-            run.output();
+            FuzzMedia.touch(run, map.image(), false);
             run.step("render", () -> {
                 var base = decoder.decode(MediaSource.of(data), options);
                 var picture = base.picture();
@@ -102,24 +101,10 @@ public final class FuzzGainMaps {
                 var at = index;
                 run.step("auxiliary image " + index, () -> {
                     var decoded = decoder.auxiliaryImage(MediaSource.of(data), at, options).picture();
-                    check(decoded.width(), decoded.height(), "auxiliary image");
-                    run.output();
+                    FuzzMedia.touch(run, decoded, false);
                 });
             }
         });
         return run;
-    }
-
-    /**
-     * Checks that a picture has a size.
-     *
-     * @param width the width
-     * @param height the height
-     * @param what the picture, for the message
-     */
-    private static void check(int width, int height, String what) {
-        if (width <= 0 || height <= 0) {
-            throw new IllegalStateException(what + " is " + width + "x" + height);
-        }
     }
 }

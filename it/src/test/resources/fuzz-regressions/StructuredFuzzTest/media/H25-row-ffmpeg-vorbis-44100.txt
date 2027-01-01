@@ -1,0 +1,13 @@
+structured media
+writer ffmpeg
+t1.codec VORBIS
+t1.coder ffmpeg
+t1.samples 44100
+op1.kind remux
+op2.kind play
+# H158 reader-of-matroska/audio.length/matroska/vorbis/by-ffmpeg
+# 44100 samples were played, now 44160, of ffmpeg's copy 44100: 60; the original leaves out 0 at its start and 60 at its end, the copy 0 and 0
+# H25 play-copy/plain.length/matroska/vorbis/by-ffmpeg
+# Smalt plays 44144 samples, ffmpeg 44160, coded were 44100: -16, which is where its last packet begins, only by 1338 samples of silence that Smalt puts in
+# H25 play-copy/plain.samples/matroska/vorbis/by-ffmpeg
+# the second from sample 0 differs from ffmpeg's by -0.5913305475029402 dB, shifted by 0 samples, only by 1338 samples of silence that Smalt puts in

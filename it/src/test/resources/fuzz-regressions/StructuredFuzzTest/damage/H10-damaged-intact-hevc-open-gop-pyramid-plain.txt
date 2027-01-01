@@ -1,0 +1,14 @@
+structured damage
+stream hevc/open-gop-pyramid
+change damaged
+place 120
+# H10 damaged/intact/hevc/open-gop-pyramid/plain
+# 1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures
+# H10 damaged/recovered.present/hevc/open-gop-pyramid/plain
+# 1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures (OPEN at 19) without frames [24]
+# H10 damaged/recovered.exact/hevc/open-gop-pyramid/plain
+# 1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures (OPEN at 19) wrong frames [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
+# H63 damaged/times/hevc/open-gop-pyramid/plain
+# 1 of 1: damaged 18: frames only Smalt shows [], only ffmpeg [24]
+# H14 damaged/threads/hevc/open-gop-pyramid/plain
+# 1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures with one thread, .................X....................... 1 failures with four

@@ -1,0 +1,11 @@
+structured media
+container MPEG_TS
+t1.codec H264
+t1.pictures 50
+t2.codec AAC
+t2.rate 48000
+t2.samples 65536
+op1.kind transcode
+op1.amount 1
+# H129 played-offset/apart/mpeg-ts/h264+aac/reordered
+# the sound was 0 us after the pictures and is 6500: 6500 us later, the pictures begin where they did

@@ -1,0 +1,9 @@
+structured media
+repeat 200
+t1.codec EAC3
+t1.samples 44100
+op1.kind cost
+# H20 cost/first.bytes/matroska/eac3/long
+# 4719959, more than the budget of 1333532 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 96 % of the file)
+# H164 cost/repeat.bytes/matroska/eac3/long
+# 3670168, more than the budget of 1333532 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 75 % of the file)

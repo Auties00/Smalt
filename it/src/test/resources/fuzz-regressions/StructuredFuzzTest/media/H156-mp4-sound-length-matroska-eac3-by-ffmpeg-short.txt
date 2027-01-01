@@ -1,0 +1,11 @@
+structured media
+writer ffmpeg
+t1.codec EAC3
+t1.coder ffmpeg
+t1.samples 1024
+op1.kind mp4
+op2.kind package
+op2.with 6
+# H156 mp4/sound-length/matroska/eac3/by-ffmpeg+short
+# the copy plays 1536 samples, the original 0 of 1024 coded, its track states 1536, 1536 more
+# without [input:no-judge] the file states no duration, ffprobe finds its last packet

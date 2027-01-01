@@ -1,0 +1,21 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t1.samples 65536
+t1.base 90000
+t1.start 500000
+t1.gap 8589934591
+t1.place 6
+t2.codec PCM_S16BE
+t2.rate 16000
+t2.channels 1
+op1.kind play
+op2.kind remux
+op3.kind transcode
+op4.kind read
+# H129 start/start.sound-written/matroska/opus+pcm_s16be/gap-31-bits+late
+# the sound was given 5555556 us, ffprobe finds it at 5561500, 5944 us later, the delay of Opus of the later one
+# H129 start/start.second-sound-written/matroska/opus+pcm_s16be/gap-31-bits+late
+# the second sound was given -5555556 us after the sound, ffprobe finds it at -5561500, -5944 us later, the delay of Opus of the first one
+# H27 remux-to-mp4/times/matroska/opus+pcm_s16be/gap-31-bits+late
+# OPUS: packet 1 is at 5582000 us, not -5959650687, the longest step of the copy is the most that 32 bits hold

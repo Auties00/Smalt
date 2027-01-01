@@ -213,6 +213,17 @@ class SkipTest {
         }
 
         @Test
+        @DisplayName("names of channels that ffmpeg read from released memory are none, a number a file can state is one")
+        void garbled() {
+            var said = "[SWR @ 000002834d456840] Input channel layout '8 channels (%s+SL)' is not supported";
+            assertTrue(Oracle.garbled("first\n" + said.formatted("USR6881357@c+USR5111923@o") + "\n"));
+            for (var name : List.of("USR65", "FL+FR", "USR1023@x", "UNK")) {
+                assertFalse(Oracle.garbled(said.formatted(name)), name);
+            }
+            assertFalse(Oracle.garbled("Stream #0:0: 8 channels (USR6881357@c+SL)"));
+        }
+
+        @Test
         @DisplayName("an ffmpeg run that crashes is repeated up to three times, an error exit or another tool is not")
         void crashRetry(@org.junit.jupiter.api.io.TempDir Path directory) throws IOException {
             Skip.when(System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win"),

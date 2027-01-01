@@ -1,0 +1,12 @@
+structured media
+t1.codec H264
+t1.base 1000000
+t1.gap 4294967296
+t1.place 3
+t2.codec AAC
+t2.samples 44100
+op1.kind remux
+# H191 read/wrong(the seek to # starts track # too early, at t# pts=# dts=# dur=# flags=KEY size=# crc, not)/matroska/h264+aac/gap-31-bits+reordered
+# java.lang.AssertionError: the seek to 2147703648 starts track 2 too early, at t2 pts=6130 dts=6130 dur=1024 flags=KEY size=371 crc=d41d3a0e, not at t2 pts=45070 dts=45070 dur=1024 flags=KEY size=372 crc=404d5d1f, the first in the file behind the packet with which another track passes that time
+# H191 read/wrong(the seek to # starts track # too early, at t# pts=# dts=# dur=# flags=KEY size=# crc, not)/matroska/h264+aac/gap-31-bits+reordered
+# java.lang.AssertionError: the seek to 3588288261 starts track 2 too early, at t2 pts=6130 dts=6130 dur=1024 flags=KEY size=371 crc=d41d3a0e, not at t2 pts=45070 dts=45070 dur=1024 flags=KEY size=372 crc=404d5d1f, the first in the file behind the packet with which another track passes that time

@@ -1,0 +1,5 @@
+structured damage
+stream ac3/defaults
+change damaged
+# H12 damaged/reported/ac3/defaults/plain
+# 1 of 1: packet 1 gives 1536 other samples and no failure, ffmpeg says [ac3] frame CRC mismatch

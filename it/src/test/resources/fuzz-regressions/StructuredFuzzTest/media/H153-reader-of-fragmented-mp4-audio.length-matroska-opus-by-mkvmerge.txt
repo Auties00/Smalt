@@ -1,0 +1,11 @@
+structured media
+writer mkvmerge
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+op1.kind remux
+op1.with 3
+# H153 remux-to-fragmented-mp4/sound-length/matroska/opus/by-mkvmerge
+# the copy plays 22362 samples, the original 21768 of 22050 coded, its track states 22362, 594 more, all that the blocks of the original last
+# H153 reader-of-fragmented-mp4/audio.length/matroska/opus/by-mkvmerge
+# 22050 samples were played, now 22362, of ffmpeg's copy 22728: 312; the original leaves out 0 at its start and 678 at its end, the copy 0 and 0; it ends at the rounded length of the original

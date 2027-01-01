@@ -1,0 +1,11 @@
+structured media
+container MATROSKA
+writer ffmpeg
+t1.codec VORBIS
+t1.coder ffmpeg
+t1.samples 65536
+op1.kind play
+# H25 play-sound/plain.length/matroska/vorbis/by-ffmpeg
+# Smalt plays 65665 samples, ffmpeg 65536, coded were 65536: 129, the rounded length is 65665, only by 907 samples of silence that Smalt puts in
+# H25 play-sound/plain.samples/matroska/vorbis/by-ffmpeg
+# the second from sample 0 differs from ffmpeg's by -0.6000956332900327 dB, shifted by 0 samples, only by 907 samples of silence that Smalt puts in

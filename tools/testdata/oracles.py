@@ -62,7 +62,7 @@ VERSION_ARGS = {
     'cjxl': ['--version'], 'djxl': ['--version'],
     'cjpeg': ['-version'], 'djpeg': ['-version'], 'jpegtran': ['-version'], 'exiftool': ['-ver'],
     'flac': ['--version'], 'metaflac': ['--version'], 'mkvextract': ['--version'], 'opusenc': ['--version'], 'opusdec': ['--version'], 'opus_compare': [],
-    'tiffcp': [], 'tiffinfo': ['-v'], 'tiffdump': [], 'tiff2rgba': [], 'MP4Box': ['-version'],
+    'tiffcp': [], 'tiffinfo': ['-v'], 'tiffdump': [], 'tiff2rgba': [], 'MP4Box': ['-version'], 'gpac': ['-version'],
     'mkvmerge': ['--version'], 'mkvinfo': ['--version'], 'mkvalidator': ['--version'], 'tsp': ['--version'],
     'sox': ['--version'], 'smalt-pngdump': [], 'smalt-lcmsdump': [], 'smalt-gifenc': [], 'smalt-alacenc': [],
     'ultrahdr_app': [], 'avifgainmaputil': ['--version'], 'avifdec': ['--version'], 'x265': ['--version'],
@@ -173,8 +173,15 @@ def digest(path):
 
 
 def extract(archive, directory):
-    """Extracts a zip or tar archive, keeping the executable bits of tar members."""
+    """Extracts a zip or tar archive, keeping the executable bits of tar members, or with 7-Zip a Windows installer, which
+    is not run."""
     os.makedirs(directory, exist_ok=True)
+    if archive.endswith('.exe') and not zipfile.is_zipfile(archive):
+        program = shutil.which('7z') or os.path.join(os.environ.get('ProgramFiles', ''), '7-Zip', '7z.exe')
+        if not os.path.isfile(program):
+            raise SystemExit('%s needs 7-Zip' % archive)
+        run([program, 'x', '-y', '-bso0', '-bsp0', '-o' + directory, archive])
+        return
     if archive.endswith('.zip') or zipfile.is_zipfile(archive):
         with zipfile.ZipFile(archive) as zipped:
             for member in zipped.infolist():

@@ -1,0 +1,16 @@
+structured media
+container MOV
+tags full
+t1.codec OPUS
+t1.rate 48000
+t1.samples 132300
+t2.codec VP9
+t2.pictures 50
+op1.kind play
+op2.kind transcode
+op2.amount 2
+op2.with 14
+# H157 play-sound/plain.length/mov/opus+vp9/plain
+# Smalt plays 132288 samples, the file states 132300, ffmpeg 133128, coded were 132300: -12, the rounded length is 132288
+# H157 played-ffmpeg/ffmpeg.sound-length/mov/opus+vp9/plain
+# ffmpeg plays 132288 samples, of the original 133128, which is the rounded length of the original

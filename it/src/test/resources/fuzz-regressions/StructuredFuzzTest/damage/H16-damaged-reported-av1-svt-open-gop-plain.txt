@@ -1,0 +1,6 @@
+structured damage
+stream av1/svt-open-gop
+change damaged
+place 177
+# H16 damaged/reported/av1/svt-open-gop/plain
+# 1 of 1: damaged 27 ...........................-............. without frames [27], which arrived, and without a word

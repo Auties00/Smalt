@@ -1,0 +1,15 @@
+structured media
+container MATROSKA
+open stream
+t1.codec PCM_S16LE
+t1.rate 44100
+t1.samples 132300
+op1.kind ways
+op2.kind ways
+op2.with 1
+op3.kind edit
+op4.kind remux
+op4.with 3
+op5.kind play
+# H156 play-copy/plain.length/matroska/pcm_s16le/plain
+# Smalt plays 132284 samples, ffmpeg 132300, coded were 132300: -16, all that its track states

@@ -1,0 +1,17 @@
+structured media
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.channels 1
+t1.base 90000
+t1.start 8589934592
+t1.gap 2147483647
+t2.codec VP9
+t2.pictures 5
+t2.base 1000
+op1.kind read
+op3.kind strip
+# H129 times/smalt.start/matroska/opus/gap-31-bits+late
+# the first packet is at 95443724000000.000 ns, written at 95443717688888.889, later by the delay of Opus
+# H129 start/start.written/matroska/opus+vp9/gap-31-bits+late
+# the sound was given 95443717689 us after the pictures, ffprobe finds it at 95443723500, 5811 us later, the delay of Opus of the later one

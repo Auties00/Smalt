@@ -1,0 +1,20 @@
+structured media
+container MATROSKA
+writer ffmpeg
+t1.codec AAC
+t1.coder ffmpeg
+t1.rate 44100
+t1.samples 132300
+op1.kind play
+op2.kind seek
+op3.kind transcode
+op3.amount 2
+op3.with 14
+# H156 play-sound/plain.length/matroska/aac/by-ffmpeg
+# Smalt plays 133314 samples, ffmpeg 134144, coded were 132300: -830, the rounded length is 133314
+# 4 seek-sound/sized.back/matroska/aac/by-ffmpeg
+# 1 of 1: seek to 1679578 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 49576, which a source read once no longer holds
+# 4 seek-sound/one-way.back/matroska/aac/by-ffmpeg
+# 1 of 1: seek to 1679578 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 49576, which a source read once no longer holds
+# H156 played-ffmpeg/ffmpeg.sound-length/matroska/aac/by-ffmpeg
+# ffmpeg plays 133314 samples, of the original 134144, which is the rounded length of the original

@@ -1,0 +1,6 @@
+structured writer
+kind length
+container AMR
+codec AMR_NB
+# H38 write-sound/smalt.opens/amr/amr_nb/empty
+# Smalt does not open a file it wrote: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the input is not a recognized media container

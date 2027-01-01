@@ -1,0 +1,23 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+op1.kind transcode
+op1.with 15
+# H129 reader/pts/matroska/opus/plain
+# 24 of 24, packet 0: written -0.0065, read 0.0
+# H129 start/start.sound-written/matroska/opus/plain
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H214 transcode-fade-out/fade.linear/matroska/opus/plain
+# a fade with the curve LINEAR over the last 200000 us is off by 0.03610077524557703 at sample 14807 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# H214 transcode-fade-out/fade.quarter-sine/matroska/opus/plain
+# a fade with the curve QUARTER_SINE over the last 200000 us is off by 0.054975561566440984 at sample 21518 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# H214 transcode-fade-out/fade.half-sine/matroska/opus/plain
+# a fade with the curve HALF_SINE over the last 200000 us is off by 0.053772637388754256 at sample 17914 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# H214 transcode-fade-out/fade.quadratic/matroska/opus/plain
+# a fade with the curve QUADRATIC over the last 200000 us is off by 0.06293422493361292 at sample 13211 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# H214 transcode-fade-out/fade.cubic/matroska/opus/plain
+# a fade with the curve CUBIC over the last 200000 us is off by 0.09036539142089259 at sample 13051 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# H214 transcode-fade-out/fade.exponential/matroska/opus/plain
+# a fade with the curve EXPONENTIAL over the last 200000 us is off by 0.18202451057641697 at sample 13051 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states
+# H214 transcode-fade-out/fade.linear-once/matroska/opus/plain
+# a fade with the curve LINEAR, read once, over the last 200000 us is off by 0.03610077524557703 at sample 14807 of 22050, it is the one of a sound that lasts 624 samples longer, as the input states

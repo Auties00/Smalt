@@ -1,0 +1,86 @@
+structured media
+container MPEG_TS
+tags full
+open stream
+t1.codec OPUS
+t1.rate 48000
+t1.samples 132300
+t2.codec HEVC
+t2.pictures 50
+op1.kind seek
+op2.kind ways
+op2.with 1
+op3.kind edit
+op4.kind remux
+op4.with 0
+op5.kind seek
+# H75 start/start.written/mpeg-ts/opus+hevc/reordered
+# the sound was given 0 us after the pictures, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# 4 seek-sound/sized.first/mpeg-ts/opus+hevc/reordered
+# 10 of 10: seek to 0 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 612637 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/refusal/mpeg-ts/opus+hevc/reordered
+# 21 of 21: seek to 0 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 612637 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.forward/mpeg-ts/opus+hevc/reordered
+# 5 of 5: seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 23312; a stream is read once, so it cannot seek back to released bytes; seek to 918887 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 23312; a stream is read once, so it cannot seek back to released bytes; seek to 1531387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 23312; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.chain/mpeg-ts/opus+hevc/reordered
+# 5 of 5: seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 918887 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 1531387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.back/mpeg-ts/opus+hevc/reordered
+# 1 of 1: seek to 1531387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 125208; a stream is read once, so it cannot seek back to released bytes
+# H181 seek-ffmpeg/seek.sound/mpeg-ts/opus+hevc/reordered
+# a seek to 840000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/mpeg-ts/opus+hevc/reordered
+# a seek to 840000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/mpeg-ts/opus+hevc/reordered
+# a seek to 1840000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/mpeg-ts/opus+hevc/reordered
+# a seek to 1840000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/mpeg-ts/opus+hevc/reordered
+# a seek to 360000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/mpeg-ts/opus+hevc/reordered
+# a seek to 360000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/mpeg-ts/opus+hevc/reordered
+# a seek to 840000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/mpeg-ts/opus+hevc/reordered
+# a seek to 840000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/mpeg-ts/opus+hevc/reordered
+# a seek to 1840000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/mpeg-ts/opus+hevc/reordered
+# a seek to 1840000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/mpeg-ts/opus+hevc/reordered
+# a seek to 360000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/mpeg-ts/opus+hevc/reordered
+# a seek to 360000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# 4 seek-pictures/sized.forward/mpeg-ts/opus+hevc/reordered
+# 3 of 5: seek to 40001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 12032; a stream is read once, so it cannot seek back to released bytes; seek to 520001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 12032; a stream is read once, so it cannot seek back to released bytes; seek to 1000001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 12032; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/refusal/mpeg-ts/opus+hevc/reordered
+# 8 of 8: seek to 40001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 12032; a stream is read once, so it cannot seek back to released bytes; seek to 520001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 12032; a stream is read once, so it cannot seek back to released bytes; seek to 1000001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 12032; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/sized.chain/mpeg-ts/opus+hevc/reordered
+# 4 of 5: seek to 520001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 42488; a stream is read once, so it cannot seek back to released bytes; seek to 1000001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 42488; a stream is read once, so it cannot seek back to released bytes; seek to 1480001 us: java.io.IOException: offset 31208 of a stream source was read after its parser released every byte below 42488; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/sized.back/mpeg-ts/opus+hevc/reordered
+# 1 of 1: seek to 1000001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 125208; a stream is read once, so it cannot seek back to released bytes
+# H75 reader-of-mp4/audio.pts/mpeg-ts/opus+hevc/reordered
+# 139 of 139, packet 0: written 0.0, read -0.0065
+# 4 seek-sound/sized.forward/mp4/opus+hevc/reordered
+# 5 of 5: seek to 306359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 918804 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 1531248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-sound/sized.chain/mp4/opus+hevc/reordered
+# 4 of 5: seek to 918804 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -720000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 1531248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -720000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 2143693 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -720000 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-sound/sized.back/mp4/opus+hevc/reordered
+# 1 of 1: seek to 1531248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1020000 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-sound/one-way.forward/mp4/opus+hevc/reordered
+# 5 of 5: seek to 306359 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 918804 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 1531248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-sound/one-way.chain/mp4/opus+hevc/reordered
+# 4 of 5: seek to 918804 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -720000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 1531248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -720000 us needs the bytes at offset 2571, which a source read once no longer holds; seek to 2143693 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -720000 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-sound/one-way.back/mp4/opus+hevc/reordered
+# 1 of 1: seek to 1531248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1020000 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-pictures/sized.forward/mp4/opus+hevc/reordered
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-pictures/sized.chain/mp4/opus+hevc/reordered
+# 3 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 520001 us needs the bytes at offset 20697, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1480001 us needs the bytes at offset 63233, which a source read once no longer holds; seek to 1960001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1960001 us needs the bytes at offset 76357, which a source read once no longer holds
+# 4 seek-pictures/sized.back/mp4/opus+hevc/reordered
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1000001 us needs the bytes at offset 42510, which a source read once no longer holds
+# 4 seek-pictures/one-way.forward/mp4/opus+hevc/reordered
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 2571, which a source read once no longer holds
+# 4 seek-pictures/one-way.chain/mp4/opus+hevc/reordered
+# 3 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 520001 us needs the bytes at offset 20697, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1480001 us needs the bytes at offset 63233, which a source read once no longer holds; seek to 1960001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1960001 us needs the bytes at offset 76357, which a source read once no longer holds
+# 4 seek-pictures/one-way.back/mp4/opus+hevc/reordered
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1000001 us needs the bytes at offset 42510, which a source read once no longer holds

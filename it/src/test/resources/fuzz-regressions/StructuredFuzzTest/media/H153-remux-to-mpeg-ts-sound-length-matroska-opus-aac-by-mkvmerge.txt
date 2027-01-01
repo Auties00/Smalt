@@ -1,0 +1,11 @@
+structured media
+writer mkvmerge
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t2.codec AAC
+t2.coder ffmpeg
+op1.kind remux
+op1.with 5
+# H153 remux-to-mpeg-ts/sound-length/matroska/opus+aac/by-mkvmerge
+# the copy plays 22728 samples, the original 21768 of 22050 coded, its track states nothing, 960 more, all of its packets

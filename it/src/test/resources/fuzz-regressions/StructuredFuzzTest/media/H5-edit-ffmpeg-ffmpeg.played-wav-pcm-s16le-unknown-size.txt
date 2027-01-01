@@ -1,0 +1,43 @@
+structured media
+container WAV
+layout unknown-size
+t1.codec PCM_S16LE
+t1.rate 8000
+t1.channels 1
+t1.samples 65536
+op1.kind edit
+op2.kind play
+# H5 read/wrong(the written title is not read back: Optional.empty)/wav/pcm_s16le/unknown-size
+# java.lang.AssertionError: the written title is not read back: Optional.empty
+# H5 edit/title/wav/pcm_s16le/unknown-size
+# the title was not written: Optional.empty
+# H5 edit/genre/wav/pcm_s16le/unknown-size
+# the genre was not written: []
+# H5 edit/packets/wav/pcm_s16le/unknown-size
+# the packets are not those from before the edit: 128 became 129, the first 128 the same, with every byte of the file before what was written
+# H5 edit-ffmpeg/ffmpeg.played/wav/pcm_s16le/unknown-size
+# ffmpeg gives 129 lines, before the edit 128, the first 128 the same, so all, and more
+# H5 edit-ffmpeg/ffmpeg.packets/wav/pcm_s16le/unknown-size
+# ffmpeg gives 129 lines, before the edit 128, the first 128 the same, so all, and more
+# H5 edit-tags/ffprobe.title/wav/pcm_s16le/unknown-size
+# ffprobe finds no title T: {programs=[], streams=[{}], format={}}
+# H5 edit-tags/ffprobe.genre/wav/pcm_s16le/unknown-size
+# ffprobe finds no genre changed: {programs=[], streams=[{}], format={}}
+# H5 edit-tags/read.title/wav/pcm_s16le/unknown-size
+# the title T was written, the demuxer gives {}
+# H5 edit-tags/probe.title/wav/pcm_s16le/unknown-size
+# the title T was written, the prober gives {}
+# H5 edit-rest/edit/part:WAVE/data/wav/pcm_s16le/unknown-size
+# changed
+# H5 edit-rest/edit/stream:format/duration/wav/pcm_s16le/unknown-size
+# changed
+# H5 edit-rest/edit/stream:packets/#/wav/pcm_s16le/unknown-size
+# changed
+# H5 edit-rest/edit/stream:streams/#/duration/wav/pcm_s16le/unknown-size
+# changed
+# H5 edit-rest/edit/stream:streams/#/duration_ts/wav/pcm_s16le/unknown-size
+# changed
+# H5 edit-rest/edit/stream:streams/#/nb_read_packets/wav/pcm_s16le/unknown-size
+# changed
+# H5 read/wrong(the written title is not read back: Optional.empty)/wav/pcm_s16le/unknown-size
+# java.lang.AssertionError: the written title is not read back: Optional.empty

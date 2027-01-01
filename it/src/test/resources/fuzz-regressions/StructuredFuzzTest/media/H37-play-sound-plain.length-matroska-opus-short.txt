@@ -1,0 +1,11 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t1.samples 1
+op1.kind play
+# H129 reader/pts/matroska/opus/short
+# 1 of 1, packet 0: written -0.0065, read 0.0
+# H129 start/start.sound-written/matroska/opus/short
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H37 play-sound/plain.length/matroska/opus/short
+# Smalt plays 313 samples, the file states 1, ffmpeg 1, coded were 1: 312

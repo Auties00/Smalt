@@ -1,0 +1,9 @@
+structured writer
+kind write
+container MATROSKA
+codec VP9
+gap.power 2^10
+# H29 write-video/smalt.duration/matroska/vp9/gap
+# packet 0 lasts 40000000.000 ns, written 1024000.000
+# H29 write-video/ffprobe.duration/matroska/vp9/gap
+# packet 0 lasts 40000000.000 ns, written 1024000.000

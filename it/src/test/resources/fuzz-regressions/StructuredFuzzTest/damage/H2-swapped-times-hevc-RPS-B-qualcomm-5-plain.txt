@@ -1,0 +1,7 @@
+structured damage
+stream hevc/RPS_B_qualcomm_5
+change swapped
+# H2 swapped/intact/hevc/RPS_B_qualcomm_5/plain
+# 1 of 1: swapped 1 ........!................................
+# H2 swapped/times/hevc/RPS_B_qualcomm_5/plain
+# 1 of 1: swapped 1: frames only Smalt shows [8], only ffmpeg [], all wrong and unmarked

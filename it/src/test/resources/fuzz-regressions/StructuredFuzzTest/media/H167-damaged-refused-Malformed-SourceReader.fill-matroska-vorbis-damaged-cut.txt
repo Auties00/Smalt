@@ -1,0 +1,21 @@
+structured media
+tags full
+damage.kind cut
+damage.place 200
+t1.codec VORBIS
+# H154 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
+# java.lang.AssertionError: the seek to -2 fails in a file that is read to its end
+# H154 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
+# java.lang.AssertionError: the seek to 250000 fails in a file that is read to its end
+# H154 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
+# java.lang.AssertionError: the seek to 435659 fails in a file that is read to its end
+# H154 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
+# java.lang.AssertionError: the seek to -2 fails in a file that is read to its end
+# H167 damaged/refused(Malformed@SourceReader.fill)/matroska/vorbis/damaged-cut
+# java.lang.AssertionError: a file demuxes to its end and the same bytes read once do not, in MatroskaDemuxer.readSize
+# H154 damaged-seeks/seek/matroska/vorbis/damaged-cut
+# the seek to 131995 us, which reading through reaches, fails: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 9541
+# H154 damaged-seeks/seek-first/matroska/vorbis/damaged-cut
+# the seek to 0 us, which reading through reaches, fails: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 9541
+# H154 damaged-seeks/seek-last/matroska/vorbis/damaged-cut
+# the seek to 295011 us, which reading through reaches, fails, as nothing of a track follows it before the damage: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 9541

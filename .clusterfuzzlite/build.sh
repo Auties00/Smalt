@@ -13,7 +13,11 @@ if [ -d /github/workspace/maven-repository ]; then
   export MAVEN_ARGS="-Dmaven.repo.local=/github/workspace/maven-repository"
 fi
 python3 tools/fuzz/fuzz.py build --online
-# The vectors of the hosted test data add seeds to the committed ones when SMALT_TESTDATA holds them; the build
-# downloads none.
+# The vectors of the hosted test data add seeds of realistic sizes to the committed ones. The workflows leave those the
+# seeds are made from in the workspace (fuzz.py vectors); a build without them starts from the committed seeds alone and
+# says so.
+if [ -d /github/workspace/fuzz-testdata ]; then
+  export SMALT_TESTDATA=/github/workspace/fuzz-testdata
+fi
 python3 tools/fuzz/fuzz.py seeds
 python3 tools/fuzz/fuzz.py package --no-build --out "$OUT"

@@ -52,6 +52,9 @@ on:
       debugger:
         description: true runs each Windows test JVM under cdb, which keeps a full dump and the native stacks of a crash on any thread
         default: 'false'
+      harness:
+        description: true runs the live checks of the harness (tools/harness/README.md) after the tests; they fail for the bugs they find
+        default: 'false'
 
 permissions:
   contents: read
@@ -395,10 +398,41 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./.github/scripts/windows-audio.ps1
+          # first: the check of the cable below records from it too, and without this Windows denies it
           New-Item -Force -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" | Out-Null
           New-ItemProperty -Force -Path "HKLM:\SOFTWARE\Policies\Microsoft\Windows\AppPrivacy" -Name LetAppsAccessMicrophone -Value 1 -PropertyType DWord | Out-Null
-          "SMALT_TEST_AUDIO_LOOPBACK=Speakers (VB-Audio|CABLE Output" >> $env:GITHUB_ENV
+          function Get-CableOutput {
+            if (Get-PnpDevice -Class AudioEndpoint -PresentOnly | Where-Object { $_.FriendlyName -like "CABLE Input*" }) { "CABLE Input" } else { "Speakers (VB-Audio" }
+          }
+          # of the two outputs, the one the tests play to is the default; both ends of the cable run at 48 kHz
+          function Set-Cable([string] $output) {
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 default ($output -replace " \(.*", "") | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "the default output was not set" }
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 prepare | Out-Host
+            if ($LASTEXITCODE -ne 0) { throw "the endpoints were not set to 48 kHz" }
+          }
+          ./.github/scripts/windows-audio.ps1 -TwoOutputs:$('${{ inputs.harness }}' -eq 'true')
+          $output = Get-CableOutput
+          if ('${{ inputs.harness }}' -eq 'true') {
+            $env:SMALT_HARNESS_CHANGES_DEVICES = "true"
+            $sound = $false
+            try {
+              Set-Cable $output
+              powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/windows-cable-check.ps1 | Out-Host
+              $sound = $LASTEXITCODE -eq 0
+            } catch { Write-Host $_ }
+            if (-not $sound) {
+              Write-Host "::warning::the cable with two outputs does not pass sound unchanged; see the lines before. The cable with one takes its place, and the cases that need a second output are skipped (device:second-output)"
+              ./.github/scripts/windows-audio.ps1 -Remove
+              ./.github/scripts/windows-audio.ps1
+              $output = Get-CableOutput
+              Set-Cable $output
+              # its levels are for the log only: it has no setting to correct
+              powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/windows-cable-check.ps1 | Out-Host
+              $global:LASTEXITCODE = 0
+            }
+          }
+          "SMALT_TEST_AUDIO_LOOPBACK=$output|CABLE Output" >> $env:GITHUB_ENV
           "SMALT_CAPTURE_REQUIRE_DEVICES=screen,window,audio-loopback,audio-input,audio-output" >> $env:GITHUB_ENV
           # a test JVM writes a minidump of a crash on a thread it did not create there (testkit.NativeCrashDumps)
           New-Item -ItemType Directory -Force -Path "$env:RUNNER_TEMP\crash-dumps" | Out-Null
@@ -547,6 +581,58 @@ jobs:
           PULSE_SERVER="$SMALT_TEST_PIPEWIRE_PULSE" mvn -B -ntp -pl capture -am test \
             -Dtest='com/github/auties00/smalt/capture/internal/linux/PulseNamedDeviceLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseHeadsetLiveTest,com/github/auties00/smalt/capture/internal/linux/PulseVoiceLiveTest' \
             -Dsurefire.failIfNoSpecifiedTests=false
+
+      # The checks play a known sound through the virtual devices, paint a clock in a window, and change the devices,
+      # the defaults and the sound service under running sessions; SMALT_HARNESS_CHANGES_DEVICES lets them. The state
+      # the tests before left is printed first. The devices then run at the 48 kHz of the sounds, so that nothing between
+      # the programs converts them. The second sink of Linux is the microphone of the call with voice processing and the
+      # other output of the switches.
+      - name: Live checks of the harness
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && inputs.harness == 'true' }}
+        shell: bash
+        env:
+          SMALT_HARNESS_LIVE: 'true'
+          SMALT_HARNESS_CHANGES_DEVICES: 'true'
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            { pactl list sinks; pactl list sources; } | grep -E "Name:|Volume:|Mute:|Sample Specification:"
+            bash tools/harness/capture/change-linux.sh prepare
+            export SMALT_TEST_AUDIO_LOOPBACK='pulse:smalt|pulse:smalt.monitor'
+          elif [ "$RUNNER_OS" = Windows ]; then
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/change-windows.ps1 prepare
+            powershell -NoProfile -ExecutionPolicy Bypass -File tools/harness/capture/windows-audio-state.ps1
+            powershell -NoProfile -Command 'Get-ItemProperty HKLM:/SOFTWARE/VB-Audio/Cable; Get-CimInstance Win32_PnPSignedDriver | Where-Object DeviceName -like "*VB-Audio*" | Format-List DeviceName, DriverVersion'
+          else
+            SwitchAudioSource -c -t output; SwitchAudioSource -c -t input
+          fi
+          # The cases that a runner cannot run, by their names; any other that misses something fails. The trial of
+          # 2026-12-25 (run 51759120039) skipped exactly these.
+          # a person has to test it: whether an echo is cancelled takes a loudspeaker and a microphone
+          misses=(--may-miss 'voice:capture/echo=device:loudspeaker-and-microphone')
+          if [ "$RUNNER_OS" != Linux ]; then
+            # Linux alone has them: V4L2 camera controls, those of PipeWire, and a v4l2loopback camera
+            misses+=(--may-miss 'control:linux/v4l2/every-control=device:camera-controls'
+                     --may-miss 'pipewire-control:linux/pipewire-v4l2/every-control=device:pipewire-camera'
+                     --may-miss 'virtual-camera:linux/v4l2loopback/fast-writer=device:virtual-camera')
+          fi
+          if [ "$RUNNER_OS" = Windows ]; then
+            # the runners have one virtual input; and ffmpeg does not see the test window at its place either
+            misses+=(--may-miss 'voice:capture/near-voice=device:second-input'
+                     --may-miss 'region:window/default-0-0=env:window-covered')
+          elif [ "$RUNNER_OS" = macOS ]; then
+            # another capture of the runner's screen hears no bursts either
+            misses+=(--may-miss 'sound:window/default=env:screen-sound-unproven')
+          fi
+          python tools/harness/harness.py run --check live "${misses[@]}"
+
+      - name: Upload the report of the harness
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' && inputs.harness == 'true' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-capture-${{ matrix.os }}${{ env.SMALT_ATTEMPT }}
+          path: target/harness/results.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
 
       # At the end, in a JVM of its own: a tap waiting for an answer no one gives holds CoreAudio on the device for minutes.
       - name: Process tap with the permission never answered

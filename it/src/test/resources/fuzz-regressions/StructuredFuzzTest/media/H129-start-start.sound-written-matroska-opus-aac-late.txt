@@ -1,0 +1,12 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t1.samples 65536
+t1.base 90000
+t2.codec AAC
+t2.base 90000
+t2.start 9007199254740993
+# H129 start/start.sound-written/matroska/opus+aac/late
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H129 start/start.second-sound-written/matroska/opus+aac/late
+# the second sound was given 100079991719344368 us after the sound, ffprobe finds it at 100079991719337504, -6851 us later, the delay of Opus of the first one

@@ -1,0 +1,9 @@
+structured media
+writer ffmpeg
+layout coded
+t1.codec MP3
+t1.coder ffmpeg
+t1.samples 65536
+op1.kind play
+# H166 play-sound/plain.length/matroska/mp3/by-ffmpeg+coded
+# Smalt plays 65354 samples, ffmpeg 65536, coded were 65536: -182, the rounded length is 66635, the padding of the last block once more

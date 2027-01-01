@@ -1,0 +1,7 @@
+structured media
+op1.kind remux
+op1.with 8
+# H57 read/wrong(the seek to # gives packets of track # that are not a part of its sequence: # packets from)/mpeg-ts/aac/rounded
+# java.lang.AssertionError: the seek to 267029 gives packets of track 256 that are not a part of its sequence: 12 packets from t256 pts=11255 dts=11255 dur=1024 flags=KEY size=372 crc=1f18bdc4, which the linear read does not give (23 packets, complete true, ended after the seek true); the packets of the file from 11 on, their times up to 9 ticks away
+# H57 read/wrong(the seek to # gives packets of track # that are not a part of its sequence: # packets from)/mpeg-ts/aac/rounded
+# java.lang.AssertionError: the seek to 415553 gives packets of track 256 that are not a part of its sequence: 6 packets from t256 pts=17429 dts=17429 dur=1024 flags=KEY size=372 crc=495c0943, which the linear read does not give (23 packets, complete true, ended after the seek true); the packets of the file from 17 on, their times up to 21 ticks away

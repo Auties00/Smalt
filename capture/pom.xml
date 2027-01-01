@@ -15,12 +15,34 @@
 
     <build>
         <plugins>
+            <!--
+                The live checks of the harness play and record through Java Sound in the test's own JVM (OwnSound), as an
+                exclusive session on macOS shuts other processes out. The published module does not require java.desktop,
+                so its tests, patched into it, read it through these flags, here and at run time.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>default-testCompile</id>
+                        <configuration>
+                            <compilerArgs>
+                                <arg>--add-modules</arg>
+                                <arg>java.desktop</arg>
+                                <arg>--add-reads</arg>
+                                <arg>com.github.auties00.smalt.capture=java.desktop</arg>
+                            </compilerArgs>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <!-- One JVM: the device tests share the cameras, microphones and screens of the machine -->
                 <configuration>
-                    <argLine>${smalt.test.argLine} --enable-native-access=com.github.auties00.smalt.capture</argLine>
+                    <argLine>${smalt.test.argLine} --enable-native-access=com.github.auties00.smalt.capture --add-modules java.desktop --add-reads com.github.auties00.smalt.capture=java.desktop</argLine>
                     <forkCount>1</forkCount>
                 </configuration>
             </plugin>

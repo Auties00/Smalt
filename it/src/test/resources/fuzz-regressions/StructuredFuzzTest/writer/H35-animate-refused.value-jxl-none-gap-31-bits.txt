@@ -1,0 +1,10 @@
+structured writer
+kind animate
+animation jxl
+gap.power 2^48
+# H35 animate/refused.value/jxl/none/gap-31-bits
+# the format stores 200000 us, up to 4294967295000, and frame 6 is refused: java.lang.IllegalArgumentException: frame duration of 281474976711 milliseconds exceeds what JPEG XL stores
+# H35 animate/usable/jxl/none/gap-31-bits
+# after 6 accepted frames: java.lang.IllegalArgumentException: frame duration of 281474976711 milliseconds exceeds what JPEG XL stores
+# H35 animate/empty-file/jxl/none/gap-31-bits
+# the file is lost after a refused frame

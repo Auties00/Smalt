@@ -1,0 +1,6 @@
+structured damage
+stream aac/he-v2
+change damaged
+place 200
+# H18 damaged/reported/aac/he-v2/plain
+# 1 of 1: packet 87 gives 2048 other samples and no failure, ffmpeg says [aac] illegal icc

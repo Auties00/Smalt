@@ -1,0 +1,18 @@
+structured media
+order track-by-track
+t1.codec H264
+t1.pictures 50
+t1.size 128x96
+t1.base 1000
+t1.start 4294967296
+t1.gap 8589934591
+t1.place 4
+t2.codec PCM_S16BE
+t2.rate 22050
+t2.samples 132300
+op1.kind play
+op2.kind remux
+op3.kind transcode
+op4.kind read
+# H27 remux-to-mp4/wrong(packet # of track # moved from # s to # s after the first: t# pts=# dts=? dur=# flags=- si)/matroska/h264+pcm_s16be/gap-31-bits+late+reordered
+# java.lang.AssertionError: packet 5 of track 1 moved from 8589934.831 s to 4294967.535 s after the first: t1 pts=12884902127 dts=? dur=40 flags=- size=353 crc=148ee61a became t1 pts=8589934831 dts=8589934711 dur=40 flags=- size=353 crc=148ee61a

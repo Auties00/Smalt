@@ -1,0 +1,10 @@
+structured media
+container WEBM
+writer mkvmerge
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 65536
+op1.kind play
+# H153 play-sound/plain.length/webm/opus/by-mkvmerge
+# Smalt plays 65144 samples, ffmpeg 65536, coded were 65536: -392, the padding of the last block once more

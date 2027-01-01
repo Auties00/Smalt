@@ -1,0 +1,10 @@
+structured damage
+stream usac/frequency-domain
+change damaged
+place 80
+# H18 damaged/reported/usac/frequency-domain/plain
+# 1 of 1: packet 45 gives 1024 other samples and no failure, ffmpeg says [aist#0:0/aac] [dec:aac] Error submitting packet to decoder: Not yet implemented in FFmpeg, patches welcome
+# H17 damaged/recovered.close/usac/frequency-domain/plain
+# 1 of 1: changed 45: an RMS error of 1.47e-03 after the pre-roll, 1.53e-05 allowed
+# H17 damaged/recovered.close.all/usac/frequency-domain/plain
+# 1 of 1: changed: an RMS error of 1.47e-03 over all places, 1.53e-05 allowed

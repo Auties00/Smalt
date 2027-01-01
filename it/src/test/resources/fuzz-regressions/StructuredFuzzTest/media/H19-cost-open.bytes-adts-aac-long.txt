@@ -1,0 +1,18 @@
+structured media
+container ADTS
+repeat 200
+tags title
+open http-no-ranges
+t1.coder ffmpeg
+t1.rate 24000
+t1.channels 1
+t1.samples 44100
+op1.kind cost
+op3.kind read
+op4.kind ways
+op4.with 15
+op5.kind mp4
+# H19 cost/open.bytes/adts/aac/long
+# 3282279, more than the budget of 1132699 (the headers, the index and the first block, 102 % of the file)
+# 4 ways-packets/http-no-ranges.opens/adts/aac/long
+# the path opens, this way gives java.io.IOException: offset 42 of a stream source was read after its parser released every byte below 3196244; a stream is read once, so it cannot seek back to released bytes

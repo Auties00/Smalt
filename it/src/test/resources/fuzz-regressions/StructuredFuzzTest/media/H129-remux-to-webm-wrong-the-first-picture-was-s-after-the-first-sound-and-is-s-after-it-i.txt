@@ -1,0 +1,27 @@
+structured media
+container WEBM
+writer ffmpeg
+layout live
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.channels 6
+t1.samples 1
+t2.codec VP9
+t2.coder ffmpeg
+t2.pictures 50
+t2.group 12
+op1.kind cost
+op2.kind strip
+op3.kind program
+op3.place 10
+op3.with 14
+op4.kind ways
+op4.with 11
+op5.kind remux
+op5.with 9
+# H129 remux-to-webm/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/webm/opus+vp9/by-ffmpeg+live
+# java.lang.AssertionError: the first picture was 0.0 s after the first sound and is -0.007 s after it in the remuxed file
+# H129 reader-of-webm/audio.pts/webm/opus+vp9/by-ffmpeg+live
+# 1 of 1, packet 0: written -0.007, read 0.0; each has the time of the packet before it
+# without [input:no-judge] ffprobe finds no duration of the file

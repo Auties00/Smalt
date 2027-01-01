@@ -1,0 +1,6 @@
+structured media
+t1.codec FLAC
+op1.kind transcode
+op1.with 5
+# H101 transcode-rate-to-aac/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/matroska/flac/plain
+# java.lang.IllegalArgumentException: bitrate 128000 is not in [12000, 96000], at 8000 Hz

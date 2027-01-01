@@ -59,7 +59,8 @@
         <smalt.test.jvmArgs></smalt.test.jvmArgs>
         <!-- The JUnit tags a build leaves out: the multi-gigabyte conformance suites run in their own CI jobs
              (Av1ArgonTest: mvn test -Dsmalt.test.excludedGroups=none -Dgroups=argon -Dsmalt.test.argon=profile0_core) -->
-        <smalt.test.excludedGroups>argon</smalt.test.excludedGroups>
+        <!-- The checks of the harness run with -Pharness (tools/harness/README.md): they fail for the bugs they find -->
+        <smalt.test.excludedGroups>argon,harness</smalt.test.excludedGroups>
         <!-- The coverage agent the coverage profile adds to the test JVMs -->
         <smalt.test.agent></smalt.test.agent>
         <!-- jdk.management: the allocation tests read the per-thread allocation counter reflectively;
@@ -462,6 +463,14 @@ java.lang.Thread#interrupt()
     </build>
 
     <profiles>
+        <!-- Runs the harness and no other test (tools/harness/README.md); -Dgroups=harness-cost runs one check -->
+        <profile>
+            <id>harness</id>
+            <properties>
+                <smalt.test.excludedGroups>argon</smalt.test.excludedGroups>
+                <groups>harness</groups>
+            </properties>
+        </profile>
         <!--
             Windows x64: the test JVMs, and the child JVMs they start, run with -XX:UseAVX=2 -XX:MaxVectorSize=16. On
             affected Windows hosts (seen on Windows Server 2025, the GitHub runners) JIT-compiled code can lose the

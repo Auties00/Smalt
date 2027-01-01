@@ -1,0 +1,36 @@
+structured media
+container FRAGMENTED_MP4
+tags full
+open stream
+t1.codec AAC
+t1.rate 44100
+t1.samples 132300
+t2.codec OPUS
+t2.rate 48000
+t2.samples 132300
+op1.kind seek
+op2.kind ways
+op2.with 0
+op3.kind edit
+op4.kind remux
+op4.with 4
+op4.amount 1
+op5.kind transcode
+op5.amount 2
+op5.with 14
+# 4 seek-sound/sized.forward/fragmented-mp4/aac+opus/plain
+# 5 of 5: seek to 338116 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 132357 us needs the bytes at offset 6010, which a source read once no longer holds; seek to 1014075 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 808316 us needs the bytes at offset 16783, which a source read once no longer holds; seek to 1690034 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1484275 us needs the bytes at offset 27554, which a source read once no longer holds
+# 4 seek-sound/sized.chain/fragmented-mp4/aac+opus/plain
+# 3 of 5: seek to 1014075 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 808316 us needs the bytes at offset 16783, which a source read once no longer holds; seek to 1690034 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1484275 us needs the bytes at offset 27554, which a source read once no longer holds; seek to 2741814 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 2536055 us needs the bytes at offset 64152, which a source read once no longer holds
+# 4 seek-sound/sized.back/fragmented-mp4/aac+opus/plain
+# 1 of 1: seek to 1690034 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1484275 us needs the bytes at offset 27554, which a source read once no longer holds
+# 4 seek-sound/one-way.forward/fragmented-mp4/aac+opus/plain
+# 5 of 5: seek to 338116 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 132357 us needs the bytes at offset 6010, which a source read once no longer holds; seek to 1014075 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 808316 us needs the bytes at offset 16783, which a source read once no longer holds; seek to 1690034 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1484275 us needs the bytes at offset 27554, which a source read once no longer holds
+# 4 seek-sound/one-way.chain/fragmented-mp4/aac+opus/plain
+# 3 of 5: seek to 1014075 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 808316 us needs the bytes at offset 16783, which a source read once no longer holds; seek to 1690034 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1484275 us needs the bytes at offset 27554, which a source read once no longer holds; seek to 2741814 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 2536055 us needs the bytes at offset 64152, which a source read once no longer holds
+# 4 seek-sound/one-way.back/fragmented-mp4/aac+opus/plain
+# 1 of 1: seek to 1690034 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1484275 us needs the bytes at offset 27554, which a source read once no longer holds
+# H129 ffmpeg-of-matroska/start.second-sound-kept/fragmented-mp4/aac+opus/plain
+# the second sound began 0 us after the first and begins 6500 us after it
+# H185 played-second/apart/matroska/aac+opus/plain
+# the second sound was 6500 us after the sound and is 0: -6500 us later, the sound begin where they did

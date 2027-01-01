@@ -1,0 +1,13 @@
+structured media
+container WEBM
+t1.codec VORBIS
+t1.samples 44100
+t2.codec OPUS
+t2.rate 48000
+t2.samples 44100
+op1.kind remux
+op1.amount 1
+# H129 start/start.second-sound-written/webm/vorbis+opus/plain
+# the second sound was given 0 us after the sound, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H129 ffmpeg-of-matroska/start.second-sound-kept/webm/vorbis+opus/plain
+# the second sound began 6500 us after the first and begins 13500 us after it

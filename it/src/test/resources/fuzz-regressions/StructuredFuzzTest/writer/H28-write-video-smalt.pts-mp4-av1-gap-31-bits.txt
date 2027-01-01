@@ -1,0 +1,12 @@
+structured writer
+kind write
+codec AV1
+gap.power 2^34
+# H28 write-video/smalt.pts/mp4/av1/gap-31-bits
+# packet 1 is 4294967295000.000 ns after the first, written 17179869184000.000 ns after it, a jump of 17179869184 ticks read as 4294967295, the most that 32 bits hold
+# H27 write-video/smalt.duration/mp4/av1/gap-31-bits
+# packet 0 lasts 4294967295000.000 ns, written 17179869184000.000, a jump of 17179869184 ticks read as 4294967295, the most that 32 bits hold
+# H28 write-video/ffprobe.pts/mp4/av1/gap-31-bits
+# packet 1 is 1000.000 ns after the first, written 17179869184000.000 ns after it, a jump of 17179869184 ticks read as 1
+# H27 write-video/ffprobe.duration/mp4/av1/gap-31-bits
+# packet 0 lasts 1000.000 ns, written 17179869184000.000, a jump of 17179869184 ticks read as 1

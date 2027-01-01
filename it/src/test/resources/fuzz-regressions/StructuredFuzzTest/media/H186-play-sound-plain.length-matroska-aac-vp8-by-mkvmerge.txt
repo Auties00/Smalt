@@ -1,0 +1,12 @@
+structured media
+writer mkvmerge
+t1.coder ffmpeg
+t2.codec VP8
+t2.coder ffmpeg
+op1.kind play
+# H186 play-sound/plain.length/matroska/aac+vp8/by-mkvmerge
+# Smalt plays 23549 samples, ffmpeg 23552, coded were 22050: -3, the rounded length is 23549, only by 20 samples of silence that Smalt puts in
+# H186 play-sound/plain.shift/matroska/aac+vp8/by-mkvmerge
+# ffmpeg plays the sound -13 samples later, only by 20 samples of silence that Smalt puts in
+# H186 play-sound/plain.samples/matroska/aac+vp8/by-mkvmerge
+# the second from sample 13 differs from ffmpeg's by 4.265618337640152 dB, shifted by -13 samples, only by 20 samples of silence that Smalt puts in

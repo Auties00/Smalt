@@ -1,0 +1,13 @@
+structured writer
+kind write
+container FRAGMENTED_MP4
+codec HEVC
+start.power 2^13
+start.add 93
+gap.power 2^37
+gap.add 93
+gap.place 3
+# H28 write-video/smalt.pts/fragmented-mp4/hevc/gap-31-bits+late
+# packet 4 is 160093000.000 ns after the first, written 137439073565000.000 ns after it, a jump of 137438953565 ticks read as 40093, its low 32 bits and 40000 more
+# H28 write-video/ffprobe.pts/fragmented-mp4/hevc/gap-31-bits+late
+# packet 4 is 160093000.000 ns after the first, written 137439073565000.000 ns after it, a jump of 137438953565 ticks read as 40093, its low 32 bits and 40000 more

@@ -1,0 +1,14 @@
+structured media
+writer ffmpeg
+t1.codec H264
+t1.coder ffmpeg
+t2.codec AAC
+t2.coder ffmpeg
+t2.samples 44100
+op1.kind remux
+op2.kind play
+# H156 reader-of-mp4/audio.length/matroska/h264+aac/by-ffmpeg
+# 46080 samples were played, now 45114, of ffmpeg's copy 46061: -966; the original leaves out 0 at its start and 0 at its end, the copy 0 and 0; it ends at the rounded length of the original
+# H157 play-copy/plain.length/mp4/h264+aac/by-ffmpeg+rounded
+# Smalt plays 45114 samples, ffmpeg 46080, coded were 44100: -966, the rounded length is 45114
+# without [input:no-judge] the length that the file states is not read: the sound is only held to ffmpeg

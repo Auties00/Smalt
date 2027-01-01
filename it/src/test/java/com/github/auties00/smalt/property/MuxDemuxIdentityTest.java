@@ -27,6 +27,9 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -41,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * containers they cover.
  */
 @DisplayName("Mux then demux")
-class MuxDemuxIdentityTest {
+public class MuxDemuxIdentityTest {
     static Stream<Arguments> singleTrack() {
         var arguments = new ArrayList<Arguments>();
         for (var container : OutputContainer.values()) {
@@ -204,8 +207,17 @@ class MuxDemuxIdentityTest {
         }
     }
 
-    static void assertPackets(String what, OutputContainer container, Streams.Encoded original, Track demuxed,
-                              List<Packet> packets) throws Exception {
+    /**
+     * Fails unless a container gives back the packets of a track, as this class compares them.
+     *
+     * @param what what is compared, for the message
+     * @param container the container
+     * @param original the track and its packets as they were written
+     * @param demuxed the track as it was read
+     * @param packets the packets that were read
+     */
+    public static void assertPackets(String what, OutputContainer container, Streams.Encoded original, Track demuxed,
+                                     List<Packet> packets) throws Exception {
         if (isPcm(original.track().codec())) {
             // PCM has no packets of its own: WAV and AIFF re-chunk it and Matroska stores some layouts in another
             // byte order, so the samples are compared.
@@ -231,15 +243,11 @@ class MuxDemuxIdentityTest {
         if (Math.abs(offset) > tick && !own) {
             throw new AssertionError(what + " moved the first packet by " + offset + " us");
         }
-        var nal = original.track().codec() == Codec.H264 || original.track().codec() == Codec.HEVC;
         var config = original.track().codecConfig().orElse(null);
         for (var index = 0; index < expected.size(); index++) {
             var want = expected.get(index);
             var got = packets.get(index);
-            var same = nal ? sameSlices(original.track().codec(), config, want.data(), got.data())
-                    : original.track().codec() == Codec.AV1 ? sameObus(want.data(), got.data())
-                    : Arrays.equals(want.data(), got.data());
-            if (!same) {
+            if (!sameContents(original.track().codec(), config, want.data(), got.data())) {
                 throw new AssertionError(what + " packet " + index + " differs: " + want.size() + " bytes written, "
                         + got.size() + " read");
             }
@@ -257,6 +265,256 @@ class MuxDemuxIdentityTest {
                 }
             }
         }
+    }
+
+    /** Returns whether two packets hold the same but for what the containers place in their own ways. */
+    private static boolean sameContents(Codec codec, byte[] config, byte[] written, byte[] read) {
+        return switch (codec) {
+            case H264, HEVC -> sameSlices(codec, config, written, read);
+            case AV1 -> sameObus(written, read);
+            default -> Arrays.equals(written, read);
+        };
+    }
+
+    /**
+     * Returns what a copy of a track changed of its contents, or {@code null}: the number of its packets, their bytes
+     * but for what the containers place in their own ways, their key frames, its parameter sets, and of PCM, which
+     * every container cuts in its own way, the samples. The size of the pictures, the rate and the channels of a sound,
+     * and what the codec configuration declares are contents too.
+     *
+     * @param original the track and its packets
+     * @param copy the same track of the copy
+     */
+    public static String changed(Streams.Encoded original, Streams.Encoded copy) throws Exception {
+        var codec = original.track().codec();
+        if (isPcm(codec)) {
+            var want = pcm(original.track(), original.packets());
+            var got = pcm(copy.track(), copy.packets());
+            var at = Arrays.mismatch(want, got);
+            return at < 0 ? null : want.length != got.length ? got.length + " samples, not " + want.length
+                    : "sample " + at + " is " + got[at] + ", not " + want[at];
+        }
+        if (codec != copy.track().codec()) {
+            return "the copy is " + copy.track().codec() + ", not " + codec;
+        }
+        var declared = declared(original.track(), copy.track());
+        if (declared != null) {
+            return declared;
+        }
+        var expected = original.packets();
+        var packets = copy.packets();
+        if (expected.size() != packets.size()) {
+            return packets.size() + " packets, not " + expected.size();
+        }
+        var config = original.track().codecConfig().orElse(null);
+        var copied = copy.track().codecConfig().orElse(null);
+        for (var index = 0; index < expected.size(); index++) {
+            var want = expected.get(index);
+            var got = packets.get(index);
+            if (!sameContents(codec, config, want.data(), got.data())) {
+                return "packet " + index + " of " + want.size() + " bytes has " + got.size() + " or other ones";
+            }
+            if (codec.kind() == TrackKind.VIDEO && want.keyframe() != got.keyframe()) {
+                return "packet " + index + (got.keyframe() ? " is" : " is no longer") + " a key frame";
+            }
+        }
+        if ((codec == Codec.H264 || codec == Codec.HEVC) && config != null) {
+            var sets = hex(parameterSets(codec, config));
+            var found = hex(parameterSets(codec, copied));
+            if (!sets.equals(found)) {
+                return "the parameter sets are " + found + ", not " + sets;
+            }
+        }
+        if (codec == Codec.AV1) {
+            var sets = sequences(original);
+            var found = sequences(copy);
+            if (!sets.equals(found)) {
+                return "the sequence headers are " + found + ", not " + sets;
+            }
+        }
+        return null;
+    }
+
+    /** Returns what the track of a copy says otherwise about its pictures or its sound, or {@code null}. */
+    private static String declared(Track original, Track copy) {
+        if (original instanceof VideoTrack want && copy instanceof VideoTrack got
+                && (want.width() != got.width() || want.height() != got.height())) {
+            return got.width() + "x" + got.height() + ", not " + want.width() + "x" + want.height();
+        }
+        if (original instanceof AudioTrack want && copy instanceof AudioTrack got) {
+            if (want.sampleRate() != got.sampleRate()) {
+                return got.sampleRate() + " Hz, not " + want.sampleRate();
+            }
+            var channels = want.layout().map(ChannelLayout::channels);
+            if (channels.isPresent() && !channels.equals(got.layout().map(ChannelLayout::channels))) {
+                return got.layout() + ", not " + want.layout();
+            }
+        }
+        var before = original.codecConfig().orElse(null);
+        var after = copy.codecConfig().orElse(null);
+        if (before == null || after == null) {
+            return null;
+        }
+        if (original.codec() == Codec.VORBIS) {
+            // the header between the two holds the tags, which a container keeps elsewhere
+            var want = java.util.HexFormat.of().formatHex(withoutComments(before));
+            var got = java.util.HexFormat.of().formatHex(withoutComments(after));
+            return want.equals(got) ? null : "the headers are " + got + ", not " + want;
+        }
+        if (original.codec() == Codec.HEVC && before.length > 18 && after.length > 18
+                && !Arrays.equals(before, 16, 19, after, 16, 19)) {
+            return "the configuration states other samples: " + java.util.HexFormat.of().formatHex(after, 16, 19)
+                    + ", not " + java.util.HexFormat.of().formatHex(before, 16, 19);
+        }
+        // the bytes that state the profile, the level and the format of the samples; of Opus the gain and the channel
+        // mapping, and of FLAC the STREAMINFO: a seek table points into a file that the copy is not (RFC 9639, 8.5). Of Opus
+        // after the padding and the rate before coding, which not every container keeps
+        var end = switch (original.codec()) {
+            case H264, AV1 -> 4;
+            case HEVC -> 13;
+            case AAC -> 2;
+            case FLAC -> 42;
+            case ALAC, OPUS -> Math.max(before.length, after.length);
+            default -> 0;
+        };
+        var from = switch (original.codec()) {
+            case H264, AV1, HEVC -> 1;
+            case OPUS -> 16;
+            // behind the marker and the header of the block, which says whether another one follows
+            case FLAC -> 8;
+            default -> 0;
+        };
+        if (original.codec() == Codec.OPUS && before.length > 11 && after.length > 11) {
+            var want = before[10] & 0xFF | (before[11] & 0xFF) << 8;
+            var got = after[10] & 0xFF | (after[11] & 0xFF) << 8;
+            // WAV and a stream that starts late have none
+            if (want != 0 && got != 0 && want != got) {
+                return "the pre-skip is " + got + ", not " + want;
+            }
+        }
+        return Arrays.equals(before, Math.min(from, before.length), Math.min(end, before.length),
+                after, Math.min(from, after.length), Math.min(end, after.length)) ? null : "the configuration is "
+                + java.util.HexFormat.of().formatHex(after) + ", not " + java.util.HexFormat.of().formatHex(before);
+    }
+
+    /** Returns the first and the third of the headers of Vorbis, which Xiph lacing puts one after the other. */
+    private static byte[] withoutComments(byte[] config) {
+        var position = 1;
+        var sizes = new int[2];
+        for (var header = 0; header < 2; header++) {
+            int part;
+            do {
+                part = config[position++] & 0xFF;
+                sizes[header] += part;
+            } while (part == 255);
+        }
+        var kept = new java.io.ByteArrayOutputStream();
+        kept.write(config, position, sizes[0]);
+        kept.write(config, position + sizes[0] + sizes[1], config.length - position - sizes[0] - sizes[1]);
+        return kept.toByteArray();
+    }
+
+    /** Returns the sequence headers of an AV1 track, of its configuration and its packets, as hex strings. */
+    private static Set<String> sequences(Streams.Encoded stream) {
+        var found = new TreeSet<String>();
+        stream.track().codecConfig().filter(config -> config.length > 4)
+                .ifPresent(config -> found.addAll(obus(Arrays.copyOfRange(config, 4, config.length), 1)));
+        stream.packets().forEach(packet -> found.addAll(obus(packet.data(), 1)));
+        return found;
+    }
+
+    /**
+     * Returns the first packet of a copy whose time from the start of its track differs from the original's by more than
+     * the clocks of the two round, or {@code null}. A copy may begin elsewhere, and the first packet of a sound may be
+     * placed by its padding.
+     *
+     * @param original the track and its packets
+     * @param copy the same track of the copy, with as many packets
+     */
+    public static String moved(Streams.Encoded original, Streams.Encoded copy) throws Exception {
+        var before = original.track().timeBase();
+        var after = copy.track().timeBase();
+        // both ends are rounded, and Matroska counts milliseconds whatever the clock of its track
+        var tolerance = 2 * Math.max(1000, Math.max(before.toMicros(1), after.toMicros(1))) + 2;
+        if (isPcm(original.track().codec())) {
+            // cut otherwise in every container: what lies between the first sample and the last has to last as long
+            var want = span(original);
+            var got = span(copy);
+            if (Math.abs(want - got) <= tolerance) {
+                return null;
+            }
+            var played = samples(copy) * 1_000_000L / ((AudioTrack) copy.track()).sampleRate();
+            return "the sound spans " + got + " us, not " + want + (want > got && Math.abs(got - played) <= tolerance
+                    ? ", without its pauses" : "");
+        }
+        var size = original.packets().size();
+        var middle = java.util.stream.IntStream.range(0, size).map(index -> (index + size / 2) % size).filter(index ->
+                original.packets().get(index).pts() != Packet.NO_TIMESTAMP).findFirst().orElse(-1);
+        if (middle < 0) {
+            return null;
+        }
+        for (var index = 0; index < size; index++) {
+            if (original.packets().get(index).pts() != Packet.NO_TIMESTAMP
+                    && copy.packets().get(index).pts() == Packet.NO_TIMESTAMP) {
+                return "packet " + index + " has no time any more";
+            }
+        }
+        var offset = after.toMicros(copy.packets().get(middle).pts())
+                - before.toMicros(original.packets().get(middle).pts());
+        for (var index = 1; index < size; index++) {
+            if (original.packets().get(index).pts() == Packet.NO_TIMESTAMP) {
+                continue;
+            }
+            var want = before.toMicros(original.packets().get(index).pts()) + offset;
+            var got = after.toMicros(copy.packets().get(index).pts());
+            if (Math.abs(want - got) > tolerance) {
+                return "packet " + index + " is at " + got + " us, not " + want + full(original, copy) + even(copy);
+            }
+        }
+        return null;
+    }
+
+    /** Says that every packet of a copy of a sound lasts as long as the first, as if none of them were shorter (H179). */
+    private static String even(Streams.Encoded copy) {
+        var packets = copy.packets();
+        if (!(copy.track() instanceof AudioTrack) || packets.size() < 3) {
+            return "";
+        }
+        var step = packets.get(1).pts() - packets.getFirst().pts();
+        return java.util.stream.IntStream.range(1, packets.size()).allMatch(index -> packets.get(index).pts()
+                - packets.get(index - 1).pts() == step) ? ", every packet lasts as long as the first" : "";
+    }
+
+    /** Says that the longest step between two packets of a copy is the most that 32 bits of its ticks hold. */
+    private static String full(Streams.Encoded original, Streams.Encoded copy) {
+        var most = 0L;
+        var asked = 0L;
+        for (var index = 1; index < copy.packets().size(); index++) {
+            most = Math.max(most, copy.packets().get(index).pts() - copy.packets().get(index - 1).pts());
+            asked = Math.max(asked, original.track().timeBase().toMicros(original.packets().get(index).pts()
+                    - original.packets().get(index - 1).pts()));
+        }
+        return most == (1L << 32) - 1 && asked > copy.track().timeBase().toMicros(most) ? ", the longest step of the copy"
+                + " is the most that 32 bits hold" : "";
+    }
+
+    /** Returns how many samples of each channel the packets of a PCM track hold. */
+    public static long samples(Streams.Encoded stream) throws Exception {
+        var track = (AudioTrack) stream.track();
+        return pcm(track, stream.packets()).length / track.layout().orElseThrow().channels();
+    }
+
+    /** From the first sample to the last: Matroska does not say how long the last packet lasts, its samples do. */
+    private static long span(Streams.Encoded stream) throws Exception {
+        var track = (AudioTrack) stream.track();
+        var last = stream.packets().getLast();
+        var frames = pcm(track, List.of(last)).length / track.layout().orElseThrow().channels();
+        return track.timeBase().toMicros(last.pts() - stream.packets().getFirst().pts()) + frames * 1_000_000L
+                / track.sampleRate();
+    }
+
+    private static Set<String> hex(List<byte[]> units) {
+        return units.stream().map(java.util.HexFormat.of()::formatHex).collect(Collectors.toCollection(TreeSet::new));
     }
 
     /**
@@ -315,9 +573,18 @@ class MuxDemuxIdentityTest {
     private static List<byte[]> slices(Codec codec, byte[] config, byte[] data) {
         var parameterSets = configNals(codec, config);
         var units = new ArrayList<byte[]>();
-        for (var offset = 0; offset + 4 <= data.length; ) {
+        for (var offset = 0; offset < data.length; ) {
+            if (data.length - offset < 4) {
+                units.add(Arrays.copyOfRange(data, offset, data.length));
+                return units;
+            }
             var length = (data[offset] & 0xFF) << 24 | (data[offset + 1] & 0xFF) << 16 | (data[offset + 2] & 0xFF) << 8
                     | data[offset + 3] & 0xFF;
+            if (length <= 0 || length > data.length - offset - 4) {
+                // no unit: what is left counts as it is
+                units.add(Arrays.copyOfRange(data, offset, data.length));
+                return units;
+            }
             var unit = Arrays.copyOfRange(data, offset + 4, Math.min(data.length, offset + 4 + length));
             offset += 4 + length;
             var type = codec == Codec.HEVC ? (unit[0] >> 1) & 0x3F : unit[0] & 0x1F;
@@ -327,6 +594,12 @@ class MuxDemuxIdentityTest {
             }
         }
         return units;
+    }
+
+    /** Returns the parameter sets of a record: an {@code hvcC} may hold messages beside them (ISO/IEC 14496-15, 8.3.2). */
+    private static List<byte[]> parameterSets(Codec codec, byte[] config) {
+        return configNals(codec, config).stream().filter(unit -> codec != Codec.HEVC || (unit[0] >> 1 & 0x3F) >= 32
+                && (unit[0] >> 1 & 0x3F) <= 34).toList();
     }
 
     /** Returns the NAL units of an {@code avcC} or {@code hvcC} record. */
@@ -367,11 +640,14 @@ class MuxDemuxIdentityTest {
      * which a transport stream adds to key frames and drops.
      */
     private static boolean sameObus(byte[] written, byte[] read) {
-        return obus(written).equals(obus(read));
+        return obus(written, -1).equals(obus(read, -1));
     }
 
-    /** Returns the OBUs of a temporal unit, without temporal delimiters and sequence headers, as hex strings. */
-    private static List<String> obus(byte[] unit) {
+    /**
+     * Returns the payloads of the OBUs of one type as hex strings, or for a negative type all OBUs but temporal
+     * delimiters and sequence headers.
+     */
+    private static List<String> obus(byte[] unit, int only) {
         var result = new ArrayList<String>();
         for (var offset = 0; offset < unit.length; ) {
             var header = unit[offset] & 0xFF;
@@ -386,8 +662,8 @@ class MuxDemuxIdentityTest {
             }
             var end = position + (int) size;
             var type = (header >> 3) & 0x0F;
-            if (type != 1 && type != 2) {
-                result.add(java.util.HexFormat.of().formatHex(unit, offset, end));
+            if (only >= 0 ? type == only : type != 1 && type != 2) {
+                result.add(java.util.HexFormat.of().formatHex(unit, only >= 0 ? position : offset, end));
             }
             offset = end;
         }

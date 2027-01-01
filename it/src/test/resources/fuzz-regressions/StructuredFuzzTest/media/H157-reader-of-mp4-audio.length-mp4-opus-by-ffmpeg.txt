@@ -1,0 +1,15 @@
+structured media
+container MP4
+writer ffmpeg
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 65536
+op1.kind play
+op2.kind remux
+op3.kind transcode
+op4.kind read
+# H157 play-sound/plain.length/mp4/opus/by-ffmpeg
+# Smalt plays 65520 samples, the file states 65536, ffmpeg 65928, coded were 65536: -16, the rounded length is 65520
+# H157 reader-of-mp4/audio.length/mp4/opus/by-ffmpeg
+# 65536 samples were played, now 65520, of ffmpeg's copy 65536: -16; the original leaves out 312 at its start and 0 at its end, the copy 312 and 0

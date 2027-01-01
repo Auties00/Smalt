@@ -1,0 +1,8 @@
+structured media
+t1.codec VORBIS
+t1.coder ffmpeg
+op2.kind remux
+op2.with 2
+op3.kind play
+# H158 play-copy/plain.coded/ogg/vorbis/rounded
+# Smalt and the file agree on 22144 samples, coded were 22050: 94, its last packet whole, as the Matroska file it was copied from states no padding of it

@@ -1,0 +1,18 @@
+structured media
+tags title
+t1.codec H264
+t1.coder ffmpeg
+t1.pictures 50
+t2.codec AAC
+t2.coder ffmpeg
+t2.base 1000000
+t2.start 4294967296
+t2.gap 9007199254740993
+t2.place 13
+op1.kind mp4
+op2.kind seek
+op3.kind play
+op4.kind play
+op5.kind strip
+# H27 mp4/times/matroska/h264+aac/gap-31-bits+late
+# AAC: packet 14 is at 101686817506 us, not 9007203550009433, the longest step of the copy is the most that 32 bits hold

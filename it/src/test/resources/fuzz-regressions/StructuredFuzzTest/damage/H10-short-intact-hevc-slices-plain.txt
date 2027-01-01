@@ -1,0 +1,14 @@
+structured damage
+stream hevc/slices
+change short
+place 54
+# H10 short/intact/hevc/slices/plain
+# 1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures
+# H10 short/recovered.present/hevc/slices/plain
+# 1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) without frames [12]
+# H10 short/recovered.exact/hevc/slices/plain
+# 1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) wrong frames [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+# H10 short/times/hevc/slices/plain
+# 1 of 1: cut short 9: frames only Smalt shows [], only ffmpeg [10, 11, 12]
+# H14 short/threads/hevc/slices/plain
+# 1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures with one thread, .......X......!!!!!!!!!!................. 1 failures with four

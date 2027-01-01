@@ -1,0 +1,136 @@
+# What each rule of the structured inputs compares, for the table of "fuzz.py table" (README.md, What is compared).
+# The first line that fits a rule counts, and a rule that no line fits fails the run. A cell names a tool only where the
+# line does and the tool had answered: "own" is Smalt held to itself or to what was written, which a reader and a writer
+# that are wrong in the same way pass.
+# step	rule	containers	codecs	operation	properties	tracks	judge
+code	.*	.*	.*	-	-	-	-
+write|write-sound|write-video|empty-file	empty-file	.*	.*	-	-	-	-
+write	.*	.*	.*	-	-	-	-
+operation|supported	.*	.*	.*	-	-	-	-
+start	start\.(sound|pictures)	.*	.*	file	start	rule	ffprobe
+start	start\.second-(sound|pictures)	.*	.*	file	start	rule	ffprobe
+start	start\.(second-)?(sound|pictures)-written	.*	.*	file	start	rule	ffprobe
+start	start\.(offset|written)	.*	.*	file	offset	first	ffprobe
+start-of-copy	start\.(sound|pictures)	.*	.*	copy	start	rule	ffprobe
+start-of-copy	start\.second-(sound|pictures)	.*	.*	copy	start	rule	ffprobe
+start-of-copy	start\.offset	.*	.*	copy	offset	first	ffprobe
+duration	.*	.*	.*	-	-	-	-
+late-block	tracks|samples|growth	.*	.*	file	start,offset	all	own
+late-block	.*	.*	.*	-	-	-	-
+agree	smalt\.count	.*	.*	file	order	first of codec	ffprobe
+agree	smalt\.count	(?!mpeg-ts).*	.*	file	start	first of codec	ffprobe
+agree	.*	.*	.*	-	-	-	-
+times	ffprobe\..*	(?!mpeg-ts).*	.*	file	order,start	first of codec	ffprobe
+times	ffprobe\..*	.*	.*	file	order	first of codec	ffprobe
+times	mp4box\..*|MP4Box\..*	.*	.*	file	order,start	first of codec	MP4Box
+times	smalt\.(count|pts|dts|start|duration)	.*	.*	file	order,start	first of codec	own
+times	.*	.*	.*	-	-	-	-
+judges	.*	.*	.*	-	-	-	-
+kept	ffprobe\.second-(sound|pictures)	.*	.*	file	samples,order	rule	ffprobe
+kept	contents	.*	.*	file	samples,order	kind	own
+kept	times|start	.*	.*	file	start	kind	own
+kept	.*	.*	.*	-	-	-	-
+identity	.*	.*	.*	file	order,start	first of codec	own
+reader	packets|bytes	.*	.*	file	order	first of codec	ffprobe
+reader	pts	(?!mpeg-ts).*	.*	file	start,offset	first of codec	ffprobe
+reader	samples	.*	.*	file	length	first of codec	ffmpeg
+reader	waveform|pictures	.*	.*	file	samples	first of codec	ffmpeg
+reader	.*	.*	.*	-	-	-	-
+tags	(?:ffprobe|read|probe)\.(title|artist|album|tracks?|date|comment|genre)	.*	.*	file	tags	all	ffprobe
+tags-of-.*	(?:ffprobe|read|probe)\.(title|artist|album|tracks?|date|comment|genre)	.*	.*	copy	tags	all	ffprobe
+tags	.*	.*	.*	file	tags	all	own
+read|damaged	check read tags|check title read back|check track name read back|check reread tags	.*	.*	edit	tags	all	own
+read|damaged	check seek to the start|check seek to the middle|check seek anywhere	.*	.*	seek	order,start	all	own
+read|damaged	check (order|packets|tracks) after a seek	.*	.*	seek	order	all	own
+read|damaged	check seek back to the start|check whole file after a seek to its start	.*	.*	seek again	order,start	all	own
+read|damaged	check read once with .*	.*	.*	once	order	all	own
+read|damaged	.*	.*	.*	-	-	-	-
+damaged-seeks	seek-(last|first)?-?(bytes|end|middle)|seek|seek-first|seek-last	.*	.*	seek	order	all	own
+damaged-seeks	.*	.*	.*	-	-	-	-
+damaged-ways	.*	.*	.*	-	-	-	-
+decode	length	.*	.*	play	length	sound	own
+decode	.*	.*	.*	-	-	-	-
+play-sound	plain\.coded	.*	.*	file	length	sound	own
+play-sound	plain\.length	.*	.*	play	length	sound	ffmpeg
+play-sound	plain\.shift	caf|mpeg-ts	opus	play	samples	sound	ffmpeg
+play-sound	plain\.shift	.*	.*	play	samples,start	sound	ffmpeg
+play-sound	plain\.(samples|start|bands|dither)	.*	.*	play	samples	sound	ffmpeg
+play-sound	.*	.*	.*	-	-	-	-
+play-copy	plain\.length	.*	.*	copy	length	sound	ffmpeg
+play-copy	plain\.shift	caf|mpeg-ts	opus	copy	samples	sound	ffmpeg
+play-copy	plain\.shift	.*	.*	copy	samples,start	sound	ffmpeg
+play-copy	plain\.(samples|start|bands|dither)	.*	.*	copy	samples	sound	ffmpeg
+play-copy	.*	.*	.*	-	-	-	-
+kept-ffmpeg	ffmpeg\.(second-)?pictures	.*	.*	file	samples	rule	ffmpeg
+kept-ffmpeg	ffmpeg\.second-sound-ends	.*	.*	file	length	rule	ffmpeg
+played-second	apart	.*	.*	play	start	second	ffprobe
+play-pictures	plain\.count	.*	.*	play	length	pictures	ffmpeg
+play-pictures	plain\.pictures	.*	.*	play	samples	pictures	ffmpeg
+play-pictures	.*	.*	.*	-	-	-	-
+seek-sound	(file|sized)\.end	.*	.*	seek	length	sound	own
+seek-sound	(file|sized)\.back-end	.*	.*	seek again	length	sound	own
+seek-sound	(file|sized)\.first	.*	.*	seek	samples,start	sound	own
+seek-sound	(file|sized)\.(forward|back|chain)	.*	.*	seek again	samples,start	sound	own
+seek-sound	.*	.*	.*	-	-	-	-
+seek-ffmpeg	seek\.sound	.*	.*	seek	samples,start	rule	ffmpeg
+seek-ffmpeg	again\.sound	.*	.*	seek again	samples,start	rule	ffmpeg
+show-ffmpeg	first\.pictures	.*	.*	play	start	rule	ffprobe
+show-ffmpeg	seek\.pictures	.*	.*	seek	start	rule	ffprobe
+show-ffmpeg	again\.pictures	.*	.*	seek again	start	rule	ffprobe
+seek-ffmpeg	seek\.offset	.*	.*	seek	offset	first	ffmpeg
+seek-ffmpeg	again\.offset	.*	.*	seek again	offset	first	ffmpeg
+seek-pictures	linear	.*	.*	play	samples,length	pictures	ffmpeg
+seek-pictures	(file|sized)\.first	.*	.*	seek	samples,start	pictures	ffmpeg
+seek-pictures	(file|sized)\.(forward|back|chain)	.*	.*	seek again	samples,start	pictures	ffmpeg
+seek-pictures	.*	.*	.*	-	-	-	-
+program-packets	.*	.*	.*	seek again	order,start	all	own
+program-sound	.*	.*	.*	seek again	samples,start	sound	own
+program-pictures	.*	.*	.*	seek again	samples,start	pictures	own
+cost	.*	.*	.*	-	-	-	-
+ways-packets	(?!file\.).*\.samples	.*	.*	once	order,offset	all	own
+ways-sound	(?!file\.).*\.samples	.*	.*	once	samples,length	sound	own
+ways-pictures	(?!file\.).*\.samples	.*	.*	once	samples,length	pictures	own
+ways-(probe|packets)	(?!file\.).*\.metadata	.*	.*	once	tags	all	own
+ways-.*	.*	.*	.*	-	-	-	-
+edit|strip	title|genre|others|location|has-location	.*	.*	edit	tags	all	own
+edit|strip	packets	.*	.*	edit	order	all	own
+edit-tags	(?:ffprobe|read|probe)\.(title|artist|album|tracks?|date|comment|genre)	.*	.*	edit	tags	all	ffprobe
+edit-ffmpeg|strip-ffmpeg	ffmpeg\.played	.*	.*	edit	samples	all	ffmpeg
+edit-ffmpeg|strip-ffmpeg	ffmpeg\.packets	.*	.*	edit	order	all	ffmpeg
+edit-rest|strip-rest	(edit|strip)/exiftool.*	.*	.*	edit	tags	all	exiftool
+edit-rest|strip-rest	(edit|strip)/ffprobe.*	.*	.*	edit	tags	all	ffprobe
+edit-rest|strip-rest	.*	.*	.*	-	-	-	-
+strip-places	has-location\.after	.*	.*	edit	tags	all	exiftool
+strip-places	.*	.*	.*	-	-	-	-
+remux-to-.*|mp4	contents	.*	.*	copy	samples,order	first	own
+remux-to-.*|mp4	wrong\(packet .*	.*	.*	copy	samples,order	all	own
+remux-to-.*|mp4	wrong\(track .* has .* packets.*	.*	.*	copy	order	all	own
+remux-to-.*|mp4	wrong\(the first picture was .*	.*	.*	copy	start,offset	all	own
+remux-to-.*|mp4	times|start	.*	.*	copy	start	first	own
+remux-to-.*|mp4	copied	.*	.*	copy	offset	first	own
+remux-to-.*|mp4	sound-length	.*	.*	copy	length	sound	own
+remux-to-.*|mp4	.*	.*	.*	-	-	-	-
+reader-of-.*	(audio|video)\.(packets|bytes)	.*	.*	copy	order	named	ffprobe
+reader-of-.*	(audio|video)\.pts	.*	.*	copy	offset	named	ffprobe
+reader-of-.*	file\.start	.*	.*	copy	start	first	ffprobe
+reader-of-.*	audio\.(length|whole-packets)	.*	.*	copy	length	sound	ffmpeg|ffprobe
+reader-of-.*	file\.(title|artist)	.*	.*	copy	tags	all	ffprobe
+reader-of-.*	.*	.*	.*	-	-	-	-
+ffmpeg-of-.*	ffprobe\.second-(sound|pictures)	.*	.*	copy	order	rule	ffprobe
+ffmpeg-of-.*	start\.second-(sound|pictures)-kept	.*	.*	copy	start	rule	ffprobe
+ffmpeg-of-.*	ffmpeg\.second-sound-length	.*	.*	copy	length	rule	ffmpeg
+ffmpeg-of-.*	ffmpeg\.pictures	.*	.*	copy	samples,length	rule	ffmpeg
+ffmpeg-of-.*	ffmpeg\.(second-)?sound(-shift)?	.*	.*	copy	samples	rule	ffmpeg
+played-ffmpeg	ffmpeg\.(second-)?sound(-shift)?	.*	.*	play	samples	rule	ffmpeg
+played-ffmpeg	plain\..*	.*	.*	-	-	-	-
+played-ffmpeg	ffmpeg\.(second-)?sound-length	.*	.*	play	length	rule	ffmpeg
+second-pictures-to-.*	ffmpeg\.second-pictures	.*	.*	copy	samples,length	rule	ffmpeg
+second-pictures-to-.*	ffprobe\.second-pictures	.*	.*	copy	order	rule	ffprobe
+second-pictures-to-.*	(?:ffprobe|read|probe)\.(title|artist|album|tracks?|date|comment|genre)	.*	.*	copy	tags	second	ffprobe
+second-pictures-to-.*	start\.second-pictures-kept	.*	.*	copy	start,offset	rule	ffprobe
+coded-.*	same\.ffmpeg(-level|-mix|-order|-noise|-edge)?	.*	.*	play	samples	first	ffmpeg
+coded-.*	same\.ffmpeg-length	.*	.*	play	length	first	ffmpeg
+coded-.*	same\.(smalt.*|channels)	.*	.*	-	-	-	-
+played-offset	apart	.*	.*	play	offset	first	ffprobe
+transcode-.*|package-.*	.*	.*	.*	-	-	-	-
+refused	.*	.*	.*	-	-	-	-

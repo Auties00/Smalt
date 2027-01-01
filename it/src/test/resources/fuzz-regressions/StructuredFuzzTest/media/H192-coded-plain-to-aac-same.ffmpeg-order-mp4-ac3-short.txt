@@ -1,0 +1,12 @@
+structured media
+container MP4
+t1.codec AC3
+t1.rate 48000
+t1.channels 6
+t1.samples 2048
+op1.kind transcode
+op1.place 80
+op1.amount 7
+op1.with 14
+# H192 coded-plain-to-aac/same.ffmpeg-order/mp4/ac3/short
+# ffmpeg plays the six channels in the order [1, 2, 0, 5, 3, 4], the one in which AAC codes them, the centre first

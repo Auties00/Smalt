@@ -1,0 +1,8 @@
+structured damage
+stream hevc/closed-gop
+change lost
+place 60
+# H2 lost/intact/hevc/closed-gop/plain
+# 1 of 1: lost 9 .........!!-.............................
+# H2 lost/times/hevc/closed-gop/plain
+# 1 of 1: lost 9: frames only Smalt shows [9, 10], only ffmpeg [], all wrong and unmarked

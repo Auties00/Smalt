@@ -1,0 +1,18 @@
+structured media
+container MP3
+tags full
+open short-reads
+t1.codec MP3
+t1.samples 132300
+op2.kind transcode
+op2.place 138
+op2.amount 12
+op2.with 3
+op3.kind play
+op4.kind ways
+op4.with 10
+op5.kind seek
+# 4 seek-sound/sized.back/matroska/mp3/plain
+# 1 of 1: seek to 3368227 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 99891, which a source read once no longer holds
+# 4 seek-sound/one-way.back/matroska/mp3/plain
+# 1 of 1: seek to 3368227 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 99891, which a source read once no longer holds

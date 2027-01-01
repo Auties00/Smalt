@@ -1,0 +1,50 @@
+structured media
+container WEBM
+tags full
+open stream
+t1.codec OPUS
+t1.rate 48000
+t1.samples 132300
+t2.codec VORBIS
+t2.rate 44100
+t2.samples 132300
+op1.kind seek
+op2.kind ways
+op2.with 0
+op3.kind edit
+op4.kind remux
+op4.with 0
+op4.amount 1
+op5.kind transcode
+op5.amount 2
+op5.with 14
+# H129 reader/pts/webm/opus/plain
+# 139 of 139, packet 0: written -0.0065, read 0.0
+# H129 start/start.sound-written/webm/opus+vorbis/plain
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H129 start/start.second-sound-written/webm/opus+vorbis/plain
+# the second sound was given 0 us after the sound, ffprobe finds it at -6500, -6500 us later, the delay of Opus of the first one
+# 4 seek-sound/sized.back/webm/opus+vorbis/plain
+# 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 74377, which a source read once no longer holds
+# 4 seek-sound/one-way.back/webm/opus+vorbis/plain
+# 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 74377, which a source read once no longer holds
+# H181 seek-ffmpeg/seek.sound/webm/opus+vorbis/plain
+# a seek to 860938 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/webm/opus+vorbis/plain
+# a seek to 1853188 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/webm/opus+vorbis/plain
+# a seek to 364813 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/opus+vorbis/plain
+# a seek to 860938 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/opus+vorbis/plain
+# a seek to 1853188 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/opus+vorbis/plain
+# a seek to 364813 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H129 ffmpeg-of-matroska/start.second-sound-kept/webm/opus+vorbis/plain
+# the second sound began -6500 us after the first and begins -13500 us after it
+# H129 reader-of-matroska/file.start/webm/opus+vorbis/plain
+# the copy starts 0.007 s later
+# H55 played-ffmpeg/ffmpeg.second-sound-length/matroska/opus+vorbis/plain
+# ffmpeg plays 132212 samples, of the original 132352, which is where its last packet begins
+# H129 played-second/apart/matroska/opus+vorbis/plain
+# the second sound was -13500 us after the sound and is 0: 13500 us later, the sound begin -13500 us later than before

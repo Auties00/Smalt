@@ -1,0 +1,9 @@
+structured media
+container MP4
+writer ffmpeg
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+op1.kind play
+# H157 play-sound/plain.length/mp4/opus/by-ffmpeg
+# Smalt plays 22032 samples, the file states 22050, ffmpeg 22728, coded were 22050: -18, the rounded length is 22032

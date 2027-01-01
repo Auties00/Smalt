@@ -24,14 +24,19 @@ public final class FuzzRun {
     private final Class<? extends Exception> family;
     private final boolean thorough;
     private final List<String> rejections = new ArrayList<>();
+    private final List<Throwable> found;
+    private final java.util.Map<String, Integer> checks = new java.util.LinkedHashMap<>();
+    private final List<String> leftOut = new ArrayList<>();
+    private final java.util.Map<String, String> refused = new java.util.LinkedHashMap<>();
     private int accepted;
     private long outputs;
     private String skipped;
 
-    FuzzRun(String target, Class<? extends Exception> family, boolean thorough) {
+    FuzzRun(String target, Class<? extends Exception> family, boolean thorough, List<Throwable> found) {
         this.target = target;
         this.family = family;
         this.thorough = thorough;
+        this.found = found;
     }
 
     /**
@@ -46,7 +51,56 @@ public final class FuzzRun {
      * @return {@code true} if the alternative runs
      */
     public boolean sampled(byte[] data, int choice, int choices) {
-        return thorough || Integer.remainderUnsigned(Arrays.hashCode(data), choices) == choice;
+        if (thorough || Integer.remainderUnsigned(Arrays.hashCode(data), choices) == choice) {
+            return true;
+        }
+        leftOut.add("way " + (choice + 1) + " of " + choices);
+        return false;
+    }
+
+    /** {@return how often each check ran, by its name, in the order of the first time} */
+    public java.util.Map<String, Integer> checks() {
+        return checks;
+    }
+
+    /**
+     * Records that Smalt says that it does not support something, so that the table of all inputs lists it and holds it to
+     * what the documentation promises.
+     *
+     * @param what what it was asked for
+     * @param how the exception, or the method that said no
+     */
+    public void refuse(String what, String how) {
+        refused.putIfAbsent(what, how);
+    }
+
+    /** {@return what Smalt refused as not supported, each with the exception or the method that said no} */
+    public java.util.Map<String, String> refused() {
+        return refused;
+    }
+
+    /** {@return the ways a hash of the input left out, none in a thorough run} */
+    public List<String> leftOut() {
+        return List.copyOf(leftOut);
+    }
+
+    /**
+     * Runs one check inside a step. What it finds ends the step, or under {@link Fuzz#all} is kept, so that the checks
+     * after it run too; an exception of the family is for the step in either case.
+     *
+     * @param name the name of the check, for the counts
+     * @param check the check
+     */
+    void check(String name, Throwing.Runnable check) throws Exception {
+        checks.merge(name, 1, Integer::sum);
+        try {
+            check.run();
+        } catch (Throwable thrown) {
+            if (family.isInstance(thrown) || thrown instanceof IOException) {
+                throw (Exception) thrown;
+            }
+            keep(thrown);
+        }
     }
 
     /**
@@ -57,15 +111,17 @@ public final class FuzzRun {
      * @return {@code true} if the step completed, {@code false} if it threw a failure of the family
      */
     public boolean step(String name, Throwing.Runnable action) throws Exception {
+        checks.merge(name, 1, Integer::sum);
         try {
             action.run();
             accepted++;
             return true;
-        } catch (Exception exception) {
-            if (!family.isInstance(exception) && !(exception instanceof IOException)) {
-                throw exception;
+        } catch (Throwable thrown) {
+            if (!family.isInstance(thrown) && !(thrown instanceof IOException)) {
+                keep(thrown);
+                return false;
             }
-            rejected(name, exception);
+            rejected(name, (Exception) thrown);
             return false;
         }
     }
@@ -79,15 +135,17 @@ public final class FuzzRun {
      * @return the value, or empty if the step threw a failure of the family or returned {@code null}
      */
     public <T> Optional<T> value(String name, Throwing.Supplier<T> action) throws Exception {
+        checks.merge(name, 1, Integer::sum);
         try {
             var value = action.get();
             accepted++;
             return Optional.ofNullable(value);
-        } catch (Exception exception) {
-            if (!family.isInstance(exception) && !(exception instanceof IOException)) {
-                throw exception;
+        } catch (Throwable thrown) {
+            if (!family.isInstance(thrown) && !(thrown instanceof IOException)) {
+                keep(thrown);
+                return Optional.empty();
             }
-            rejected(name, exception);
+            rejected(name, (Exception) thrown);
             return Optional.empty();
         }
     }
@@ -102,17 +160,33 @@ public final class FuzzRun {
      * @return the value, or empty if the step threw a {@link MediaException} or returned {@code null}
      */
     public <T> Optional<T> optional(String name, Throwing.Supplier<T> action) throws Exception {
+        checks.merge(name, 1, Integer::sum);
         try {
             var value = action.get();
             accepted++;
             return Optional.ofNullable(value);
         } catch (MediaException.Unsupported exception) {
             Fuzz.check(target + ": " + name, exception);
+            refuse(name, exception.getClass().getSimpleName());
             return Optional.empty();
         } catch (MediaException | IOException exception) {
             rejected(name, exception);
             return Optional.empty();
+        } catch (Throwable thrown) {
+            keep(thrown);
+            return Optional.empty();
         }
+    }
+
+    /** Keeps what a step found for {@link Fuzz#all}, or ends the run with it. */
+    private void keep(Throwable thrown) throws Exception {
+        if (found == null || thrown instanceof InterruptedException) {
+            if (thrown instanceof Error error) {
+                throw error;
+            }
+            throw (Exception) thrown;
+        }
+        found.add(thrown);
     }
 
     private void rejected(String name, Exception exception) {
@@ -130,12 +204,27 @@ public final class FuzzRun {
     }
 
     /**
-     * Records a rejection that did not come from an exception, for example an output the target checks.
+     * Records a rejection that did not come from an exception of the family, because the target itself refuses the
+     * input before it reaches Smalt. An output that fails a check is never a rejection but an {@link AssertionError},
+     * and an unchecked exception of Smalt goes through {@link #accept}.
      *
      * @param reason what was rejected
      */
     public void reject(String reason) {
         rejections.add(reason);
+    }
+
+    /**
+     * Records an unchecked exception that Smalt documents for an input of this kind, as a rejection. An unchecked
+     * exception caused by an input is a finding; the few accepted ones are listed, each with its reason and whether the
+     * owner approved it, in {@link FuzzDifferences}, and {@code fuzz.py} names those not approved yet in every run.
+     *
+     * @param id the entry of the list
+     * @param exception the exception
+     */
+    public void accept(String id, RuntimeException exception) {
+        FuzzDifferences.require(id);
+        rejections.add(id + ": " + exception);
     }
 
     /**

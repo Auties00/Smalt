@@ -1,0 +1,22 @@
+structured media
+writer ffmpeg
+t1.codec AAC
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 44100
+op1.kind play
+op2.kind remux
+op2.with 4
+op3.kind play
+# H156 play-sound/plain.length/matroska/aac/by-ffmpeg
+# Smalt plays 45072 samples, ffmpeg 46080, coded were 44100: -1008, the rounded length is 45072
+# H23 ffmpeg-of-matroska/ffmpeg.sound/matroska/aac/by-ffmpeg
+# what ffmpeg plays of the copy differs by -4 dB from what it plays of the original, shifted by -48 samples
+# H23 reader-of-matroska/audio.length/matroska/aac/by-ffmpeg
+# 46080 samples were played, now 45600, of ffmpeg's copy 46080: -480; the original leaves out 0 at its start and 0 at its end, the copy 0 and 480, in 30 packets
+# H55 play-copy/plain.length/matroska/aac/by-ffmpeg
+# Smalt plays 45024 samples, ffmpeg 45600, coded were 44100: -576, which is where its last packet begins, only by 448 samples of silence that Smalt puts in
+# H23 play-copy/plain.shift/matroska/aac/by-ffmpeg
+# ffmpeg plays the sound -4027 samples later, the file cuts samples out behind 30 packets before the last, only by 448 samples of silence that Smalt puts in
+# H23 play-copy/plain.samples/matroska/aac/by-ffmpeg
+# the second from sample 4027 differs from ffmpeg's by -2.8248819125897704 dB, shifted by -4027 samples, the file cuts samples out behind 30 packets before the last, only by 448 samples of silence that Smalt puts in

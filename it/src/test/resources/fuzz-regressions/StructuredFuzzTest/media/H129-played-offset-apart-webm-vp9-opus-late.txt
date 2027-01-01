@@ -1,0 +1,42 @@
+structured media
+container WEBM
+t1.codec VP9
+t1.pictures 50
+t1.base 1000000
+t1.start 500000
+t2.codec OPUS
+t2.rate 48000
+t2.samples 65536
+op1.kind play
+op2.kind seek
+op3.kind transcode
+op3.amount 4
+op4.kind play
+# H129 start/start.written/webm/vp9+opus/late
+# the sound was given -500000 us after the pictures, ffprobe finds it at -493500, 6500 us later, the delay of Opus of the later one
+# 4 seek-sound/sized.back/webm/vp9+opus/late
+# 1 of 1: seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 73734, which a source read once no longer holds
+# 4 seek-sound/one-way.back/webm/vp9+opus/late
+# 1 of 1: seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 73734, which a source read once no longer holds
+# H181 seek-ffmpeg/seek.sound/webm/vp9+opus/late
+# a seek to 900000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/webm/vp9+opus/late
+# a seek to 900000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/vp9+opus/late
+# a seek to 900000 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/webm/vp9+opus/late
+# a seek to 900000 us gives the sound 6500 us after the picture, all the time that the sound begins from time zero
+# 4 seek-pictures/sized.forward/webm/vp9+opus/late
+# 1 of 5: seek to 540001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 5289, which a source read once no longer holds
+# 4 seek-pictures/sized.chain/webm/vp9+opus/late
+# 3 of 5: seek to 1020001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 13496, which a source read once no longer holds; seek to 1980001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 46169, which a source read once no longer holds; seek to 2460001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 70509, which a source read once no longer holds
+# 4 seek-pictures/sized.back/webm/vp9+opus/late
+# 1 of 1: seek to 1500001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 73734, which a source read once no longer holds
+# 4 seek-pictures/one-way.forward/webm/vp9+opus/late
+# 1 of 5: seek to 540001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 5289, which a source read once no longer holds
+# 4 seek-pictures/one-way.chain/webm/vp9+opus/late
+# 3 of 5: seek to 1020001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 13496, which a source read once no longer holds; seek to 1980001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 46169, which a source read once no longer holds; seek to 2460001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 70509, which a source read once no longer holds
+# 4 seek-pictures/one-way.back/webm/vp9+opus/late
+# 1 of 1: seek to 1500001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 73734, which a source read once no longer holds
+# H129 played-offset/apart/webm/vp9+opus/late
+# the sound was -493500 us after the pictures and is -500000: -6500 us later, the pictures begin where they did

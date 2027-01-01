@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
  *   <li>MPEG-DASH: {@link DashValidator}, likewise, with the MPD schema of ISO/IEC 23009-1.</li>
  * </ul>
  * The reference validators run where they are on {@code PATH}, without skipping when they are not: CI provisions
- * them (MP4Box everywhere but Windows, the others on every runner, see {@code tools/testdata/oracles.tsv}) and
+ * them (on every runner, see {@code tools/testdata/oracles.tsv}) and
  * {@code smalt.test.requireOracles} makes a provisioned one that is missing fail. Every finding fails the calling
  * test with its location.
  */

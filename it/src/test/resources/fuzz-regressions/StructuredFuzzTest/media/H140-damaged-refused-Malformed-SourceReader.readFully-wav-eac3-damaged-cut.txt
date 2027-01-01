@@ -1,0 +1,22 @@
+structured media
+container WAV
+tags full
+damage.kind cut
+damage.place 236
+t1.codec EAC3
+t1.coder ffmpeg
+t1.rate 32000
+t1.channels 1
+t1.samples 4000
+op1.kind transcode
+op1.place 128
+op1.amount 7
+op1.with 12
+op2.kind play
+op3.kind seek
+op4.kind read
+op5.kind mp4
+# H140 damaged/refused(Malformed@SourceReader.readFully)/wav/eac3/damaged-cut
+# java.lang.AssertionError: a file demuxes to its end and the same bytes read once do not, in Ac3FramesDemuxer.readUnit
+# H140 damaged-ways/stream/wav/eac3/damaged-cut
+# a stream plays nothing of what the file gives

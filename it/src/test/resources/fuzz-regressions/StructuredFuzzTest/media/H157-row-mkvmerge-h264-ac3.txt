@@ -1,0 +1,11 @@
+structured media
+writer mkvmerge
+t1.codec H264
+t1.coder ffmpeg
+t2.codec AC3
+t2.coder ffmpeg
+t2.samples 44100
+op1.kind play
+op2.kind read
+# H157 play-sound/plain.length/matroska/h264+ac3/by-mkvmerge
+# Smalt plays 44541 samples, ffmpeg 44544, coded were 44100: -3, the rounded length is 44541

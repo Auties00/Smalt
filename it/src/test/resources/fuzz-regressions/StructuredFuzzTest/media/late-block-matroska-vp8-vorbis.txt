@@ -1,0 +1,6 @@
+structured media
+t1.codec VP8
+t1.coder ffmpeg
+t2.codec VORBIS
+t2.coder ffmpeg
+op1.kind remux

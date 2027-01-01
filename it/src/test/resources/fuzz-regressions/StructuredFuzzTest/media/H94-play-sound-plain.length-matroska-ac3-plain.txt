@@ -1,0 +1,12 @@
+structured media
+t1.codec AC3
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 9600
+op1.kind play
+op2.kind remux
+op3.kind play
+# H94 play-sound/plain.length/matroska/ac3/plain
+# Smalt plays 9600 samples, ffmpeg 10496, coded were 9344: -896, the delay of the codec more than were coded
+# H94 reader-of-mp4/audio.length/matroska/ac3/plain
+# 10496 samples were played, now 9600, of ffmpeg's copy 10752: -896; the original leaves out 0 at its start and 0 at its end, the copy 256 and 0

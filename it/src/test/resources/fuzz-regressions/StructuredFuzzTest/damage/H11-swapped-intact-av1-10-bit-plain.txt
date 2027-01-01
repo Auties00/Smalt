@@ -1,0 +1,6 @@
+structured damage
+stream av1/10-bit
+change swapped
+place 75
+# H11 swapped/intact/av1/10-bit/plain
+# 1 of 1: swapped 12 .............!!--!-!----................. 7 failures

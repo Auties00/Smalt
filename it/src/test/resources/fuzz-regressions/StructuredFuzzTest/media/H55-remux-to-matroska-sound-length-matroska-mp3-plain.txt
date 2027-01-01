@@ -1,0 +1,7 @@
+structured media
+t1.codec MP3
+t1.samples 44100
+op1.kind remux
+op1.with 4
+# H55 remux-to-matroska/sound-length/matroska/mp3/plain
+# the copy plays 44938 samples, the original 46080 of 44100 coded, its track states 44938, which is where its last packet begins

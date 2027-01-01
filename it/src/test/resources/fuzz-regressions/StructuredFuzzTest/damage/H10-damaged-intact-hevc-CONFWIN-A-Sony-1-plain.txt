@@ -1,0 +1,10 @@
+structured damage
+stream hevc/CONFWIN_A_Sony_1
+change damaged
+place 101
+# H10 damaged/intact/hevc/CONFWIN_A_Sony_1/plain
+# 1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures
+# H63 damaged/times/hevc/CONFWIN_A_Sony_1/plain
+# 1 of 1: damaged 15: frames only Smalt shows [], only ffmpeg [15]
+# H14 damaged/threads/hevc/CONFWIN_A_Sony_1/plain
+# 1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!!-!!!!!!!!!........... 1 failures with four

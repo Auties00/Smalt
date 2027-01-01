@@ -1,0 +1,24 @@
+# What to make of a cell of the table that no outside tool fills (README.md, What is compared): a mark, patterns for kind,
+# value, track, operation and property, and the reason. enough=<operation>:<property>: the word of Smalt is enough there,
+# as long as an outside tool judges that other cell of the same input; check: another check of the harness compares it, on
+# how many inputs; none: there is nothing to compare; limit: nobody compares it.
+enough=play:samples	.*	.*	.*	once	samples	a file read once as a stream gives bit for bit what it gives by its path (ways): the samples and pictures, which ffmpeg plays too
+enough=play:length	.*	.*	.*	once	length	a file read once as a stream gives bit for bit what it gives by its path (ways): as many as ffmpeg plays
+enough=file:offset	.*	.*	.*	once	offset	a file read once as a stream gives bit for bit what it gives by its path (ways): packets with their times, which ffprobe finds too
+enough=file:order	.*	.*	.*	once	order	a file read once as a stream gives bit for bit what it gives by its path (ways): the packets in their order, which ffprobe finds too
+enough=play:samples	any container	aiff	.*	once	order	a file read once as a stream gives bit for bit what it gives by its path (ways): AIFF has no packets, and ffmpeg plays the samples in their order
+enough=file:tags	.*	.*	.*	once	tags	a file read once as a stream gives bit for bit what it gives by its path (ways): the tags, which ffprobe and ExifTool read too
+enough=file:order	.*	.*	.*	seek|seek again	order	the packets after a seek are bit for bit those of a read from the start, which ffprobe finds too
+enough=play:length	.*	.*	.*	seek|seek again	length	what plays after a seek ends where playing through ends: as many samples as ffmpeg plays
+enough=play:samples	any container	aiff	.*	seek|seek again	order	the packets after a seek are bit for bit those of a read from the start: AIFF has none of its own, and ffmpeg plays the samples in their order
+enough=file:start	.*	.*	second .*	seek|seek again	start	the packets after a seek have the times of a read from the start, whose first one ffprobe finds too
+enough=play:samples	any container	aiff	.*	file	start	AIFF has no field for a time: a sound that began later would play other samples than in ffmpeg
+enough=copy from:offset	any container	mpeg-ts	.*	copy from	start	the clock of a transport stream begins anywhere: ffprobe is asked for the offset between sound and pictures of the copy
+enough=file:offset	any codec	PCM_.*	.*	copy from	offset	each container cuts PCM into other packets, whose times cannot be compared one by one: ffprobe finds the offset of the original and of the copy (start, start-of-copy)
+enough=play:samples	any container	aiff	.*	file	order	AIFF has no packets: their order is that of the samples, which ffmpeg plays
+none	.*	.*	second .*	play|seek|seek again|once	samples|length	AudioReader and VideoReader play the first track of a kind only (their Javadoc); a second one is read as packets, whose order is compared
+none	any track	.*	.*pictures.*	file|seek|seek again|copy from|copy into	length	pictures have no length of their own: their number and times are the order and the start
+none	any codec	H264|HEVC|VP8|VP9|AV1	.*	file|seek|seek again	length	pictures have no length of their own: their number and times are the order and the start
+none	.*	.*	second pictures	play	.*	VideoReader plays the first pictures only (its Javadoc)
+limit	.*	AV1 in mpeg-ts	.*	play|seek|seek again	samples	ffmpeg gives the pictures of AV1 in a transport stream without their times, and GPAC refuses the form that Smalt writes: what is written and what is copied is compared, what VideoReader shows is not
+limit	.*	OPUS in wav	.*	play|seek|seek again|copy from|copy into	samples	no other tool reads Opus in WAV (BUGS.md H104)

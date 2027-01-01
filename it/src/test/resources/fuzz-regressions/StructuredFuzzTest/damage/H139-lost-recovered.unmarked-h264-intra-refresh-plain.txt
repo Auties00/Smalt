@@ -1,0 +1,7 @@
+structured damage
+stream h264/intra-refresh
+change lost
+# H139 lost/recovered.unmarked/h264/intra-refresh/plain
+# 1 of 1: lost 1 .-XXXXXXXXXXXXXXXXXXXddddddddddddddddddd. (RECOVERY at 12) exact but marked frames [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]
+# H139 lost/keyframe/h264/intra-refresh/plain
+# 1 of 1: lost 1: still asks for a key frame at frames [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39]

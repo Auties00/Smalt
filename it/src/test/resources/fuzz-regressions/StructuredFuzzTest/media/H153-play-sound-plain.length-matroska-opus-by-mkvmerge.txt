@@ -1,0 +1,8 @@
+structured media
+writer mkvmerge
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+op1.kind play
+# H153 play-sound/plain.length/matroska/opus/by-mkvmerge
+# Smalt plays 21768 samples, ffmpeg 22050, coded were 22050: -282, the rounded length is 22362, the padding of the last block once more

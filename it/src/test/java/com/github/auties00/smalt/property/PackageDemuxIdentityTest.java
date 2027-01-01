@@ -45,7 +45,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * times are checked to increase and to precede the presentation times, which are exact.
  */
 @DisplayName("Package then demux")
-class PackageDemuxIdentityTest {
+public class PackageDemuxIdentityTest {
     static Stream<Arguments> cases() {
         var arguments = new ArrayList<Arguments>();
         for (var codec : Catalog.smaltCodecs()) {
@@ -67,7 +67,18 @@ class PackageDemuxIdentityTest {
     @MethodSource("cases")
     @DisplayName("returns the packets of one track unchanged")
     void single(String layout, Codec codec) throws Exception {
-        var stream = Catalog.stream(codec);
+        check(layout, Catalog.stream(codec), 200_000);
+    }
+
+    /**
+     * Fails unless a package of one track gives back its packets.
+     *
+     * @param layout {@code hls-ts}, {@code hls-cmaf} or {@code dash}
+     * @param stream the track and its packets
+     * @param segmentMicros the length of a segment, in microseconds
+     */
+    public static void check(String layout, Streams.Encoded stream, long segmentMicros) throws Exception {
+        var codec = stream.track().codec();
         var options = switch (layout) {
             case "hls-ts" -> PackagingOptions.hls();
             case "hls-cmaf" -> PackagingOptions.hlsCmaf();
@@ -75,7 +86,7 @@ class PackageDemuxIdentityTest {
         };
         var files = new LinkedHashMap<String, byte[]>();
         try (var writer = Packager.open(List.of(Rendition.builder(List.of(stream.track())).name("r").build()),
-                output(files), options.toBuilder().segmentMicros(200_000).noTags().build())) {
+                output(files), options.toBuilder().segmentMicros(segmentMicros).noTags().build())) {
             for (var packet : stream.packets()) {
                 writer.writePacket("r", packet);
             }
@@ -117,6 +128,8 @@ class PackageDemuxIdentityTest {
                 packets = retimed;
             }
             MuxDemuxIdentityTest.assertPackets(what, container, stream, read, packets);
+            var changed = MuxDemuxIdentityTest.changed(stream, new Streams.Encoded(read, packets));
+            assertTrue(changed == null, what + ": " + changed);
         }
     }
 

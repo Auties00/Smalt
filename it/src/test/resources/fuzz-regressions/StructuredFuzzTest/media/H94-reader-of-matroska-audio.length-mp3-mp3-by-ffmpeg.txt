@@ -1,0 +1,28 @@
+structured media
+container MP3
+writer ffmpeg
+t1.codec MP3
+t1.coder ffmpeg
+t1.rate 32000
+t1.samples 132300
+op1.kind remux
+op1.with 4
+op2.kind transcode
+op2.place 42
+op2.with 4
+op3.kind edit
+op3.amount 10
+op4.kind seek
+op5.kind read
+# H94 remux-to-matroska/sound-length/mp3/mp3/by-ffmpeg
+# the copy plays 132527 samples, the original 132300, its track states 133632, 227 more, its last block has no padding
+# H94 reader-of-matroska/audio.length/mp3/mp3/by-ffmpeg
+# 132300 samples were played, now 132527, of ffmpeg's copy 133405: 227; the original leaves out 1105 at its start and 227 at its end, the copy 0 and 0
+# 4 seek-sound/sized.chain/matroska/aac/by-ffmpeg
+# 2 of 5: seek to 1610720 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 16405, which a source read once no longer holds; seek to 1770750 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 16405, which a source read once no longer holds
+# 4 seek-sound/sized.back/matroska/aac/by-ffmpeg
+# 1 of 1: seek to 1150554 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 50680, which a source read once no longer holds
+# 4 seek-sound/one-way.chain/matroska/aac/by-ffmpeg
+# 2 of 5: seek to 1610720 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 16405, which a source read once no longer holds; seek to 1770750 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 16405, which a source read once no longer holds
+# 4 seek-sound/one-way.back/matroska/aac/by-ffmpeg
+# 1 of 1: seek to 1150554 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 50680, which a source read once no longer holds

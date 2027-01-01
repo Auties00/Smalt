@@ -1,0 +1,10 @@
+structured media
+container WAV
+repeat 200
+t1.codec MP3
+t1.samples 44100
+op1.kind cost
+# H19 cost/open.bytes/wav/mp3/long
+# 3355914, more than the budget of 1208758 (the headers, the index and the first block, 100 % of the file)
+# H19 cost/first.bytes/wav/mp3/long
+# 3605744, more than the budget of 1208763 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 107 % of the file)

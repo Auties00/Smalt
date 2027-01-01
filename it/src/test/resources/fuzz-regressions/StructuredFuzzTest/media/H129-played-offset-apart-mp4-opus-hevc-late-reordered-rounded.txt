@@ -1,0 +1,13 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t2.codec HEVC
+t2.group 4b
+t2.base 1000
+t2.start 40000
+op2.kind remux
+op3.kind transcode
+# H129 start/start.written/matroska/opus+hevc/late+reordered
+# the sound was given -40000000 us after the pictures, ffprobe finds it at -39993500, 6500 us later, the delay of Opus of the later one
+# H129 played-offset/apart/mp4/opus+hevc/late+reordered+rounded
+# the sound was -39993000 us after the pictures and is -39999667: -6667 us later, the pictures begin where they did

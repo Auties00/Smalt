@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+/* the font has two heights: of its hhea table, which Chrome takes on macOS and Linux, and of the win fields of OS/2, which it
+   takes on Windows. The first is meant */
+@font-face { font-family: "Test font"; src: url(font.ttf); ascent-override: 80%; descent-override: 20%;
+  line-gap-override: 0%; }
+body { margin: 0; background: black; }
+video { position: absolute; left: 0; top: 0; }
+/* the text alone is measured: no box behind it, and no window left by the video */
+video::cue { font-family: "Test font"; background: transparent; }
+/* the default colors of the classes (WebVTT 5.1), which Chrome does not have by itself */
+video::cue(.red) { color: red; }
+video::cue(.lime) { color: lime; }
+video::cue(.blue) { color: blue; }
+video::cue(.yellow) { color: yellow; }
+video::cue(.cyan) { color: cyan; }
+video::cue(.magenta) { color: magenta; }
+</style>
+</head>
+<body>
+<video id="video" width="640" height="360" muted src="pictures.mp4"><track kind="subtitles" src="cues.vtt" default></video>
+<script>
+'use strict';
+/** Resolves once the cues of the first second are drawn over the video. */
+async function shown() {
+  const video = document.getElementById('video');
+  await document.fonts.load('20px "Test font"');
+  await new Promise((done, failed) => {
+    video.addEventListener('seeked', done, {once: true});
+    video.addEventListener('error', () => failed(video.error.message), {once: true});
+    video.currentTime = 0.5;
+  });
+  const track = document.querySelector('track');
+  for (let i = 0; i < 500 && track.readyState < 2; i++) {
+    await new Promise(done => setTimeout(done, 10));
+  }
+  if (track.readyState !== 2) {
+    throw new Error('the cues were not read: ' + track.readyState);
+  }
+  for (let i = 0; i < 5; i++) {
+    await new Promise(done => requestAnimationFrame(done));
+  }
+  return Array.from(video.textTracks[0].activeCues).length;
+}
+</script>
+</body>
+</html>

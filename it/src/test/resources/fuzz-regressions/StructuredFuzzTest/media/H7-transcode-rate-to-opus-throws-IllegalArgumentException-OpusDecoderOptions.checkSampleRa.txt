@@ -1,0 +1,12 @@
+structured media
+container WAV
+t1.codec PCM_S16LE
+t1.rate 44100
+t1.channels 1
+t1.samples 65536
+op1.kind transcode
+op1.place 80
+op1.amount 1
+op1.with 6
+# H7 transcode-rate-to-opus/throws(IllegalArgumentException@OpusDecoderOptions.checkSampleRate)/wav/pcm_s16le/plain
+# java.lang.IllegalArgumentException: sample rate 11025 is not one of 8000, 12000, 16000, 24000, 48000, 96000, at 11025 Hz

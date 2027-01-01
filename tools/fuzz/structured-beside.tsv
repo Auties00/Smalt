@@ -1,0 +1,332 @@
+# What another bug says at the place of a known one, at least one line for every row of structured-known.tsv: each must
+# come out as new (StructuredTest). A bug was planted in Smalt for it, and this is what its run said. A row that spells
+# out every message it knows needs none.
+# signature	message
+lost/intact/hevc/plain/plain	1 of 1: lost 1 .-
+swapped/intact/hevc/SLPPLP_A_VIDYO_2/plain	1 of 1: swapped 1 .-!..............................
+transcode-rate-to-aac/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/matroska/flac/plain	java.lang.IllegalArgumentException: planted
+damaged/intact/hevc/open-gop-pyramid/plain	1 of 1: damaged 6 .....X.------!!!!!!!!!!!...........!!!!!! 1 failures
+short/intact/hevc/TILES_B_Cisco_1/plain	1 of 1: cut short 9 .........X-!!!!!!!!!!!!!!!!!!!!!!!!!XXXXd 1 failures
+short/intact/vp8/plain/plain	1 of 1: cut short 1 .!!
+swapped/intact/av1/10-bit/plain	1 of 1: swapped 12 .............!!--!-!----...........!!!!!! 7 failures
+lost/intact/av1/svt-open-gop/plain	1 of 1: lost 1 .-!
+damaged/reported/ac3/defaults/plain	1 of 1: packet 1 gives 768 other samples and no failure, ffmpeg says [ac3] frame CRC mismatch
+damaged/reported/eac3/defaults/plain	1 of 1: packet 1 gives 768 other samples and no failure, ffmpeg says [eac3] frame CRC mismatch
+short/reported/ac3/defaults/plain	1 of 1: packet 1 gives 1536 other samples and no failure, ffmpeg says [ac3] incomplete frame
+short/reported/eac3/defaults/plain	1 of 1: packet 1 gives 1536 other samples and no failure, ffmpeg says [eac3] incomplete frame
+damaged/threads/hevc/smalt-intra-refresh/plain	1 of 1: damaged 25 .. with one thread, -- with four
+short/threads/hevc/TILES_B_Cisco_1/plain	1 of 1: cut short 9 .........X-!!!!!!!!!!!!!!!!!!!!!!!!!XXXXd 1 failures with one thread, .........X!!!!-!!!!!!!!!!!!!!!!!!!!!XXXXd 1 failures with four
+damaged/reported/usac/frequency-domain/plain	1 of 1: packet 67 gives 512 other samples and no failure, ffmpeg says [aist#0:0/aac] [dec:aac] Error submitting packet to decoder: Not yet implemented in FFmpeg, patches welcome
+short/reported/usac/frequency-domain/plain	1 of 1: packet 67 gives 512 other samples and no failure, ffmpeg says [aist#0:0/aac] [dec:aac] Error submitting packet to decoder: Invalid argument
+damaged/reported/mp3/8-kbit/plain	1 of 1: packet 1 gives 288 other samples and no failure, ffmpeg says [mp3float] bits_left=2
+short/reported/amr/narrow-band/plain	1 of 1: packet 1 gives 159 other samples and no failure, ffmpeg says [libopencore_amrnb] AMR frame too short (16, should be 32)
+cost/first.bytes/matroska/aac/long	19412232, more than the budget of 1405009 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 189 % of the file)
+cost/first.bytes/ogg/opus/long	16395995, more than the budget of 2104071 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 302 % of the file)
+cost/first.bytes/webm/vorbis/long	15744546, more than the budget of 1413674 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 178 % of the file)
+cost/first.bytes/mp4/opus/long	8388088, more than the budget of 1264295 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 152 % of the file)
+write/bounded/mpeg-ts/aac+mp3/gap-31-bits+late+long	after 2 packets: java.lang.OutOfMemoryError: planted
+write-video/bounded/mpeg-ts/h264/gap-31-bits	after 10 packets: java.lang.OutOfMemoryError: planted
+times/smalt.duration/fragmented-mp4/hevc/gap-31-bits	packet 0 lasts 40000000.000 ns, written 4294967296000.000, a jump of 4294967296 ticks read as 40000
+times/ffprobe.pts/fragmented-mp4/hevc/gap-31-bits	packet 1 is 40000000.000 ns after the first, written 4294967296000.000 ns after it, a jump of 4294967296 ticks read as 40000
+times/ffprobe.dts/mp4/h264/gap-31-bits+late+reordered	packet 1 is decoded 20000000.000 ns after the first is shown, written -80000000.000
+times/smalt.pts/mov/aac/gap-31-bits	packet 1 is 4294990515000.000 ns after the first, written 4294967296000.000 ns after it, a jump of 4294967296 ticks read as 4294990515
+times/smalt.dts/mov/aac/gap-31-bits	packet 1 is decoded 4294990515000.000 ns after the first is shown, written 4294967296000.000, a jump of 4294967296 ticks read as 4294990515
+write-video/smalt.pts/fragmented-mp4/vp9/gap-31-bits+late	packet 1 is 80000000.000 ns after the first, written 40000000.000 ns after it
+write-video/ffprobe.pts/fragmented-mp4/vp9/gap-31-bits+late	packet 1 is 80000000.000 ns after the first, written 40000000.000 ns after it
+times/ffprobe.pts/mp4/h264/gap-31-bits+late+reordered	packet 1 is 160000000.000 ns after the first, written 2147763648000.000 ns after it, a jump of 2147763648 ticks read as 160000
+write-video/ffprobe.pts/mov/h264/gap-31-bits+late	packet 1 is 340001000.000 ns after the first, written 17179869183000.000 ns after it, a jump of 17179869183 ticks read as 340001
+times/smalt.duration/matroska/h264/gap+long	packet 0 lasts 20000000.000 ns, written 3000000.000
+times/smalt.duration/webm/av1/gap	packet 0 lasts 20000000.000 ns, written 3000000.000
+write-video/smalt.duration/matroska/vp9/gap	packet 0 lasts 20000000.000 ns, written 1024000.000
+write-video/smalt.duration/webm/vp9/gap	packet 0 lasts 20000000.000 ns, written 1024000.000
+way/http-no-length.metadata/jpeg/defaults/plain	refused: Feature, not JPEG Optional.empty NORMAL Optional.empty [Lavc62.11.100] {} false false 0
+way/stream-no-length.metadata/apng/six-frames/plain	refused: Feature, not PNG Optional.empty NORMAL Optional.empty [] {} false false 0
+way/short-reads-no-length.metadata/jpeg/defaults/plain	refused: Feature, not JPEG Optional.empty NORMAL Optional.empty [Lavc62.11.100] {} false false 0
+animate/smalt.duration/apng/none/gap	frame 0 ends after 3000 us, written 4
+animate/refused.value/jxl/none/gap-31-bits	the format stores 200000 us, up to 4294967295000, and frame 1 is refused: java.lang.IllegalArgumentException: planted
+animate/usable/jxl/none/gap-31-bits	after 6 accepted frames: java.lang.IllegalArgumentException: planted finish
+animate/smalt.count/jxl/none/plain	8 frames, written 10
+write-sound/smalt.length/matroska/opus/short	471 samples, written 100
+write-sound/smalt.length/webm/opus/short	471 samples, written 100
+write-sound/smalt.opens/amr/amr_nb/empty	Smalt does not open a file it wrote: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: planted
+mp4/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/mpeg-ts/h264+aac/late+reordered+short	java.lang.AssertionError: the first picture was -0.4444444444444444 s after the first sound and is 0.43600907029478464 s after it in the remuxed file
+seek-sound/one-way.refused/matroska/flac/plain	1 of 1: a seek works though isSeekable() is false
+seek-sound/sized.back/amr/amr_wb/long	1 of 1: seek to 1555693 us: only 0 samples
+seek-pictures/one-way.first/matroska/h264/reordered	1 of 19: seek to 40001 us: frame 2 is frame 1
+seek-pictures/sized.first/matroska/h264/reordered	1 of 19: seek to 40001 us: frame 2 is frame 1
+remux-to-webm/sound-length/webm/vorbis/by-ffmpeg+live	the copy plays 8914 samples, the original 9600, its track states 9024
+read/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/ac3+mp3/by-ffmpeg	java.lang.AssertionError: the seek to 8296 gives no packet of track 257, whose last is t257 pts=23040 dts=23040 dur=1152 flags=KEY size=418 crc=a7fc670f
+damaged/refused(Malformed@FlacDemuxer.seekTo)/flac/flac/damaged-cut+short	java.lang.AssertionError: a file demuxes to its end and the same bytes read once do not
+late/recovered.unmarked/h264/intra-refresh/plain	1 of 1: start at 16 ------------------------XXXXXXXXXddXXXXX! (RECOVERY at 24) exact but marked frames [33, 34]
+lost/recovered.unmarked/h264/intra-refresh-b-frames/plain	1 of 1: lost 1 .XX-XXXXXXXXXXXXXXXXXddddddddddddddXdddd. (RECOVERY at 10) exact but marked frames [29, 30, 31, 32, 33, 34, 36, 37, 38, 39]
+lost/keyframe/h264/intra-refresh-b-frames/plain	1 of 1: lost 1: still asks for a key frame at frames [29, 30, 31, 32, 33, 34]
+late/keyframe/h264/intra-refresh/plain	1 of 1: start at 16: still asks for a key frame at frames [33, 34]
+animate/judge.count/jxl/none/plain	8 frames, written 10
+lost/times/hevc/SLPPLP_A_VIDYO_2/plain	1 of 1: lost 1: frames only Smalt shows [], only ffmpeg [2]
+swapped/times/hevc/RPS_B_qualcomm_5/plain	1 of 1: swapped 1: frames only Smalt shows [2, 3], only ffmpeg [6, 6]
+animate/empty-file/jxl/none/plain	the file is lost
+late/times/h264/intra-refresh/plain	1 of 1: start at 16: frames only Smalt shows [], only ffmpeg [2, 2, 2, 2, 2, 2, 2, 2]
+lost/recovered.close/usac/frequency-domain/plain	1 of 2: concealed 67: an RMS error of 8.76e-03 after the pre-roll, 1.02e-03 allowed
+short/recovered.close/usac/frequency-domain/plain	1 of 1: changed 67: an RMS error of 8.76e-03 after the pre-roll, 1.02e-03 allowed
+short/times/hevc/slices/plain	1 of 1: cut short 2: frames only Smalt shows [2], only ffmpeg [2, 2]
+seek-sound/refusal/amr/amr_wb/long	3 of 3: seek to 933470 us: java.io.IOException: planted; seek to 1555693 us: java.io.IOException: planted; seek to 2500000 us: java.io.IOException: planted
+damaged/recovered.unmarked/h264/intra-refresh/plain	1 of 1: damaged 1 .XXXXXXXXXXXXXXXXXXXddddddddddddddddddd. (RECOVERY at 12) exact but marked frames [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]
+damaged/keyframe/h264/intra-refresh/plain	1 of 1: damaged 1: still asks for a key frame at frames [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
+short/recovered.unmarked/h264/intra-refresh/plain	1 of 1: cut short 1 .XXXXXXXXXXXXXXXXXXXddddddddddddddddddd. 1 failures (RECOVERY at 12) exact but marked frames [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38]
+short/keyframe/h264/intra-refresh/plain	1 of 1: cut short 1: still asks for a key frame at frames [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34]
+lost/recovered.close.all/usac/frequency-domain/plain	1 of 2: concealed: an RMS error of 7.01e-03 over all places, 5.18e-03 allowed
+short/recovered.close.all/usac/frequency-domain/plain	1 of 1: changed: an RMS error of 7.01e-03 over all places, 5.18e-03 allowed
+short/reported/mp3/8-kbit/plain	1 of 1: packet 1 gives 288 other samples and no failure, ffmpeg says [mp3float] bits_left=4
+cost/open.bytes/adts/aac/long	6597660, more than the budget of 1132699 (the headers, the index and the first block, 205 % of the file)
+write-sound/ffmpeg.length/matroska/opus/short	471 samples, written 100
+write-sound/ffmpeg.length/webm/opus/short	471 samples, written 100
+encode/refused.value/none/mjpeg/gap-31-bits	picture 0 at 0 for 9007199254740992 is refused: java.lang.IllegalArgumentException: planted
+transcode-high-pass-15k-to-flac/throws(IllegalArgumentException@Biquad.coefficients)/matroska/aac/plain	java.lang.IllegalArgumentException: planted
+edit/title/wav/pcm_s16le/unknown-size	the title was not written: Optional[planted]
+read/wrong(the written title is not read back: Optional[planted])/wav/pcm_s16le/unknown-size	java.lang.AssertionError: the written title is not read back: Optional[planted]
+edit/packets/wav/pcm_s16le/unknown-size	the packets are not those from before the edit: 5 became 5, the first 4 the same
+seek-pictures/file.back/mpeg-ts/h264+aac/by-ffmpeg	1 of 1: seek to 292879 us: frame 5 is frame 6
+seek-pictures/sized.first/mpeg-ts/h264+aac/by-ffmpeg	6 of 6: seek to 0 us: frame 0 is frame 4; seek to 132879 us: frame 1 is frame 4; seek to 252879 us: frame 4 is frame 8
+seek-pictures/sized.chain/mpeg-ts/h264+aac/by-ffmpeg	4 of 5: seek to 252879 us: java.io.IOException: planted; seek to 372879 us: java.io.IOException: planted; seek to 492879 us: java.io.IOException: planted
+read/wrong(the seek to # starts track # at a packet that is no key frame, t# pts=# dts=# dur=# flags=)/mpeg-ts/h264+aac/reordered	java.lang.AssertionError: the seek to 936301 starts track 256 at a packet that is no key frame, t256 pts=82800 dts=50400 dur=3600 flags=- size=798 crc=28268713, with 3 behind it
+swapped/keyframe/h264/open-gop/plain	1 of 1: swapped 10: still asks for a key frame at frames [23]
+damaged/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/h264/by-ffmpeg+damaged-flip	java.lang.AssertionError: the seek to 240000 gives no packet of track 256, whose last is t256 pts=39600 dts=39600 dur=3600 flags=KEY size=1049 crc=57e93081
+seek-pictures/refusal/mpeg-ts/h264+aac/by-ffmpeg	10 of 10: seek to 132879 us: java.io.IOException: planted; seek to 252879 us: java.io.IOException: planted; seek to 372879 us: java.io.IOException: planted
+damaged/times/hevc/open-gop-pyramid/plain	1 of 1: damaged 18: frames only Smalt shows [], only ffmpeg [1, 23]
+write-video/ffprobe.duration/fragmented-mp4/vp9/gap-31-bits+late	packet 0 lasts 1000.000 ns, written 40000000.000
+encode/decoding-times/none/h264/gap-31-bits+late	packet 0 is decoded at 549755813996 and shown at 549755813991
+damaged/intact/av1/svt-open-gop/plain	1 of 1: damaged 27 ...........................-.......!.....
+swapped/recovered.unmarked/h264/10-bit-4:2:2-intra-refresh/plain	1 of 1: swapped 14 .............XXXXXXXXXXXXXXXXXXXddddddd. (RECOVERY at 24) exact but marked frames [32, 33, 34, 35, 36, 37, 38]
+swapped/keyframe/h264/10-bit-4:2:2-intra-refresh/plain	1 of 1: swapped 14: still asks for a key frame at frames [33, 34]
+damaged/recovered.present/hevc/open-gop-pyramid/plain	1 of 1: damaged 6 ....X.------!!!!!!!!!!!................. 1 failures (OPEN at 7) without frames [11]
+damaged/recovered.exact/hevc/smalt-intra-refresh/plain	1 of 1: damaged 25 ........................X-!!!!!!!!...... 1 failures (RECOVERY at 26) wrong frames [29, 30, 31, 32, 33]
+damaged/intact/hevc/slices/plain	1 of 1: damaged 9 .......X..---!!!!!!!!!!!...........!!!... 1 failures
+damaged/recovered.present/hevc/slices/plain	1 of 1: damaged 9 ......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) without frames [11]
+damaged/recovered.exact/hevc/slices/plain	1 of 1: damaged 9 ......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) wrong frames [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]
+read/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/aac/rounded	java.lang.AssertionError: the seek to 267029 gives no packet of track 256, whose last is t256 pts=22528 dts=22528 dur=1024 flags=KEY size=372 crc=28c1815b
+damaged/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=KEY siz)/mpeg-ts/pcm_s16le+opus/damaged-flip+late+long	java.lang.AssertionError: the seek to 1168364 gives no packet of track 256, whose last is t256 pts=111617 dts=111617 dur=546 flags=KEY size=2184 crc=8fc1e1fd
+lost/times/av1/svt-open-gop/plain	1 of 1: lost 1: frames only Smalt shows [3], only ffmpeg [3]
+reader/pts/matroska/opus/short	1 of 1, packet 0: written -0.0065, read 0.05
+reader-of-matroska/audio.pts/fragmented-mp4/h264+opus/reordered	1 of 24, packet 3: written 0.0535, read 0.081
+reader-of-matroska/file.start/fragmented-mp4/aac+opus/plain	the copy starts 0.05 s later
+reader-of-ogg/file.start/webm/opus/plain	the copy starts -0.0205 s later
+remux-to-mp4/wrong(packet # of track # moved from #E# s to # s after the first: t# pts=# dts=? dur=# flags=-)/matroska/h264/gap-31-bits+late+reordered	java.lang.AssertionError: packet 2 of track 1 moved from 9.007199254781E9 s to 4294967.335 s after the first: t1 pts=9007199255281 dts=? dur=40 flags=- size=157 crc=6e183507 became t1 pts=4294967835 dts=4294967795 dur=80 flags=- size=157 crc=6e183507
+read/wrong(the seek to # gives no packet of track #, whose last is t# pts=# dts=# dur=# flags=- size=)/mpeg-ts/h264+opus/plain	java.lang.AssertionError: the seek to 240000 gives no packet of track 256, whose last is t256 pts=39600 dts=39600 dur=3600 flags=- size=203 crc=d43cb536
+write/empty-file/mpeg-ts/aac+mp3/gap-31-bits+late+long	nothing is written, and finish() says that it worked
+ways-packets/http-no-ranges.opens/adts/aac/long	the path opens, this way gives java.io.IOException: planted
+reader-of-matroska/audio.length/matroska/mp3/by-ffmpeg+coded+short	2048 samples were played, now 2151, of ffmpeg's copy 2048: 103; the original leaves out 0 at its start and 303 at its end, the copy 0 and 0
+play-copy/plain.length/matroska/mp3/by-ffmpeg+coded+short	Smalt plays 2348 samples, ffmpeg 2351, coded were 2048: -3
+remux-to-webm/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/webm/opus+vp9/by-ffmpeg+live	java.lang.AssertionError: the first picture was 0.0 s after the first sound and is -0.057 s after it in the remuxed file
+damaged/reported/av1/svt-open-gop/plain	1 of 1: damaged 27 ..........................-............. without frames [26], which arrived, and without a word
+damaged/wrong(the written title is not read back: Optional[planted])/wav/aac/by-ffmpeg+damaged-cut+short	java.lang.AssertionError: the written title is not read back: Optional[planted]
+damaged/refused(Malformed@SourceReader.readFully)/wav/ac3/damaged-cut	java.lang.AssertionError: the seek to -2 fails in a file that is read to its end
+damaged-ways/stream/wav/ac3/damaged-cut	a stream of what the file gives is refused: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: planted
+cost/open.bytes/amr/amr_nb/long	5276861, more than the budget of 1064649 (the headers, the index and the first block, 201 % of the file)
+remux-to-matroska/sound-length/matroska/flac/plain	the copy plays 40969 samples, the original 42551, its track states 40969
+kept/times/mp4/pcm_s16le/gap	PCM_S16LE: the sound spans 918749 us, not 1786305
+remux-to-mp4/times/matroska/pcm_s16le/gap	PCM_S16LE: the sound spans 897416 us, not 1786416
+mp4/times/matroska/pcm_s16le/gap	PCM_S16LE: the sound spans 897416 us, not 1786416
+remux-to-mp4/sound-length/matroska/pcm_s16le/gap	the copy plays 44100 samples, the original 85708, its track states 44100
+mp4/sound-length/matroska/pcm_s16le/gap	the copy plays 44100 samples, the original 85708, its track states 44100
+remux-to-mp4/sound-length/matroska/opus/by-mkvmerge	the copy plays 22248 samples, the original 21768, its track states 22362
+remux-to-mpeg-ts/sound-length/matroska/opus+aac/by-mkvmerge	the copy plays 22248 samples, the original 21768, its track states nothing, 480 more
+play-sound/plain.length/matroska/opus/by-mkvmerge	Smalt plays 21745 samples, ffmpeg 22050, coded were 22050: -305, the rounded length is 22362
+damaged-seeks/seek-first/matroska/aac+mp3/damaged-cut	the seek to 0 us, which reading through reaches, fails: it gives no packet
+damaged-seeks/seek-last/matroska/amr_wb+mp3/damaged-cut+gap	the seek to 40000 us, which reading through reaches, fails: it gives no packet
+play-sound/plain.length/matroska/flac/by-mkvmerge	Smalt plays 22045 samples, ffmpeg 22050, coded were 22050: -5, the rounded length is 22049
+play-sound/plain.length/matroska/aac/by-ffmpeg	Smalt plays 22528 samples, ffmpeg 23552, coded were 22050: -1024, the rounded length is 23064
+reader-of-caf/audio.length/matroska/aac/by-ffmpeg+coded	10240 samples were played, now 10040, of ffmpeg's copy nothing: -200; the original leaves out 0 at its start and 0 at its end, the copy 0 and 0
+reader-of-mp3/audio.length/matroska/mp3/by-ffmpeg+coded	44100 samples were played, now 44975, of ffmpeg's copy 41109: 875; the original leaves out 0 at its start and 875 at its end, the copy 1105 and 0
+play-sound/plain.length/mp4/opus/rounded	Smalt plays 65157 samples, ffmpeg 65928, coded were 65536: -771
+play-sound/plain.length/matroska/vorbis/plain	Smalt plays 65450 samples, ffmpeg 65536, coded were 65536: -86
+reader-of-mp4/audio.length/matroska/opus/short	0 samples were played, now 156, of ffmpeg's copy 648: 156; the original leaves out 0 at its start and 804 at its end, the copy 0 and 0
+play-sound/plain.length/matroska/mp3/by-ffmpeg+coded+short	Smalt plays 1758 samples, ffmpeg 2048, coded were 2048: -290, the rounded length is 3168
+remux-to-caf/sound-length/matroska/mp3/by-ffmpeg+coded	the copy plays 44935 samples, the original 43784, its track states 44975, 1151 more
+remux-to-mp3/sound-length/matroska/mp3/by-ffmpeg+coded	the copy plays 44775 samples, the original 43823, its track states 45216, 952 more
+reader-of-caf/audio.length/matroska/mp3/by-ffmpeg+coded	44100 samples were played, now 44775, of ffmpeg's copy 46080: 675; the original leaves out 0 at its start and 875 at its end, the copy 0 and 0
+remux-to-fragmented-mp4/sound-length/matroska/aac/by-ffmpeg+coded	the copy plays 9201 samples, the original 10240, its track states 9201
+read/accepted/caf/flac/by-ffmpeg	CAF: 4 steps accepted, 1 outputs, rejected [demux: com.github.auties00.smalt.exception.MediaException$Malformed: a CAF packet runs past the end of its data, probe: com.github.auties00.smalt.exception.MediaException$Malformed: a CAF packet runs past the end of its data]
+reader-of-mp3/file.start/matroska/mp3/by-ffmpeg+coded	the copy starts -0.0041875 s later
+remux-to-mp3/sound-length/matroska/mp3/by-ffmpeg+coded+short	the copy plays 3453 samples, the original 1758, its track states 3456, 1695 more
+reader-of-fragmented-mp4/audio.length/matroska/mp3/by-ffmpeg+coded+short	2048 samples were played, now 2351, of ffmpeg's copy 3456: 303; the original leaves out 0 at its start and 303 at its end, the copy 0 and 0
+remux-to-matroska/sound-length/matroska/mp3/by-ffmpeg+coded+short	the copy plays 2348 samples, the original 1758, its track states 2865, 590 more
+reader-of-matroska/audio.length/matroska/aac/by-ffmpeg+coded	10240 samples were played, now 9928, of ffmpeg's copy 10240: -312; the original leaves out 0 at its start and 0 at its end, the copy 0 and 112, in 7 packets
+play-copy/plain.shift/matroska/aac/by-ffmpeg	ffmpeg plays the sound 1343 samples later
+play-copy/plain.samples/matroska/aac/by-ffmpeg+coded	the second from sample 0 differs from ffmpeg's by -3.06209011548885 dB, shifted by 0 samples
+reader-of-matroska/audio.pts/matroska/vorbis/by-mkvmerge	30 of 34, packet 2: written 0.005804544, read 0.0
+damaged-seeks/seek-last-end/matroska/vorbis/damaged-cut	after the seek to 305011 us 1 packets play, and not the last that plays without it, only the last whole one of its track: com.github.auties00.smalt.exception.MediaException$Malformed: element at offset 8054 runs past the end of the input
+damaged-seeks/seek-first-end/webm/vorbis/damaged-cut	after the seek to 0 us 16 packets play, and not the last that plays without it: com.github.auties00.smalt.exception.MediaException$Malformed: element at offset 9270 runs past the end of the input
+play-copy/plain.length/matroska/vorbis/by-ffmpeg	Smalt plays 44044 samples, ffmpeg 44160, coded were 44100: -116
+play-copy/plain.length/matroska/aac/by-ffmpeg+coded	Smalt plays 9201 samples, ffmpeg 9105, coded were 9600: 96
+play-copy/plain.length/matroska/eac3/by-ffmpeg	Smalt plays 43009 samples, ffmpeg 44544, coded were 44100: -1535
+remux-to-matroska/sound-length/matroska/aac/by-ffmpeg+coded	the copy plays 9201 samples, the original 10240, its track states 10225
+remux-to-matroska/sound-length/matroska/mp3/by-ffmpeg	the copy plays 45020 samples, the original 45205, its track states 45020
+play-copy/plain.coded/ogg/opus/rounded	Smalt and the file agree on 132524 samples, coded were 132300: 224
+reader-of-mp4/audio.length/matroska/opus/by-mkvmerge	22050 samples were played, now 21768, of ffmpeg's copy 22728: -282; the original leaves out 0 at its start and 678 at its end, the copy 312 and 0
+reader-of-mov/audio.length/matroska/opus+aac/by-mkvmerge	22050 samples were played, now 22162, of ffmpeg's copy nothing: 112; the original leaves out 0 at its start and 678 at its end, the copy 312 and 0
+play-sound/plain.length/matroska/opus/short	Smalt plays 156 samples, the file states 0, ffmpeg 0, coded were 1: 156
+reader-of-mpeg-ts/audio.pts/mp4/h264+aac/reordered	18 of 23, packet 0: written 0.956780045351474, read 0.9800000000000001
+times/smalt.start/matroska/opus/plain	the first packet is at 57000000.000 ns, written at 0.000
+reader-of-fragmented-mp4/audio.length/matroska/opus/by-mkvmerge	22050 samples were played, now 22162, of ffmpeg's copy 22728: 112; the original leaves out 0 at its start and 678 at its end, the copy 0 and 0
+reader/dts/mp4/opus/reordered+short	1 of 1, packet 0: written -0.0065, read 0.0435
+remux-to-matroska/sound-length/matroska/opus+aac/by-mkvmerge	the copy plays 22728 samples, the original 21768, its track states 24816, 960 more
+reader-of-matroska/audio.length/matroska/opus+aac/by-mkvmerge	22050 samples were played, now 12000, of ffmpeg's copy 22050: -10050; the original leaves out 0 at its start and 678 at its end, the copy 0 and 11040, in 23 packets
+remux-to-mp4/times/matroska/alac+h264/long+reordered	ALAC: packet 1 is at 92880 us, not 207551
+start/start.written/webm/vp9+opus/plain	the sound was given 0 us after the pictures, ffprobe finds it at 56500, 56500 us later
+reader-of-mp4/audio.length/matroska/h264+aac/by-ffmpeg	46080 samples were played, now 44100, of ffmpeg's copy 46061: -1980; the original leaves out 0 at its start and 0 at its end, the copy 0 and 0
+play-sound/plain.length/webm/vorbis+vp8/plain	Smalt plays 132200 samples, ffmpeg 132352, coded were 132300: -152
+play-copy/plain.length/mp4/opus/rounded	Smalt plays 9590 samples, the file states 9600, ffmpeg 10248, coded were 9600: -10, the rounded length is 9600
+remux-to-webm/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/matroska/opus+vp9/late	java.lang.AssertionError: the first picture was 0.443 s after the first sound and is 0.436 s after it in the remuxed file
+start/start.second-sound-written/webm/opus+vorbis/plain	the second sound was given 0 us after the sound, ffprobe finds it at 43500, 43500 us later
+play-sound/plain.samples/matroska/vorbis/by-ffmpeg	the second from sample 0 differs from ffmpeg's by -1.876398326328218 dB, shifted by 0 samples
+play-sound/plain.length/webm/vorbis/long	Smalt plays 665292 samples, ffmpeg 662272: 3020
+seek-ffmpeg/again.sound/fragmented-mp4/aac+opus/plain	a seek to 395142 us gives the sound -99 samples later, the sound begins at 0 us
+seek-ffmpeg/again.offset/matroska/flac+h264/reordered	a seek to 360000 us gives a sound of no place
+reader-of-ogg/audio.length/webm/opus/plain	131820 samples were played, now 132612, of ffmpeg's copy 133128: 792; the original leaves out 0 at its start and 1308 at its end, the copy 312 and 516
+remux-to-matroska/sound-length/caf/opus/plain	the copy plays 65828 samples, the original 65436 of 65536 coded, its track states 66552, 392 more
+ways-pictures/stream.duration/fragmented-mp4/vp8+pcm_s16be/plain	3050000, not 2000000, the length of one of its tracks
+swapped/recovered.unmarked/h264/10-bit/plain	1 of 1: swapped 7 ......XXXXX.dd.dddddddd................. (RECOVERY at 10) exact but marked frames [12, 13, 15, 16, 17, 18, 19, 20, 21, 22]
+play-copy/plain.samples/matroska/vorbis/plain	the second from sample 0 differs from ffmpeg's by 5.268426940935971 dB, shifted by 0 samples
+play-sound/plain.length/matroska/h264+ac3/by-mkvmerge	Smalt plays 44441 samples, ffmpeg 44544, coded were 44100: -103, the rounded length is 44541
+play-copy/plain.length/mp4/h264+aac/by-ffmpeg+rounded	Smalt plays 45014 samples, ffmpeg 46080, coded were 44100: -1066, the rounded length is 45114
+lost/intact/hevc/closed-gop/plain	1 of 1: lost 9 .........!!-.......................!.....
+play-copy/plain.length/matroska/opus/by-mkvmerge	Smalt plays 44396 samples, ffmpeg 44808, coded were 44100: -412
+play-copy/plain.length/matroska/mp3/by-ffmpeg	Smalt plays 45205 samples, ffmpeg 46080, coded were 44100: -875
+lost/intact/h264/AVCv1-MR1_BT_A/plain	1 of 1: lost 8 .......-X.!XXXXXXXXXXXXXXXXXXX.XXXXXXXX.
+ffmpeg-of-matroska/start.second-sound-kept/fragmented-mp4/aac+opus/plain	the second sound began 0 us after the first and begins 56500 us after it
+played-offset/apart/webm/vorbis+vp8/plain	the sound was 0 us after the pictures and is 50000: 50000 us later
+ffmpeg-of-matroska/start.second-sound-kept/webm/opus+vorbis/plain	the second sound began -6500 us after the first and begins 36500 us after it
+played-offset/apart/webm/vp9+opus/plain	the sound was 56500 us after the pictures and is 0: -56500 us later
+seek-ffmpeg/again.offset/mpeg-ts/opus+hevc/reordered	a seek to 320000 us gives the sound -2021 us after the picture
+seek-sound/one-way.end/matroska/opus+vp9/late	1 of 1: seek to 569026 us: 104987 samples to the end, playing through has 21839
+reader-of-matroska/audio.pts/matroska/opus+aac/by-mkvmerge	23 of 24, packet 1: written 0.01999872, read 0.12
+play-sound/plain.length/matroska/vp9+ac3/plain	Smalt plays 133532 samples, ffmpeg 133632, coded were 132300: -100
+show-ffmpeg/seek.pictures/mpeg-ts/h264+aac/by-ffmpeg	a seek to 412878 us shows the picture of 0 us
+remux-to-fragmented-mp4/sound-length/matroska/eac3/by-ffmpeg	the copy plays 43009 samples, the original 44544, its track states 43009
+play-copy/plain.length/fragmented-mp4/eac3/by-ffmpeg+rounded	Smalt plays 44515 samples, the file states 44544, ffmpeg 44544, coded were 44100: -29
+played-second/apart/webm/opus+vorbis/plain	the second sound was -6500 us after the sound and is 0: 6500 us later
+code/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/none/aac/long	java.lang.IllegalArgumentException: planted
+damaged/threads/hevc/10-bit/plain	1 of 1: damaged 26 .........................X.........dddddd 1 failures with one thread, .........................X.........dddddd 1 failures with four
+transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/wav/pcm_s16le/unknown-size	java.lang.IllegalArgumentException: a fade of a sound with 1 channel
+coded-plain-to-aac/same.smalt-edge/mp4/opus/by-ffmpeg+rounded	of what was coded again smalt plays the first or the last 20 ms as another sound: a share of 0.139 is changed in channel 4 from sample 21504 on
+# what the same damage says in another input, at the place of these
+damaged/intact/hevc/10-bit/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/CONFWIN_A_Sony_1/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/intra-refresh/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/open-gop-pyramid/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/plain/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/slices/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/smalt-intra-refresh/plain	1 of 1: damaged 1 .!!!X!!!!!!!!!!!......................... 1 failures
+damaged/intact/hevc/temporal-layers/plain	1 of 1: damaged 1 .!!X!!!!!!!!............................. 1 failures
+damaged/recovered.exact/hevc/open-gop-pyramid/plain	1 of 1: damaged 25 .........................X-!!!!!!!!...... 1 failures (RECOVERY at 26) wrong frames [30, 31, 32, 33, 34]
+damaged/recovered.exact/hevc/slices/plain	1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures (OPEN at 19) wrong frames [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
+damaged/recovered.present/hevc/open-gop-pyramid/plain	1 of 1: damaged 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) without frames [12]
+damaged/recovered.present/hevc/slices/plain	1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures (OPEN at 19) without frames [24]
+damaged/threads/hevc/10-bit/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/threads/hevc/CONFWIN_A_Sony_1/plain	1 of 1: damaged 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures with one thread, .................X....................... 1 failures with four
+damaged/threads/hevc/intra-refresh/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/threads/hevc/open-gop-pyramid/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/threads/hevc/plain/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/threads/hevc/slices/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/threads/hevc/smalt-intra-refresh/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/threads/hevc/temporal-layers/plain	1 of 1: damaged 15 ...............-X!!!!!!!!!!!!!........... 1 failures with one thread, ...............!X!!-!!!!!!!!!!........... 1 failures with four
+damaged/times/hevc/open-gop-pyramid/plain	1 of 1: damaged 9: frames only Smalt shows [], only ffmpeg [10, 11, 12]
+damaged/times/hevc/slices/plain	1 of 1: damaged 6: frames only Smalt shows [], only ffmpeg [7, 8, 9, 10, 11, 12]
+short/intact/hevc/TILES_B_Cisco_1/plain	1 of 1: cut short 1 .X!!..................................... 1 failures
+short/intact/hevc/closed-gop/plain	1 of 1: cut short 1 .X!!..................................... 1 failures
+short/intact/hevc/open-gop-pyramid/plain	1 of 1: cut short 1 .X!!..................................... 1 failures
+short/intact/hevc/open-gop/plain	1 of 1: cut short 1 .X!!..................................... 1 failures
+short/intact/hevc/plain/plain	1 of 1: cut short 1 .X!!..................................... 1 failures
+short/intact/hevc/slices/plain	1 of 1: cut short 1 .X!!..................................... 1 failures
+short/intact/hevc/smalt-intra-refresh/plain	1 of 1: cut short 1 .X-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures
+short/recovered.exact/hevc/open-gop-pyramid/plain	1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) wrong frames [13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23]
+short/recovered.exact/hevc/slices/plain	1 of 1: cut short 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures (OPEN at 19) wrong frames [25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35]
+short/recovered.present/hevc/open-gop-pyramid/plain	1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures (OPEN at 10) without frames [12]
+short/recovered.present/hevc/slices/plain	1 of 1: cut short 18 .................X.!!!!!-!!!!!!!!!!!..... 1 failures (OPEN at 19) without frames [24]
+short/threads/hevc/POC_A_Bossen_3/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/TILES_B_Cisco_1/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/closed-gop/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/open-gop-pyramid/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/open-gop/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/plain/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/slices/plain	1 of 1: cut short 1 .X!!..................................... 1 failures with one thread, .X!!!.-!!!!!!!!.......................... 1 failures with four, 1 fewer, wrong again after the recovery [10, 11, 12, 13, 14]
+short/threads/hevc/smalt-intra-refresh/plain	1 of 1: cut short 1 .X-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures with one thread, .X!!!!-!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!. 1 failures with four
+short/times/hevc/slices/plain	1 of 1: cut short 18: frames only Smalt shows [], only ffmpeg [24]
+short/reported.undetectable/usac/frequency-domain/plain	1 of 1: packet 11 gives 1023 other samples and no failure
+play-pictures/plain.pictures/mp4/h264/gap-31-bits+late+reordered	picture 9 is the same, 2360000.0 us after the first, ffmpeg 360000.0
+damaged/times/hevc/NoOutPrior_A_Qualcomm_1/plain	1 of 1: damaged 24: frames only Smalt shows [3, 19, 21, 15, 22, 22, 22, 22, 22, 22, 22], only ffmpeg [], 10 wrong and unmarked, the others right, more often than packets have them [3]
+damaged/recovered.close.all/usac/frequency-domain/plain	1 of 1: changed: an RMS error of 1.62e-02 over all places, 1.53e-05 allowed
+late/recovered.alike/usac/frequency-domain/plain	1 of 1: start at 22: an RMS difference of 2.28e-02 from an outside decoder after the same fault, 1.53e-05 allowed
+lost/recovered.alike/usac/frequency-domain/plain	1 of 1: lost 73: an RMS difference of 1.62e-02 from an outside decoder after the same fault, 1.53e-05 allowed
+swapped/recovered.unmarked/h264/interlaced-mbaff/plain	1 of 1: swapped 19 ...................XXXXX.d.dd.dddddd...d. (RECOVERY at 22) exact but marked frames [25, 27, 28, 30, 31, 32, 33, 34, 35, 39]
+play-copy/plain.length/matroska/flac/plain	Smalt plays 40964 samples, ffmpeg 44100, coded were 44100: -3136
+played-ffmpeg/ffmpeg.sound-length/webm/vorbis/by-ffmpeg	ffmpeg plays 66412 samples, of the original 65536
+reader-of-ogg/audio.length/matroska/opus/by-ffmpeg	44100 samples were played, now 43848, of ffmpeg's copy 44808: -252; the original leaves out 0 at its start and 708 at its end, the copy 312 and 0
+reader-of-matroska/audio.length/caf/opus/plain	44100 samples were played, now 43848, of ffmpeg's copy 45120: -252; the original leaves out 0 at its start and 0 at its end, the copy 0 and 0
+duration/file/mp4/h264/gap+reordered	the file lasts 560000 us, by ffprobe 520000: 40000
+ffmpeg-of-matroska/start.second-sound-kept/webm/vorbis+opus/plain	the second sound began 6500 us after the first and begins 19500 us after it
+played-offset/apart/mpeg-ts/h264+aac/reordered	the sound was 0 us after the pictures and is 7000: 7000 us later, the pictures begin where they did
+play-copy/plain.length/mpeg-ts/opus/rounded+short	Smalt plays 638 samples, the file states 336, ffmpeg 960, coded were 336: 302
+play-sound/plain.length/matroska/h264+flac/by-mkvmerge	Smalt plays 44101 samples, ffmpeg 44100, coded were 44100: 1, the rounded length is 44100
+play-sound/plain.samples/matroska/h264+flac/by-mkvmerge	the second from sample 0 differs from ffmpeg's by 15.22621341185219 dB, shifted by 0 samples
+play-sound/plain.length/fragmented-mp4/av1+opus/late	Smalt plays 65531 samples, ffmpeg 65928, coded were 65536: -397, the rounded length is 67440
+play-copy/plain.length/mov/alac/by-ffmpeg	Smalt plays 132298 samples, the file states 135168, ffmpeg 132300, coded were 132300: -2870
+played-ffmpeg/ffmpeg.second-sound-length/matroska/flac+opus/by-mkvmerge	ffmpeg plays 65444 samples, of the original 65536
+played-ffmpeg/ffmpeg.second-sound/matroska/flac+vorbis/by-ffmpeg	what ffmpeg plays of the copy differs by -3 dB from what it plays of the original, shifted by 128 samples, only by 1035 samples of silence that Smalt puts in
+played-ffmpeg/ffmpeg.second-sound-length/matroska/flac+vorbis/by-ffmpeg	ffmpeg plays 65793 samples, of the original 65536
+played-second/apart/matroska/flac+aac/by-ffmpeg	the second sound was -23000 us after the sound and is 4000: 27000 us later, the sound begin -23000 us later than before
+played-ffmpeg/ffmpeg.second-sound-length/matroska/flac+aac/by-ffmpeg	ffmpeg plays 66534 samples, of the original 66560
+played-ffmpeg/ffmpeg.second-sound-length/matroska/flac+alac/by-ffmpeg	ffmpeg plays 39968 samples, of the original 44100
+played-offset/apart/mp4/av1+opus/late	the sound was 0 us after the pictures and is -480000: -480000 us later, the pictures begin where they did
+swapped/intact/hevc/INITQP_B_Main10_Sony_1/plain	1 of 1: swapped 1 .!.d.....................................
+# by one class of plants, each on the saved input of the row (a packet late, lost or off; samples lost or silent; reads for nothing; a refusal)
+cost/first.bytes/mpeg-ts/ac3/long	23676284, more than the budget of 1604208 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 394 % of the file)
+cost/open.bytes/wav/mp3/long	13387032, more than the budget of 1208758 (the headers, the index and the first block, 400 % of the file)
+cost/open.bytes/mpeg-ts/ac3/long	27269164, more than the budget of 6520960 (the headers, the index and the first block, 454 % of the file)
+play-sound/plain.length/matroska/av1+opus/by-mkvmerge	Smalt plays 65102 samples, ffmpeg 65536, coded were 65536: -434, the rounded length is 65856
+reader-of-webm/audio.length/webm/vorbis/by-ffmpeg+live	9472 samples were played, now 8576, of ffmpeg's copy 9472: -896; the original leaves out 0 at its start and 128 at its end, the copy 0 and 0
+cost/repeat.bytes/matroska/ac3/long	18340567, more than the budget of 1333531 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 375 % of the file)
+cost/repeat.bytes/webm/opus/long	6891628, more than the budget of 1215121 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 370 % of the file)
+cost/repeat.bytes/mpeg-ts/ac3/long	22381948, more than the budget of 1604208 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 373 % of the file)
+remux-to-mp4/times/matroska/opus+pcm_s16be/gap-31-bits+late	OPUS: packet 1 is at 5582000 us, not -5959650542, the longest step of the copy is the most that 32 bits hold
+remux-to-matroska/sound-length/matroska/mp3/plain	the copy plays 44888 samples, the original 46030 of 44100 coded, its track states 44938
+start/start.sound-written/matroska/opus/plain	the sound was given 0 us, ffprobe finds it at 26500, 26500 us later
+start/start.second-sound-written/webm/vorbis+opus/plain	the second sound was given 0 us after the sound, ffprobe finds it at 26500, 26500 us later
+played-ffmpeg/ffmpeg.sound/matroska/vorbis/by-ffmpeg	what ffmpeg plays of the copy differs by -5 dB from what it plays of the original, shifted by 0 samples
+reader-of-mp4/audio.pts/mpeg-ts/opus+hevc/reordered	139 of 139, packet 0: written 0.0, read 0.0135
+duration/refused(Malformed@CafDemuxer.config)/caf/flac/by-ffmpeg	com.github.auties00.smalt.exception.MediaException$Malformed: planted, a configuration
+play-copy/plain.length/mov/h264+flac/by-mkvmerge+rounded	Smalt plays 65483 samples, the file states 65536, ffmpeg 65536, coded were 65536: -53, the rounded length is 65533
+play-copy/plain.ffmpeg-longer/mp4/pcm_s16le/by-ffmpeg+rounded	3, more than the budget of 0 (ffmpeg plays 61440 samples, the file states 61437)
+ffmpeg-of-matroska/ffmpeg.sound/matroska/aac/by-ffmpeg	what ffmpeg plays of the copy differs by -4 dB from what it plays of the original, shifted by 4804 samples
+played-offset/apart/mov/opus+vp9/plain	the sound was 20000 us after the pictures and is -40000: -60000 us later, the pictures begin 40000 us later than before
+start/start.written/mpeg-ts/opus+hevc/reordered	the sound was given 0 us after the pictures, ffprobe finds it at 26500, 26500 us later
+start/start.second-sound-written/mpeg-ts/aac+opus/plain	the second sound was given 0 us after the sound, ffprobe finds it at 26500, 26500 us later
+ffmpeg-of-mp4/ffmpeg.pictures/matroska/h264/gap-31-bits+late+reordered	ffmpeg shows 0 pictures of the copy, 11 of the original
+reader-of-mp4/audio.length/matroska/ac3/plain	8960 samples were played, now 7424, of ffmpeg's copy 9216: -1536; the original leaves out 0 at its start and 0 at its end, the copy 256 and 0
+play-copy/plain.length/matroska/opus/by-ffmpeg+short	Smalt plays 574 samples, the file states 312, ffmpeg 312, coded were 312: 262
+mp4/times/matroska/h264+aac/gap-31-bits+late	AAC: packet 14 is at 101686864490 us, not 9007203550056394, the longest step of the copy is the most that 32 bits hold
+play-sound/plain.length/matroska/aac/by-ffmpeg+short	Smalt plays 1979 samples, ffmpeg 2048, coded were 1024: -69, the rounded length is 2029
+mp4/sound-length/matroska/eac3/by-ffmpeg+short	the copy plays 1486 samples, the original 0 of 1024 coded, its track states 1536, 1486 more
+remux-to-mp4/sound-length/matroska/eac3/by-ffmpeg+short	the copy plays 1486 samples, the original 0 of 1024 coded, its track states 1536, 1486 more
+play-sound/plain.length/matroska/aac+vp8/by-mkvmerge	Smalt plays 23499 samples, ffmpeg 23552, coded were 22050: -53, the rounded length is 23549
+play-sound/plain.shift/matroska/aac+vp8/by-mkvmerge	ffmpeg plays the sound 37 samples later
+play-sound/plain.samples/matroska/aac+vp8/by-mkvmerge	the second from sample 0 differs from ffmpeg's by 4.265616862256536 dB, shifted by 37 samples
+seek-pictures/refusal/matroska/hevc+alac/by-ffmpeg+live	48 of 52: seek to 1000001 us: java.lang.ArrayIndexOutOfBoundsException: planted; seek to 1120001 us: java.lang.ArrayIndexOutOfBoundsException: planted; seek to 1240001 us: java.lang.ArrayIndexOutOfBoundsException: planted
+seek-pictures/one-way.first/matroska/hevc+alac/by-ffmpeg+live	18 of 18: seek to 0 us: frame 0 is frame 1; seek to 40001 us: frame 1 is frame 2; seek to 160001 us: frame 4 is frame 5
+played-ffmpeg/ffmpeg.sound-length/mov/opus+vp9/plain	ffmpeg plays 128192 samples, of the original 133128
+played-ffmpeg/ffmpeg.sound-length/webm/opus+vorbis/plain	ffmpeg plays 128204 samples, of the original 131340
+played-ffmpeg/ffmpeg.sound-length/matroska/opus/by-mkvmerge	ffmpeg plays 64120 samples, of the original 65536
+coded-plain-to-opus/same.smalt-length/flac/flac/short	smalt plays 573 samples of what was coded again, 261 were asked for: 312, the delay of its one packet once more
+coded-plain-to-aac/same.ffmpeg-order/mp4/ac3/short	ffmpeg plays the six channels in the order in which AAC codes them, the centre first
+played-second/apart/matroska/pcm_s16le+ac3/by-ffmpeg	the second sound was -5000 us after the sound and is 85000: 90000 us later, the sound begin -5000 us later than before
+played-offset/apart/webm/vp9+opus/late	the sound was -473500 us after the pictures and is -479000: -5500 us later, the pictures begin where they did
+play-copy/plain.length/fragmented-mp4/eac3/rounded	Smalt plays 7675 samples, ffmpeg 10752, coded were 9600: -3077
+reader-of-mpeg-ts/audio.pts/matroska/opus+h264/short	69 of 69, packet 0: written 0.673, read 0.7000000000000001
+reader-of-mp4/audio.pts/matroska/opus+h264/short	69 of 69, packet 0: written 0.0, read 0.0205
+transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/ogg/vorbis/plain	java.lang.IllegalArgumentException: planted, a fade of 2 channels
+transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/adts/aac/plain	java.lang.IllegalArgumentException: planted, a fade of 2 channels
+transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/mpeg-ts/aac/plain	java.lang.IllegalArgumentException: planted, a fade of 2 channels
+transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/amr/amr_nb/plain	java.lang.IllegalArgumentException: planted, a fade of 1 channels
+# by one class of plants, each on the saved input of the row (a packet late, lost or off; samples lost or silent; reads for nothing; a refusal)
+transcode-fade-out/fade.cubic/matroska/opus/plain	a fade with the curve CUBIC over the last 200000 us is off by 0.09036539142089259 at sample 13051 of 22050
+transcode-fade-out/fade.cubic/matroska/opus/by-ffmpeg	a fade with the curve CUBIC over the last 200000 us is off by 0.029473288686177712 at sample 12896 of 22050

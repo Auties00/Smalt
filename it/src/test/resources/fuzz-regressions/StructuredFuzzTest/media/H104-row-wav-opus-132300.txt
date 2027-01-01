@@ -1,0 +1,14 @@
+structured media
+container WAV
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 132300
+op1.kind play
+op2.kind seek
+op3.kind transcode
+op3.amount 2
+op3.with 14
+# H104 reader/codec.named/wav/opus/plain
+# ffprobe does not know the tag 0x704f (Op[0][0]) in WAV
+# without [input:no-judge] ffprobe finds no time of a packet of the file

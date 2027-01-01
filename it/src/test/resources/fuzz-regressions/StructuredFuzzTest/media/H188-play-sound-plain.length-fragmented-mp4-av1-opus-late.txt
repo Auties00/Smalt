@@ -1,0 +1,67 @@
+structured media
+container FRAGMENTED_MP4
+t1.codec AV1
+t1.pictures 50
+t2.codec OPUS
+t2.rate 48000
+t2.samples 65536
+t2.base 1000000
+t2.start 40000
+op1.kind play
+op2.kind seek
+op3.kind transcode
+op3.amount 4
+op4.kind play
+# H188 play-sound/plain.length/fragmented-mp4/av1+opus/late
+# Smalt plays 65536 samples, ffmpeg 65928, coded were 65536: -392, the rounded length is 67440
+# 4 seek-sound/sized.forward/fragmented-mp4/av1+opus/late
+# 5 of 5: seek to 151841 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 455248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-sound/sized.chain/fragmented-mp4/av1+opus/late
+# 4 of 5: seek to 455248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -840000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -840000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 1062063 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -840000 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-sound/sized.back/fragmented-mp4/av1+opus/late
+# 1 of 1: seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -980000 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-sound/one-way.forward/fragmented-mp4/av1+opus/late
+# 5 of 5: seek to 151841 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 455248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -1000000000000 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-sound/one-way.chain/fragmented-mp4/av1+opus/late
+# 4 of 5: seek to 455248 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -840000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -840000 us needs the bytes at offset 2714, which a source read once no longer holds; seek to 1062063 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -840000 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-sound/one-way.back/fragmented-mp4/av1+opus/late
+# 1 of 1: seek to 758656 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to -980000 us needs the bytes at offset 2714, which a source read once no longer holds
+# H181 seek-ffmpeg/seek.sound/fragmented-mp4/av1+opus/late
+# a seek to 440000 us gives the sound 1920 samples later, the sound begins at 40000 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/fragmented-mp4/av1+opus/late
+# a seek to 440000 us gives the sound 40000 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/fragmented-mp4/av1+opus/late
+# a seek to 920000 us gives the sound 1920 samples later, the sound begins at 40000 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/fragmented-mp4/av1+opus/late
+# a seek to 920000 us gives the sound 40000 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/fragmented-mp4/av1+opus/late
+# a seek to 200000 us gives the sound 1920 samples later, the sound begins at 40000 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.offset/fragmented-mp4/av1+opus/late
+# a seek to 200000 us gives the sound 40000 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/fragmented-mp4/av1+opus/late
+# a seek to 440000 us gives the sound 1920 samples later, the sound begins at 40000 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/fragmented-mp4/av1+opus/late
+# a seek to 440000 us gives the sound 40000 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/fragmented-mp4/av1+opus/late
+# a seek to 920000 us gives the sound 1920 samples later, the sound begins at 40000 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/fragmented-mp4/av1+opus/late
+# a seek to 920000 us gives the sound 40000 us after the picture, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/fragmented-mp4/av1+opus/late
+# a seek to 200000 us gives the sound 1920 samples later, the sound begins at 40000 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.offset/fragmented-mp4/av1+opus/late
+# a seek to 200000 us gives the sound 40000 us after the picture, all the time that the sound begins from time zero
+# 4 seek-pictures/sized.forward/fragmented-mp4/av1+opus/late
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-pictures/sized.chain/fragmented-mp4/av1+opus/late
+# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 520001 us needs the bytes at offset 10210, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1480001 us needs the bytes at offset 36099, which a source read once no longer holds
+# 4 seek-pictures/sized.back/fragmented-mp4/av1+opus/late
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1000001 us needs the bytes at offset 21827, which a source read once no longer holds
+# 4 seek-pictures/one-way.forward/fragmented-mp4/av1+opus/late
+# 1 of 5: seek to 40001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 40001 us needs the bytes at offset 2714, which a source read once no longer holds
+# 4 seek-pictures/one-way.chain/fragmented-mp4/av1+opus/late
+# 2 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 520001 us needs the bytes at offset 10210, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1480001 us needs the bytes at offset 36099, which a source read once no longer holds
+# 4 seek-pictures/one-way.back/fragmented-mp4/av1+opus/late
+# 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1000001 us needs the bytes at offset 21827, which a source read once no longer holds
+# H185 played-offset/apart/fragmented-mp4/av1+opus/late
+# the sound was 40000 us after the pictures and is 0: -40000 us later, the pictures begin where they did
+# without [input:no-judge] the length that the file states is not read: the sound is only held to ffmpeg

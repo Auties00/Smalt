@@ -1,0 +1,11 @@
+structured media
+container FLAC
+t1.codec FLAC
+t1.rate 48000
+t1.samples 311
+op1.kind transcode
+op1.place 80
+op1.amount 1
+op1.with 14
+# H37 coded-plain-to-opus/same.smalt-length/flac/flac/short
+# smalt plays 623 samples of what was coded again, 311 were asked for: 312, the delay of its one packet once more

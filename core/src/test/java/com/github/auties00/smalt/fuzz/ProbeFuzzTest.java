@@ -15,12 +15,12 @@ class ProbeFuzzTest {
     void probe(byte[] data) throws Exception {
         var run = Fuzz.start("probe");
         run.value("probe", () -> Media.probe(MediaSource.of(data), ProbeOptions.builder()
-                .limits(Fuzz.LIMITS)
+                .limits(Fuzz.FILE_LIMITS)
                 .attachedPictures(true)
                 .readFirstFrames(true)
                 .build())).ifPresent(info -> run.output());
         run.step("headers", () -> Media.probe(MediaSource.of(data), ProbeOptions.headersOnly().toBuilder()
-                .limits(Fuzz.LIMITS)
+                .limits(Fuzz.FILE_LIMITS)
                 .build()));
     }
 }

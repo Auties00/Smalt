@@ -83,7 +83,7 @@ public final class FuzzPresentations {
         public DemuxerOptions options() {
             DataReferenceResolver resolver = reference -> Optional.ofNullable(files.get(reference.location()))
                     .map(MediaSource::of);
-            return DemuxerOptions.builder().limits(Fuzz.LIMITS).dataReferences(resolver).build();
+            return DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).dataReferences(resolver).build();
         }
     }
 
@@ -139,7 +139,8 @@ public final class FuzzPresentations {
 
     /**
      * Demuxes a presentation of one format: recognizes its manifest, opens it with the files of the input, reads its
-     * tracks and every packet, and seeks to the start and the middle.
+     * tracks and every packet, and seeks as {@link FuzzMedia#demuxer(ContainerFormat, byte[])} does, with the same
+     * checks.
      *
      * <p>An input whose manifest {@link Containers#detect} does not recognize as {@code format} is skipped.
      *
@@ -162,16 +163,7 @@ public final class FuzzPresentations {
                     demuxer.trackMetadata(track.id());
                     demuxer.trackDisposition(track.id());
                 }
-                var duration = demuxer.durationMicros();
-                drain(run, demuxer, Fuzz.MAX_PACKETS);
-                if (demuxer.isSeekable()) {
-                    demuxer.seek(0);
-                    drain(run, demuxer, 16);
-                    if (duration > 0) {
-                        demuxer.seek(duration / 2);
-                        drain(run, demuxer, 16);
-                    }
-                }
+                PacketTrace.read(run, demuxer).checkSeeks(run, demuxer, data);
             }
         });
         return run;
@@ -205,7 +197,7 @@ public final class FuzzPresentations {
             return run;
         }
         run.step("follow", () -> {
-            var options = DemuxerOptions.builder().limits(Fuzz.LIMITS).dataReferences(versioned(versions)).build();
+            var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).dataReferences(versioned(versions)).build();
             var hlsOptions = HlsDemuxerOptions.builder().followLive(true).honorStart(true)
                     .variantSelector(HlsDemuxerOptions.VariantSelector.lowestBandwidth())
                     .preferredLanguages(List.of("en")).liveStallTimeout(Duration.ofNanos(1000)).sleeper(duration -> {
@@ -253,7 +245,7 @@ public final class FuzzPresentations {
             return run;
         }
         run.step("follow", () -> {
-            var options = DemuxerOptions.builder().limits(Fuzz.LIMITS).dataReferences(versioned(versions)).build();
+            var options = DemuxerOptions.builder().limits(Fuzz.FILE_LIMITS).dataReferences(versioned(versions)).build();
             var now = new Instant[]{Instant.parse("2026-01-01T00:00:01.500Z")};
             var dashOptions = DashDemuxerOptions.builder().followLive(true).liveFromFirstSegment(true)
                     .representationSelector(DashDemuxerOptions.RepresentationSelector.lowestBandwidth())

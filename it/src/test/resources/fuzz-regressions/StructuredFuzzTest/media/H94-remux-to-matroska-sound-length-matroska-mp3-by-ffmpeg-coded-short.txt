@@ -1,0 +1,17 @@
+structured media
+writer ffmpeg
+layout coded
+t1.codec MP3
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 2048
+op1.kind play
+op2.kind remux
+op2.with 4
+op3.kind play
+# H166 play-sound/plain.length/matroska/mp3/by-ffmpeg+coded+short
+# Smalt plays 1760 samples, ffmpeg 2048, coded were 2048: -288, the rounded length is 3168, the padding of the last block once more
+# H94 remux-to-matroska/sound-length/matroska/mp3/by-ffmpeg+coded+short
+# the copy plays 2351 samples, the original 1760 of 2048 coded, its track states 2865, 591 more, its last block has no padding
+# H94 reader-of-matroska/audio.length/matroska/mp3/by-ffmpeg+coded+short
+# 2048 samples were played, now 2351, of ffmpeg's copy 2048: 303; the original leaves out 0 at its start and 303 at its end, the copy 0 and 0

@@ -1,0 +1,14 @@
+structured media
+t1.codec H264
+t1.coder ffmpeg
+t1.group 12b
+t1.base 1000000
+t1.start 500000
+t1.gap 9007199254740993
+t1.place 1
+op1.kind play
+op2.kind remux
+# H27 remux-to-mp4/wrong(packet # of track # moved from #E# s to # s after the first: t# pts=# dts=? dur=# flags=-)/matroska/h264/gap-31-bits+late+reordered
+# java.lang.AssertionError: packet 1 of track 1 moved from 9.007199254821E9 s to 0.04 s after the first: t1 pts=9007199255321 dts=? dur=40 flags=- size=354 crc=c0741eda became t1 pts=-9005051770554 dts=-9007199254201 dur=4294967295 flags=- size=354 crc=c0741eda
+# H27 ffmpeg-of-mp4/ffmpeg.pictures/matroska/h264/gap-31-bits+late+reordered
+# ffmpeg shows 0 pictures of the copy, 12 of the original

@@ -1,0 +1,16 @@
+structured media
+container MATROSKA
+t1.codec OPUS
+t1.rate 48000
+t1.samples 65536
+op1.kind remux
+op1.with 6
+op2.kind play
+# H129 reader/pts/matroska/opus/plain
+# 69 of 69, packet 0: written -0.0065, read 0.0
+# H129 start/start.sound-written/matroska/opus/plain
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H129 reader-of-ogg/file.start/matroska/opus/plain
+# the copy starts -0.0065 s later
+# H182 play-copy/plain.coded/ogg/opus/rounded
+# Smalt and the file agree on 65928 samples, coded were 65536: 392, all of its packets

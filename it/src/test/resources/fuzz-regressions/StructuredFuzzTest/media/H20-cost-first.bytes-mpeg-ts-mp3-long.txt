@@ -1,0 +1,10 @@
+structured media
+container MPEG_TS
+repeat 200
+t1.codec MP3
+t1.samples 44100
+op1.kind cost
+# H194 cost/open.bytes/mpeg-ts/mp3/long
+# 8544928, more than the budget of 6528652 (the headers, the index and the first block, 162 % of the file)
+# H20 cost/first.bytes/mpeg-ts/mp3/long
+# 4907008, more than the budget of 1620583 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 93 % of the file)

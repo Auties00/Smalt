@@ -1,0 +1,12 @@
+structured media
+container WEBM
+tags full
+damage.kind cut
+damage.place 200
+t1.codec VORBIS
+# H154 damaged-seeks/seek/webm/vorbis/damaged-cut
+# the seek to 131995 us, which reading through reaches, fails: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 9538
+# H154 damaged-seeks/seek-first/webm/vorbis/damaged-cut
+# the seek to 0 us, which reading through reaches, fails: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 9538
+# H154 damaged-seeks/seek-last/webm/vorbis/damaged-cut
+# the seek to 295011 us, which reading through reaches, fails, as nothing of a track follows it before the damage: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 9538

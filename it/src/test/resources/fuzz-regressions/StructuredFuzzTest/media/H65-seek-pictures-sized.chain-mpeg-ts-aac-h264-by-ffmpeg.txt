@@ -1,0 +1,60 @@
+structured media
+container MPEG_TS
+writer ffmpeg
+t1.coder ffmpeg
+t1.rate 11025
+t1.channels 1
+t1.samples 65536
+t2.codec H264
+t2.coder ffmpeg
+t2.pictures 3
+t2.group 4b
+op1.kind seek
+op3.kind strip
+op5.kind program
+# 4 seek-sound/sized.forward/mpeg-ts/aac+h264/by-ffmpeg
+# 5 of 5: seek to 670936 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 8272; a stream is read once, so it cannot seek back to released bytes; seek to 2012533 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 8272; a stream is read once, so it cannot seek back to released bytes; seek to 3354130 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 8272; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/refusal/mpeg-ts/aac+h264/by-ffmpeg
+# 10 of 10: seek to 670936 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 8272; a stream is read once, so it cannot seek back to released bytes; seek to 2012533 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 8272; a stream is read once, so it cannot seek back to released bytes; seek to 3354130 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 8272; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.chain/mpeg-ts/aac+h264/by-ffmpeg
+# 4 of 5: seek to 2012533 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 51512; a stream is read once, so it cannot seek back to released bytes; seek to 3354130 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 51512; a stream is read once, so it cannot seek back to released bytes; seek to 4695728 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 51512; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.back/mpeg-ts/aac+h264/by-ffmpeg
+# 1 of 1: seek to 3354130 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes
+# H65 seek-ffmpeg/seek.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/seek.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/seek.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/again.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/again.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us gives no picture, 0 come after it
+# H65 seek-ffmpeg/again.offset/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us gives no picture, 0 come after it
+# H65 show-ffmpeg/seek.pictures/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us shows no picture, 0 come after it
+# H65 show-ffmpeg/seek.pictures/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 132878 us shows no picture, 1 come after it
+# H65 show-ffmpeg/again.pictures/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 172878 us shows no picture, 0 come after it
+# H65 show-ffmpeg/again.pictures/mpeg-ts/aac+h264/by-ffmpeg
+# a seek to 132878 us shows no picture, 1 come after it
+# H65 seek-pictures/file.first/mpeg-ts/aac+h264/by-ffmpeg
+# 2 of 3: seek to 132879 us: the end instead of frame 1, with 1 behind it; seek to 172879 us: the end instead of frame 2, with 0 behind it
+# H65 seek-pictures/file.forward/mpeg-ts/aac+h264/by-ffmpeg
+# 2 of 2: seek to 132879 us: the end instead of frame 1, with 1 behind it; seek to 172879 us: the end instead of frame 2, with 0 behind it
+# H65 seek-pictures/file.chain/mpeg-ts/aac+h264/by-ffmpeg
+# 2 of 2: seek to 132879 us: the end instead of frame 1, with 1 behind it; seek to 172879 us: the end instead of frame 2, with 0 behind it
+# H65 seek-pictures/file.back/mpeg-ts/aac+h264/by-ffmpeg
+# 1 of 1: seek to 132879 us: the end instead of frame 1, with 1 behind it
+# H65 seek-pictures/sized.first/mpeg-ts/aac+h264/by-ffmpeg
+# 2 of 3: seek to 132879 us: the end instead of frame 1, with 1 behind it; seek to 172879 us: the end instead of frame 2, with 0 behind it
+# 4 seek-pictures/sized.forward/mpeg-ts/aac+h264/by-ffmpeg
+# 2 of 2: seek to 132879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes; seek to 172879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/refusal/mpeg-ts/aac+h264/by-ffmpeg
+# 4 of 4: seek to 132879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes; seek to 172879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes; seek to 172879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes
+# H65 seek-pictures/sized.chain/mpeg-ts/aac+h264/by-ffmpeg
+# 2 of 2: seek to 132879 us: the end instead of frame 1, with 1 behind it; seek to 172879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-pictures/sized.back/mpeg-ts/aac+h264/by-ffmpeg
+# 1 of 1: seek to 132879 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 52828; a stream is read once, so it cannot seek back to released bytes

@@ -1,0 +1,10 @@
+structured media
+container MPEG_TS
+writer ffmpeg
+t1.codec AC3
+t1.coder ffmpeg
+t1.channels 6
+t2.codec MP3
+t2.coder ffmpeg
+# H57 read/wrong(the seek to # gives t# pts=# dts=# dur=# flags=KEY size=# crc out of the order of the file)/mpeg-ts/ac3+mp3/by-ffmpeg
+# java.lang.AssertionError: the seek to 274285 gives t256 pts=11601 dts=11601 dur=1536 flags=KEY size=1950 crc=a1815971 out of the order of the file, behind 8 that follow it there

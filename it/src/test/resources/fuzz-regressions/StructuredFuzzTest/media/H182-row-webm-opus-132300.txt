@@ -1,0 +1,40 @@
+structured media
+container WEBM
+tags full
+open stream
+t1.codec OPUS
+t1.rate 48000
+t1.samples 132300
+op1.kind play
+op2.kind seek
+op3.kind ways
+op3.with 2
+op4.kind remux
+op4.with 6
+op5.kind play
+# H129 reader/pts/webm/opus/plain
+# 139 of 139, packet 0: written -0.0065, read 0.0
+# H129 start/start.sound-written/webm/opus/plain
+# the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# 4 seek-sound/sized.back/webm/opus/plain
+# 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 27089, which a source read once no longer holds
+# 4 seek-sound/one-way.back/webm/opus/plain
+# 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 27089, which a source read once no longer holds
+# H181 seek-ffmpeg/seek.sound/webm/opus/plain
+# a seek to 860938 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/webm/opus/plain
+# a seek to 1853188 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/seek.sound/webm/opus/plain
+# a seek to 364813 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/opus/plain
+# a seek to 860938 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/opus/plain
+# a seek to 1853188 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H181 seek-ffmpeg/again.sound/webm/opus/plain
+# a seek to 364813 us gives the sound 312 samples later, the sound begins at 6500 us, all the time that the sound begins from time zero
+# H129 reader-of-ogg/file.start/webm/opus/plain
+# the copy starts -0.0065 s later
+# H182 reader-of-ogg/audio.length/webm/opus/plain
+# 132300 samples were played, now 132924, of ffmpeg's copy 133128: 624; the original leaves out 0 at its start and 828 at its end, the copy 312 and 204
+# H182 play-copy/plain.coded/ogg/opus/rounded
+# Smalt and the file agree on 132924 samples, coded were 132300: 624

@@ -1,0 +1,20 @@
+structured media
+container AMR
+repeat 200
+tags title
+t1.codec AMR_NB
+t1.rate 8000
+t1.channels 1
+t1.samples 65536
+op1.kind strip
+op2.kind cost
+op3.kind ways
+op3.with 2
+op4.kind strip
+op5.kind remux
+op5.with 8
+# H19 cost/open.bytes/amr/amr_nb/long
+# 2636362, more than the budget of 1064649 (the headers, the index and the first block, 100 % of the file)
+# H19 cost/first.bytes/amr/amr_nb/long
+# 2632183, more than the budget of 1064649 (10 s of media: 5 s to an index point and 5 s of pre-roll, plus the index, 100 % of the file)
+# without [input:no-judge] ExifTool does not read AMR

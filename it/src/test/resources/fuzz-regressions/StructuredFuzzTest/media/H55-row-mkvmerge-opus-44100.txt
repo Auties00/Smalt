@@ -1,0 +1,15 @@
+structured media
+writer mkvmerge
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 44100
+op1.kind remux
+op1.with 4
+op2.kind play
+# H55 remux-to-matroska/sound-length/matroska/opus/by-mkvmerge
+# the copy plays 44496 samples, the original 43848 of 44100 coded, its track states 44496, which is where its last packet begins, 648 more
+# H153 reader-of-matroska/audio.length/matroska/opus/by-mkvmerge
+# 44100 samples were played, now 44808, of ffmpeg's copy 44100: 708; the original leaves out 0 at its start and 708 at its end, the copy 0 and 0
+# H55 play-copy/plain.length/matroska/opus/by-mkvmerge
+# Smalt plays 44496 samples, ffmpeg 44808, coded were 44100: -312, which is where its last packet begins

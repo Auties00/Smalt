@@ -35,6 +35,15 @@ jobs:
       - name: Hand the Maven repository and Maven to the build container
         run: bash .github/scripts/cflite-maven.sh
 
+      # The hosted vectors seed the targets with files of realistic sizes. The build container sees the workspace alone,
+      # so the vectors the seeds are made from are copied there and the rest is deleted.
+      - uses: ./.github/actions/testdata
+
+      - name: Hand the seeds to the build container
+        run: |
+          python3 tools/fuzz/fuzz.py vectors --out fuzz-testdata
+          rm -rf "${SMALT_TESTDATA:?}"
+
       - name: Build the fuzz targets
         id: build
         uses: google/clusterfuzzlite/actions/build_fuzzers@v1
@@ -47,10 +56,16 @@ jobs:
       - name: Fuzz
         id: run
         uses: google/clusterfuzzlite/actions/run_fuzzers@v1
+        env:
+          # ClusterFuzzLite drops a timeout by default and calls the target fine; here a slow input is a finding
+          REPORT_TIMEOUTS: true
         with:
           mode: code-change
           sanitizer: address
           fuzz-seconds: 1800
+          # an input is run again for at most 30 s, which the start of the JVM and a timeout of 25 s exceed, so a timeout
+          # counts as not reproducible
+          report-unreproducible-crashes: true
           output-sarif: true
           github-token: ${{ secrets.GITHUB_TOKEN }}
 

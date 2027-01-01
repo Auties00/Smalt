@@ -1,0 +1,12 @@
+structured media
+t1.codec PCM_S16LE
+t1.rate 48000
+t1.samples 44100
+t1.base 90000
+t1.gap 80000
+t1.place 5
+op1.kind mp4
+# H145 mp4/times/matroska/pcm_s16le/gap
+# PCM_S16LE: the sound spans 918749 us, not 1786416, without its pauses
+# H145 mp4/sound-length/matroska/pcm_s16le/gap
+# the copy plays 44100 samples, the original 85748 of 44100 coded, without its pauses

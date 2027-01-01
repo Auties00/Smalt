@@ -1,0 +1,8 @@
+structured damage
+stream av1/10-bit
+change damaged
+place 3
+# H11 damaged/intact/av1/10-bit/plain
+# 1 of 1: damaged 1 .----!-!----............................. 9 failures
+# H11 damaged/times/av1/10-bit/plain
+# 1 of 1: damaged 1: frames only Smalt shows [5, 7], only ffmpeg [], all wrong and unmarked

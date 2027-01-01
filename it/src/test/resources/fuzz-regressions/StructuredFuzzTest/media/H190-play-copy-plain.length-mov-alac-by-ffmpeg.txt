@@ -1,0 +1,34 @@
+structured media
+container CAF
+writer ffmpeg
+t1.codec ALAC
+t1.coder ffmpeg
+t1.samples 132300
+op1.kind play
+op2.kind seek
+op3.kind remux
+op3.with 1
+op4.kind play
+op5.kind strip
+# 4 seek-sound/sized.first/caf/alac/by-ffmpeg
+# 10 of 10: seek to 0 us: java.io.IOException: offset 234 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 666804 us: java.io.IOException: offset 101125 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/refusal/caf/alac/by-ffmpeg
+# 42 of 42: seek to 0 us: java.io.IOException: offset 234 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 666804 us: java.io.IOException: offset 101125 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.forward/caf/alac/by-ffmpeg
+# 5 of 5: seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1000137 us: java.io.IOException: offset 168368 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1666804 us: java.io.IOException: offset 286132 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.chain/caf/alac/by-ffmpeg
+# 5 of 5: seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1000137 us: java.io.IOException: offset 168368 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1666804 us: java.io.IOException: offset 286132 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/sized.back/caf/alac/by-ffmpeg
+# 1 of 1: seek to 1666804 us: java.io.IOException: offset 286132 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/one-way.first/caf/alac/by-ffmpeg
+# 10 of 10: seek to 0 us: java.io.IOException: offset 234 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 666804 us: java.io.IOException: offset 101125 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/one-way.forward/caf/alac/by-ffmpeg
+# 5 of 5: seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1000137 us: java.io.IOException: offset 168368 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1666804 us: java.io.IOException: offset 286132 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/one-way.chain/caf/alac/by-ffmpeg
+# 5 of 5: seek to 333470 us: java.io.IOException: offset 50542 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1000137 us: java.io.IOException: offset 168368 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes; seek to 1666804 us: java.io.IOException: offset 286132 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# 4 seek-sound/one-way.back/caf/alac/by-ffmpeg
+# 1 of 1: seek to 1666804 us: java.io.IOException: offset 286132 of a stream source was read after its parser released every byte below 543252; a stream is read once, so it cannot seek back to released bytes
+# H190 play-copy/plain.length/mov/alac/by-ffmpeg
+# Smalt plays 132300 samples, the file states 135168, ffmpeg 132300, coded were 132300: -2868
+# H190 play-copy/plain.ffmpeg-shorter/mov/alac/by-ffmpeg
+# 2868, more than the budget of 0 (ffmpeg plays 132300 samples, the file states 135168)

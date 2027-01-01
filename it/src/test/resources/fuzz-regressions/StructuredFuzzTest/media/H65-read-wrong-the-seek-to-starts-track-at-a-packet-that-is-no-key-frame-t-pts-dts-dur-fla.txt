@@ -1,0 +1,29 @@
+structured media
+container MPEG_TS
+writer ffmpeg
+open short-reads-no-length
+t1.codec MP3
+t1.coder ffmpeg
+t1.rate 16000
+t1.channels 1
+t1.samples 65536
+t2.codec H264
+t2.coder ffmpeg
+t2.pictures 5
+t2.size 128x96
+t2.group 12
+op1.kind package
+op1.amount 14
+op1.with 1
+op2.kind package
+op2.amount 11
+op2.with 10
+op3.kind package
+op3.amount 9
+op3.with 1
+op4.kind ways
+op4.with 9
+op5.kind remux
+op5.with 8
+# H65 read/wrong(the seek to # starts track # at a packet that is no key frame, t# pts=# dts=# dur=# flags=)/mpeg-ts/mp3+h264/by-ffmpeg
+# java.lang.AssertionError: the seek to 579096 starts track 257 at a packet that is no key frame, t257 pts=13416 dts=13416 dur=3600 flags=- size=485 crc=2cf43be4, with 2 behind it

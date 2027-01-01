@@ -1,0 +1,12 @@
+structured media
+container WAV
+damage.kind cut
+damage.place 150
+t1.codec AC3
+t1.rate 48000
+# H140 damaged/refused(Malformed@SourceReader.fill)/wav/ac3/damaged-cut
+# java.lang.AssertionError: a file demuxes to its end and the same bytes read once do not, in Ac3FramesDemuxer.peekFrame
+# H5 damaged/wrong(the written title is not read back: Optional.empty)/wav/ac3/damaged-cut
+# java.lang.AssertionError: the written title is not read back: Optional.empty
+# H140 damaged-ways/stream/wav/ac3/damaged-cut
+# a stream of what the file gives is refused: com.github.auties00.smalt.exception.MediaException$Malformed: unexpected end of input at offset 6912

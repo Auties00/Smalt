@@ -1,0 +1,10 @@
+structured media
+container MP4
+t1.codec PCM_S16LE
+t1.rate 48000
+t1.samples 44100
+t1.base 90000
+t1.gap 80000
+t1.place 5
+# H145 kept/times/mp4/pcm_s16le/gap
+# PCM_S16LE: the sound spans 918749 us, not 1786305, without its pauses

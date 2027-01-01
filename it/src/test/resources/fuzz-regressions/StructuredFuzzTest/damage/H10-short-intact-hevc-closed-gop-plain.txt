@@ -1,0 +1,8 @@
+structured damage
+stream hevc/closed-gop
+change short
+place 60
+# H10 short/intact/hevc/closed-gop/plain
+# 1 of 1: cut short 9 .........!!X............................. 1 failures
+# H14 short/threads/hevc/closed-gop/plain
+# 1 of 1: cut short 9 .........!!X............................. 1 failures with one thread, .........!!X............................. 1 failures with four

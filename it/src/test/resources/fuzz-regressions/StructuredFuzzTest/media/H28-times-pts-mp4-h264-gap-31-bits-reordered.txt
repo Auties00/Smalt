@@ -1,0 +1,19 @@
+structured media
+container MP4
+tags title
+t1.codec H264
+t1.pictures 3
+t1.size 128x96
+t1.group 4b
+t1.base 90000
+t1.start 4294967297
+t1.gap 4294967297
+t1.place 5
+op1.kind ways
+op2.kind edit
+op3.kind strip
+op4.kind program
+# H28 times/smalt.pts/mp4/h264/gap-31-bits+late+reordered
+# packet 1 is 23860929411111.111 ns after the first, written 47721898855555.555 ns after it, a jump of 4294970940 ticks read as 2147483668
+# H28 times/ffprobe.pts/mp4/h264/gap-31-bits+late+reordered
+# packet 1 is 23860929411111.111 ns after the first, written 47721898855555.555 ns after it, a jump of 4294970940 ticks read as 2147483668

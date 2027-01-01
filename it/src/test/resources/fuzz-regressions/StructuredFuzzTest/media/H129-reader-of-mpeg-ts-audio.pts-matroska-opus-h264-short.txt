@@ -1,0 +1,20 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t1.samples 65536
+t2.codec H264
+t2.coder ffmpeg
+t2.pictures 2
+t2.size 128x96
+t2.group 4b
+op1.kind play
+op2.kind remux
+op2.with 9
+op3.kind play
+op4.kind read
+# H129 reader/pts/matroska/opus/short
+# 69 of 69, packet 0: written -0.0065, read 0.0
+# H129 start/start.written/matroska/opus+h264/short
+# the sound was given 0 us after the pictures, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H129 reader-of-mpeg-ts/audio.pts/matroska/opus+h264/short
+# 69 of 69, packet 0: written 0.6930000000000001, read 0.7000000000000001; each is late by the delay of Opus

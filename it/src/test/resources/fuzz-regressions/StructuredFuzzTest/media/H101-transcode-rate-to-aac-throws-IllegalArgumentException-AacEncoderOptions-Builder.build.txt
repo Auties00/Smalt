@@ -1,0 +1,12 @@
+structured media
+container WAV
+t1.codec PCM_S16LE
+t1.rate 44100
+t1.channels 1
+t1.samples 65536
+op1.kind transcode
+op1.place 80
+op1.amount 0
+op1.with 5
+# H101 transcode-rate-to-aac/throws(IllegalArgumentException@AacEncoderOptions$Builder.build)/wav/pcm_s16le/plain
+# java.lang.IllegalArgumentException: bitrate 64000 is not in [6000, 48000], at 8000 Hz

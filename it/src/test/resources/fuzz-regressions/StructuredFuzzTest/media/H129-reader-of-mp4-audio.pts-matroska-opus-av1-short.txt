@@ -1,0 +1,19 @@
+structured media
+t1.codec OPUS
+t1.rate 48000
+t1.samples 312
+t2.codec AV1
+op1.kind play
+op2.kind remux
+op3.kind transcode
+op4.kind read
+# H129 reader/pts/matroska/opus/short
+# 1 of 1, packet 0: written -0.0065, read 0.0
+# H129 start/start.written/matroska/opus+av1/short
+# the sound was given 0 us after the pictures, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H37 play-sound/plain.length/matroska/opus+av1/short
+# Smalt plays 624 samples, the file states 312, ffmpeg 312, coded were 312: 312
+# H129 reader-of-mp4/audio.pts/matroska/opus+av1/short
+# 1 of 1, packet 0: written 0.0, read -0.006; each has the time of the packet before it
+# H129 played-offset/apart/mp4/opus+av1/rounded+short
+# the sound was 7000 us after the pictures and is 333: -6667 us later, the pictures begin where they did

@@ -1,0 +1,8 @@
+structured damage
+stream hevc/open-gop
+change swapped
+place 241
+# H2 swapped/intact/hevc/open-gop/plain
+# 1 of 1: swapped 36 .....................................!!!.
+# H2 swapped/times/hevc/open-gop/plain
+# 1 of 1: swapped 36: frames only Smalt shows [37, 38, 39], only ffmpeg [], all wrong and unmarked

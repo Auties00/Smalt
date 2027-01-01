@@ -1,0 +1,10 @@
+structured media
+repeat 2
+t2.codec H264
+t2.pictures 2
+t2.base 1000000
+t2.gap 3000
+# H29 times/smalt.duration/matroska/h264/gap+long
+# packet 0 lasts 40000000.000 ns, written 3000000.000
+# H29 times/ffprobe.duration/matroska/h264/gap+long
+# packet 0 lasts 40000000.000 ns, written 3000000.000

@@ -1,0 +1,3 @@
+# container/codecs	what	the sentence of the documentation that says so
+caf/[!p]*	read once by Feature	CafDemuxer: "a stream whose packet table follows the data of packets of variable size raises MediaException.Unsupported"
+mpeg-ts/*	write tags by Feature	TagEditor: "MPEG-TS: track tags only, so a write holding tags, pictures or chapters for the whole file is rejected"

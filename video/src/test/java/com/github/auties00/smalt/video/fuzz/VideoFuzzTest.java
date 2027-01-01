@@ -30,6 +30,7 @@ import com.github.auties00.smalt.video.av1.Av1DecoderOptions;
 import com.github.auties00.smalt.video.av1.Av1Encoder;
 import com.github.auties00.smalt.video.av1.Av1EncoderOptions;
 import com.github.auties00.smalt.video.av1.Av1EncoderSpeed;
+import com.github.auties00.smalt.video.av1.Av1FilmGrain;
 import com.github.auties00.smalt.video.av1.Av1FilmGrainTable;
 import com.github.auties00.smalt.video.av1.Av1FirstPassStatistics;
 import com.github.auties00.smalt.image.ChromaFormat;
@@ -85,7 +86,7 @@ class VideoFuzzTest {
             return;
         }
         var frames = new int[1];
-        Throwing.Consumer<VideoFrame> sink = frame -> touch(run, frame.picture(), frames[0]++ == 0);
+        Throwing.Consumer<VideoFrame> sink = frame -> FuzzMedia.touch(run, frame.picture(), frames[0]++ == 0);
         try (var opened = decoder.get()) {
             for (var index = 0; index < input.packets().size(); index++) {
                 var packet = packet(input.packets().get(index), index);
@@ -110,7 +111,7 @@ class VideoFuzzTest {
         try (var opened = decoder.get()) {
             var frames = new int[1];
             Throwing.Consumer<VideoFrame> sink = frame -> {
-                touch(run, frame.picture(), frames[0]++ == 0);
+                FuzzMedia.touch(run, frame.picture(), frames[0]++ == 0);
                 var info = opened.frameInfo().orElseThrow();
                 info.itutT35().forEach(message -> message.payload());
                 info.timecode().ifPresent(timecode -> timecode.seconds());
@@ -148,7 +149,7 @@ class VideoFuzzTest {
                 var anchor = index < anchorCount;
                 var shown = new ArrayList<Picture>();
                 run.step("packet " + index, () -> Codecs.decode(opened, packet, frame -> {
-                    touch(run, frame.picture(), frames[0]++ == 0);
+                    FuzzMedia.touch(run, frame.picture(), frames[0]++ == 0);
                     if (anchor) {
                         shown.add(copy(frame.picture()));
                     }
@@ -157,7 +158,7 @@ class VideoFuzzTest {
                     anchors.add(shown.getLast());
                 }
             }
-            run.step("flush", () -> Codecs.finish(opened, frame -> touch(run, frame.picture(), false)));
+            run.step("flush", () -> Codecs.finish(opened, frame -> FuzzMedia.touch(run, frame.picture(), false)));
         }
     }
 
@@ -202,7 +203,7 @@ class VideoFuzzTest {
         try {
             table = Av1FilmGrainTable.parse(new String(data, StandardCharsets.ISO_8859_1));
         } catch (IllegalArgumentException rejected) {
-            run.reject("parse: " + rejected.getMessage());
+            run.accept("av1-film-grain-table-text", rejected);
             return;
         }
         run.output();
@@ -219,8 +220,11 @@ class VideoFuzzTest {
         Av1Encoder encoder;
         try {
             encoder = new Av1Encoder(GRAIN_SIZE, GRAIN_SIZE, options);
-        } catch (IllegalArgumentException rejected) {
-            run.reject("encoder: " + rejected.getMessage());
+        } catch (IllegalArgumentException refused) {
+            if (table.entries().stream().flatMap(entry -> entry.grain().stream()).allMatch(VideoFuzzTest::codedIn420)) {
+                throw refused;
+            }
+            run.accept("av1-film-grain-in-420", refused);
             return;
         }
         var packets = new ArrayList<Packet>();
@@ -241,7 +245,7 @@ class VideoFuzzTest {
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().limits(Fuzz.LIMITS).threads(1)
                     .build())) {
                 for (var packet : packets) {
-                    Codecs.decode(decoder, packet, frame -> touch(run, frame.picture(), false));
+                    Codecs.decode(decoder, packet, frame -> FuzzMedia.touch(run, frame.picture(), false));
                 }
             }
         });
@@ -254,7 +258,7 @@ class VideoFuzzTest {
         try {
             statistics = Av1FirstPassStatistics.parse(data);
         } catch (IllegalArgumentException rejected) {
-            run.reject("parse: " + rejected.getMessage());
+            run.accept("av1-first-pass-statistics", rejected);
             return;
         }
         run.output();
@@ -292,13 +296,21 @@ class VideoFuzzTest {
             try (var decoder = new Av1Decoder(track, Av1DecoderOptions.builder().limits(Fuzz.LIMITS).threads(1)
                     .build())) {
                 for (var packet : packets) {
-                    Codecs.decode(decoder, packet, frame -> touch(run, frame.picture(), false));
+                    Codecs.decode(decoder, packet, frame -> FuzzMedia.touch(run, frame.picture(), false));
                 }
             }
         });
         if (run.outputs() != 1 + frames) {
             throw new AssertionError(frames + " frames coded, " + (run.outputs() - 1) + " decoded");
         }
+    }
+
+    /**
+     * Returns whether film grain can be coded in a 4:2:0 picture, by the two conditions Av1Encoder documents.
+     */
+    private static boolean codedIn420(Av1FilmGrain grain) {
+        return grain.chromaScalingFromLuma() || grain.cbPoints().isEmpty() == grain.crPoints().isEmpty()
+                && (grain.cbPoints().isEmpty() || !grain.lumaPoints().isEmpty());
     }
 
     private static final int GRAIN_SIZE = 16;
@@ -322,19 +334,6 @@ class VideoFuzzTest {
     private static Packet packet(FuzzPackets.Part part, int index) {
         var pts = index * 3000L;
         return new Packet(1, part.data(), pts, pts, 3000, part.keyframe() || index == 0);
-    }
-
-    private static void touch(FuzzRun run, Picture picture, boolean convert) throws MediaException.Unsupported,
-            MediaException.CapacityExceeded {
-        if (picture.width() <= 0 || picture.height() <= 0) {
-            throw new IllegalStateException("decoded an empty picture " + picture.width() + "x" + picture.height());
-        }
-        picture.hasAlpha();
-        picture.bitDepth();
-        if (convert && (long) picture.width() * picture.height() <= Fuzz.MAX_CONVERTED_PIXELS) {
-            ImageOps.toRgba(picture);
-        }
-        run.output();
     }
 
     private static Picture copy(Picture picture) {

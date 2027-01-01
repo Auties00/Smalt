@@ -1,0 +1,5 @@
+structured writer
+codec MJPEG
+gap.power 2^53
+# H39 encode/refused.value/none/mjpeg/gap-31-bits
+# picture 0 at 0 for 9007199254740992 is refused: java.lang.IllegalArgumentException: -3.522815708520922E13 > -1.4091262834083688E14

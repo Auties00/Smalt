@@ -1,0 +1,17 @@
+structured writer
+kind write
+container FRAGMENTED_MP4
+codec VP9
+start.power 2^31
+start.add 189
+gap.power 2^48
+gap.add 190
+gap.place 6
+# H28 write-video/smalt.pts/fragmented-mp4/vp9/gap-31-bits+late
+# packet 7 is 4295207230000.000 ns after the first, written 281474976950590000.000 ns after it, a jump of 281474976710590 ticks read as 4294967230, its low 32 bits
+# H27 write-video/smalt.duration/fragmented-mp4/vp9/gap-31-bits+late
+# packet 6 lasts 4294967230000.000 ns, written 281474976710590000.000, a jump of 281474976710590 ticks read as 4294967230, its low 32 bits
+# H28 write-video/ffprobe.pts/fragmented-mp4/vp9/gap-31-bits+late
+# packet 7 is 4295207230000.000 ns after the first, written 281474976950590000.000 ns after it, a jump of 281474976710590 ticks read as 4294967230, its low 32 bits
+# H27 write-video/ffprobe.duration/fragmented-mp4/vp9/gap-31-bits+late
+# packet 6 lasts 1000.000 ns, written 281474976710590000.000, a jump of 281474976710590 ticks read as 1

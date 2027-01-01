@@ -1,0 +1,19 @@
+structured media
+container OGG
+writer ffmpeg
+t1.codec OPUS
+t1.coder ffmpeg
+t1.rate 48000
+t1.samples 312
+op1.kind remux
+op1.with 4
+op2.kind play
+op3.kind play
+op4.kind package
+op4.amount 9
+op4.with 14
+op5.kind cost
+# H37 play-copy/plain.length/matroska/opus/by-ffmpeg+short
+# Smalt plays 624 samples, the file states 312, ffmpeg 312, coded were 312: 312, all that its track states
+# H37 play-copy/plain.length/matroska/opus/by-ffmpeg+short
+# Smalt plays 624 samples, the file states 312, ffmpeg 312, coded were 312: 312, all that its track states

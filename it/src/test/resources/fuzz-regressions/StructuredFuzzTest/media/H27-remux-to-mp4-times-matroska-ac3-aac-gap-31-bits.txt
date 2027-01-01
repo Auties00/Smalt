@@ -1,0 +1,19 @@
+structured media
+t1.codec AC3
+t1.rate 32000
+t1.channels 1
+t1.samples 44100
+t1.base 1000000
+t1.start 40000
+t1.gap 9007199254740991
+t1.place 4
+t2.codec AAC
+t2.coder ffmpeg
+t2.rate 96000
+t2.channels 1
+op1.kind play
+op2.kind remux
+op3.kind transcode
+op4.kind read
+# H27 remux-to-mp4/times/matroska/ac3+aac/gap-31-bits+late
+# AC3: packet 1 is at 88000 us, not -9007065036925031, the longest step of the copy is the most that 32 bits hold
