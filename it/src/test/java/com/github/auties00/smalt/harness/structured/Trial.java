@@ -236,18 +236,11 @@ final class Trial {
         facts.put(name, value);
     }
 
-    /**
-     * Notes what other programs made for the input, before Smalt wrote anything of it: it differs between builds of such a
-     * program, and the numbers in a message with it. A file that Smalt wrote has no place here, since a change of its writer
-     * would then look like another build.
-     */
-    void made(List<java.nio.file.Path> files) throws java.io.IOException {
+    /** Notes which file another program made for the input: it differs between builds of that program, and numbers with it. */
+    void made(java.nio.file.Path file) throws java.io.IOException {
         try {
-            var digest = java.security.MessageDigest.getInstance("SHA-256");
-            for (var file : files) {
-                digest.update(java.nio.file.Files.readAllBytes(file));
-            }
-            fact("made", java.util.HexFormat.of().formatHex(digest.digest(), 0, 6));
+            fact("made", java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(
+                    java.nio.file.Files.readAllBytes(file)), 0, 6));
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new AssertionError(impossible);
         }

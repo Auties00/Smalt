@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Tests of fuzz.py: its summary, over directories laid out as ClusterFuzzLite and "budget" leave them, the input limits
 and seeds of the targets, and a run, with a stand-in for the fuzzer."""
-import copy
 import concurrent.futures
 import contextlib
 import hashlib
@@ -18,7 +17,6 @@ from pathlib import Path
 from unittest import mock
 
 import fuzz
-import unchanged
 import table
 
 TRACE = """INFO: something
@@ -493,97 +491,61 @@ class BatchTest(unittest.TestCase):
         self.assertNotIn(self.run_batch(['a\tunchangd: typo'], [self.ran('a')])[0], (0, None))
 
 
-class UnchangedTest(unittest.TestCase):
-    """A run is compared with what the unchanged Smalt does, input by input."""
+class ExpectedTest(unittest.TestCase):
+    """A run is compared with what the unchanged Smalt fails with, input by input."""
 
-    ROW = {'steps': 3, 'rules': 5, 'looked': 9, 'skips': ['[input:no-judge] x'], 'compared': ['play\tx\tlength\tffmpeg', 'read\tx\tend\t'],
-           'facts': {}, 'failures': [
-               {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short\nmore'},
-               {'bug': 'H1', 'signature': 'play/length/x', 'message': 'quite\tanother'},
-               {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short'},
-               {'bug': 'H2', 'signature': 'damaged/threads/x', 'message': 'X!'}]}
-
-    def row(self, **changed):
-        return {**copy.deepcopy(self.ROW), **changed}
-
-    def kept(self, *rows, others=()):
+    def compared(self, failures, text='a', made=None):
         with tempfile.TemporaryDirectory() as directory:
-            file = Path(directory) / 'unchanged.tsv.gz'
-            unchanged.write(file, {str(index): row for index, row in enumerate(rows)}, others)
-            return unchanged.read(file)
+            file = Path(directory) / 'expected.tsv.gz'
+            fuzz.write_expected(file, {'a': {'failures': [
+                {'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short\nmore'},
+                {'bug': 'H2', 'signature': 'damaged/threads/x', 'message': 'X!'}]}, 'clean': {'failures': []},
+                'made': {'facts': {'made': '0123'}, 'failures': [{'bug': 'H1', 'signature': 'play/length/x', 'message': '5 short'}]}})
+            return fuzz.unexpected(fuzz.read_expected(file), {text: {'facts': {'made': made} if made else {}, 'failures': [
+                {'bug': bug, 'signature': signature, 'message': message} for bug, signature, message in failures]}})
 
-    def kinds(self, before, now, others=()):
-        """Returns the kinds of the findings, and whether the numbers were not compared."""
-        findings, gone, loose = unchanged.compare(self.kept(before, others=others), {'0': now})
-        return [change.kind for _, change in findings], [change.kind for _, change in gone], loose == ['0']
+    def test_the_same(self):
+        self.assertEqual(([], []), self.compared([('H1', 'play/length/x', '5 short'), ('H2', 'damaged/threads/x', 'X')]))
 
-    def failures(self, *texts, signature='play/length/x', bug='H1'):
-        """Returns the row with these messages instead of the first failures."""
-        row = self.row()
-        row['failures'] = [{'bug': bug, 'signature': signature, 'message': text} for text in texts] + row['failures'][3:]
-        return row
+    def test_a_known_bug_in_an_input_that_was_clean(self):
+        bad, _ = self.compared([('H1', 'play/length/x', '5 short')], 'clean')
+        self.assertEqual(1, len(bad))
+        self.assertIn('NEW HERE H1 play/length/x', bad[0])
 
-    def test_a_run_against_itself(self):
-        self.assertEqual(([], [], False), self.kinds(self.ROW, self.ROW))
-        # in another order
-        self.assertEqual(([], [], False), self.kinds(self.ROW, self.failures('5 short', '5 short', 'quite another')))
+    def test_another_known_bug_beside_the_one_it_had(self):
+        bad, _ = self.compared([('H1', 'play/length/x', '5 short'), ('H3', 'seek/length/x', '5 short')])
+        self.assertIn('NEW HERE H3', ''.join(bad))
 
-    def test_each_of_several_failures_counts(self):
-        self.assertEqual((['OTHER'], [], False), self.kinds(self.ROW, self.failures('a new message', 'quite another', '5 short')))
-        self.assertEqual((['OTHER'], [], False), self.kinds(self.ROW, self.failures('5 short', 'a new message', '5 short')))
-        self.assertEqual((['OTHER'], [], False), self.kinds(self.ROW, self.failures('500 short', 'quite another', '5 short')))
-        self.assertEqual((['HERE'], [], False), self.kinds(self.ROW, self.failures('5 short', 'quite another', '5 short', '5 short')))
-        self.assertEqual(([], ['GONE'], False), self.kinds(self.ROW, self.failures('5 short', 'quite another')))
-
-    def test_a_known_bug_in_an_input_that_did_not_have_it(self):
-        clean = self.row(failures=[])
-        self.assertEqual((['HERE'], [], False), self.kinds(clean, self.row(failures=self.ROW['failures'][:1])))
-        self.assertEqual((['NEW'], [], False), self.kinds(self.ROW, self.row(failures=[
-            *self.ROW['failures'], {'bug': 'NEW', 'signature': 'seek/length/x', 'message': '5 short'}])))
-
-    def test_a_race_is_bound_to_the_inputs_that_had_it(self):
-        clean = self.row(failures=self.ROW['failures'][:3])
-        self.assertEqual((['HERE'], [], False), self.kinds(clean, self.ROW))
-        self.assertEqual(([], [], False), self.kinds(clean, self.ROW, others=[{'0': self.ROW}]))
-        self.assertEqual(([], [], False), self.kinds(self.ROW, clean))
-        other = self.row()
-        other['failures'][3]['message'] = '!X'
-        self.assertEqual(([], [], False), self.kinds(self.ROW, other))
+    def test_worse(self):
+        bad, _ = self.compared([('H1', 'play/length/x', '500 short')])
+        self.assertIn('was: 5 short', ''.join(bad))
 
     def test_numbers_in_a_file_that_another_build_of_a_tool_made(self):
-        before = self.row(facts={'made': '0123'})
-        other = {**self.failures('500 short', 'quite another', '5 short'), 'facts': {'made': '4567'}}
-        self.assertEqual(([], [], True), self.kinds(before, other))
-        self.assertEqual((['OTHER'], [], False), self.kinds(before, {**other, 'facts': {'made': '0123'}}))
-        self.assertEqual((['OTHER'], [], True), self.kinds(before, {**self.failures('5 long', 'quite another', '5 short'),
-                                                                    'facts': {'made': '4567'}}))
+        other = [('H1', 'play/length/x', '500 short')]
+        self.assertEqual(([], []), self.compared(other, 'made', '4567'))
+        self.assertIn('was: 5 short', ''.join(self.compared(other, 'made', '0123')[0]))
+        self.assertIn('was: 5 short', ''.join(self.compared([('H1', 'play/length/x', '5 long')], 'made', '4567')[0]))
+        self.assertIn('NEW HERE', ''.join(self.compared([('H3', 'seek/length/x', '5 short')], 'made', '4567')[0]))
 
-    def test_a_check_that_does_not_run_any_more(self):
-        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(looked=8)))
-        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(rules=4)))
-        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(compared=self.ROW['compared'][:1])))
-        self.assertEqual((['LOST'], [], False), self.kinds(self.ROW, self.row(skips=['[input:no-judge] x', '[tool:y] gone'])))
-        self.assertEqual(([], [], False), self.kinds(self.ROW, self.row(looked=10, rules=6, skips=[])))
-        # the random seeks of another file meet a packet less
-        self.assertEqual(([], [], True), self.kinds(self.ROW, self.row(looked=7, facts={'made': '1'})))
-        self.assertEqual((['LOST'], [], True), self.kinds(self.ROW, self.row(looked=6, facts={'made': '1'})))
-
-    def test_an_input_nobody_ran_before(self):
-        findings, _, _ = unchanged.compare(self.kept(self.ROW), {'another': self.row(failures=[])})
-        self.assertEqual(['NEW'], [change.kind for _, change in findings])
+    def test_another_file_is_reported(self):
+        with tempfile.TemporaryDirectory() as directory:
+            file = Path(directory) / 'expected.tsv.gz'
+            row = lambda made: {'facts': {'made': made} if made else {}, 'failures': []}
+            fuzz.write_expected(file, {'a': row('1'), 'b': row('2'), 'c': row(None)})
+            self.assertEqual(['b'], fuzz.other_files(fuzz.read_expected(file), {'a': row('1'), 'b': row('3'), 'c': row(None)}))
 
     def test_the_last_digits_of_a_measured_number_depend_on_the_processor(self):
-        self.assertEqual(unchanged.says('by -2.9229572049527546 dB', True), unchanged.says('by -2.9229572244573623 dB', True))
-        self.assertNotEqual(unchanged.says('by -2.92295 dB', True), unchanged.says('by -2.92296 dB', True))
+        self.assertEqual(fuzz.says('by -2.9229572049527546 dB', True), fuzz.says('by -2.9229572244573623 dB', True))
+        self.assertNotEqual(fuzz.says('by -2.92295 dB', True), fuzz.says('by -2.92296 dB', True))
 
-    def test_the_committed_ones_against_themselves(self):
-        before = unchanged.read(fuzz.EXPECTED)
-        rows = {text: {'steps': one['counts'][0], 'rules': one['counts'][1], 'looked': one['counts'][2], 'skips': one['skips'],
-                       'compared': one['compared'], 'facts': {'made': one['made']} if one['made'] else {}, 'failures': [
-                           {'bug': bug, 'signature': signature, 'message': message} for bug, signature, message in one['failures']]}
-                for text, one in before.items()}
-        self.assertGreater(len(rows), 2000)
-        self.assertEqual(([], [], []), unchanged.compare(before, rows))
+    def test_fixed(self):
+        bad, gone = self.compared([])
+        self.assertEqual([], bad)
+        self.assertEqual(1, len(gone))
+
+    def test_an_input_nobody_ran_before(self):
+        self.assertIn('NOT COMPARED', ''.join(self.compared([('H1', 'play/length/x', '5 short')], 'b')[0]))
+        self.assertEqual([], self.compared([], 'b')[0])
 
 
 class JobsTest(unittest.TestCase):

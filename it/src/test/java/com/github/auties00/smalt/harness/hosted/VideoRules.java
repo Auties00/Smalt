@@ -1,0 +1,438 @@
+package com.github.auties00.smalt.harness.hosted;
+
+import com.github.auties00.smalt.container.ContainerFormat;
+import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.harness.ways.Contents;
+import com.github.auties00.smalt.harness.ways.WaysTest;
+import com.github.auties00.smalt.io.MediaSink;
+import com.github.auties00.smalt.io.MediaSource;
+import com.github.auties00.smalt.metadata.MediaTags;
+import com.github.auties00.smalt.metadata.TagEditor;
+import com.github.auties00.smalt.metadata.TagWriteOptions;
+import com.github.auties00.smalt.testkit.Oracle;
+import com.github.auties00.smalt.testkit.Skip;
+import com.github.auties00.smalt.testkit.harness.CaseRun;
+import com.github.auties00.smalt.testkit.harness.Ways;
+import com.github.auties00.smalt.transcode.OutputContainer;
+import com.github.auties00.smalt.transcode.TranscodeOptions;
+import com.github.auties00.smalt.transcode.Transcoder;
+import com.github.auties00.smalt.video.VideoDecoderOptions;
+import com.github.auties00.smalt.video.VideoReader;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.regex.Pattern;
+
+/** What holds for every hosted video, whatever its codec. */
+final class VideoRules {
+    /** The pictures read by every way to open a file, which cannot change a decoder: all packets are compared as well. */
+    private static final int SOME = 25;
+
+    /** The coarsest clock of the containers written here, that of Matroska, rounded twice. */
+    private static final double TICK = 1001;
+
+    /**
+     * The streams in which no reader can start at every key picture, proven by decoding them from there on: the first changes a
+     * parameter set between two key pictures, and comes out right only behind all sets that came before; the others are {@code avc3} and have
+     * their sets in the first sample alone, which ISO/IEC 14496-15 does not allow.
+     */
+    private static final Pattern UNSEEKABLE = Pattern.compile("video:(hevc/rext-GENERAL_8b_444_RExt_Sony_2|file/mpegff-lhevc_avc3_lh[ev]1\\.mp4)");
+
+    private static final VideoDecoderOptions DEEP = VideoDecoderOptions.builder().highBitDepth(true).build();
+
+    /** The containers in which a packet is the one of another to the bit. */
+    private static final Set<OutputContainer> WHOLE = EnumSet.of(OutputContainer.MP4, OutputContainer.MOV, OutputContainer
+            .FRAGMENTED_MP4, OutputContainer.MATROSKA, OutputContainer.WEBM);
+
+    private VideoRules() {
+        throw new AssertionError();
+    }
+
+    /** Shows a file from its start, or states that it is refused. */
+    static Film show(CaseRun run, Path file, String rule) throws Exception {
+        try (var reader = VideoReader.open(MediaSource.of(file), DEEP)) {
+            return Film.of(reader);
+        } catch (MediaException refused) {
+            run.expect(rule, false, "the file is refused: " + refused);
+            return null;
+        }
+    }
+
+    /** A file and its pictures. */
+    record Contained(Path file, Film film) {
+    }
+
+    /**
+     * Puts a stream without a container into Matroska, and into MP4 where the tool gives its pictures times out of order, as
+     * mkvmerge does for some streams of single fields; returns nothing for a stream that Smalt refuses.
+     */
+    static Optional<Contained> contained(CaseRun run, Path stream, Path directory) throws Exception {
+        var file = contain(run, stream, directory);
+        Film film;
+        try (var reader = VideoReader.open(MediaSource.of(file), DEEP)) {
+            film = Film.of(reader);
+        } catch (MediaException refused) {
+            // mkvmerge may leave a file without a track of a stream that it does not know
+            film = null;
+        }
+        if (file.toString().endsWith(".mkv") && (film == null || !film.ascends())) {
+            try {
+                file = movie(run, stream, directory);
+            } catch (IllegalStateException refused) {
+                Skip.unless(film != null, "input:no-container", "neither mkvmerge nor MP4Box puts the stream into a file");
+            }
+            film = show(run, file, "opens");
+        }
+        if (film != null) {
+            run.measure("pictures", film.pictures().size());
+            run.measure("ascends", film.ascends());
+        }
+        return film == null ? Optional.empty() : Optional.of(new Contained(file, film));
+    }
+
+    private static Path movie(CaseRun run, Path stream, Path directory) throws Exception {
+        run.measure("contained-by", "MP4Box");
+        var movie = directory.resolve("stream.mp4");
+        run.ask(Oracle.Tool.MP4BOX, "-add", stream.toString(), "-new", movie.toString());
+        return movie;
+    }
+
+    /**
+     * Puts a stream without a container into Matroska with a tool of others, or else into MP4.
+     *
+     * @param run the run
+     * @param stream the stream
+     * @param directory where the file is put
+     * @return the file
+     */
+    static Path contain(CaseRun run, Path stream, Path directory) throws Exception {
+        var matroska = directory.resolve("stream.mkv");
+        try {
+            run.ask(Oracle.Tool.MKVMERGE, "-q", "--disable-track-statistics-tags", "-o", matroska.toString(), stream.toString());
+            return matroska;
+        } catch (IllegalStateException refused) {
+            // it ends with 1 after a warning, and the file is whole
+            if (Files.exists(matroska) && refused.getMessage().contains("exited with 1:") || refused.getMessage().contains(
+                    "answered nothing") && Files.exists(matroska)) {
+                return matroska;
+            }
+        }
+        return movie(run, stream, directory);
+    }
+
+    /**
+     * States that ffmpeg shows the same pictures at the same distances, in their own format; returns whether it reads the
+     * file at all.
+     */
+    static boolean judge(CaseRun run, Path file, Film film, boolean pictures) throws Exception {
+        var arguments = new String[]{"-v", "error", "-noautorotate", "-apply_cropping", "codec", "-i", file.toString(), "-map", "0:v:0",
+                "-fps_mode", "passthrough", "-enc_time_base", "demux", "-f", "framemd5", "-"};
+        byte[] answer;
+        try {
+            answer = run.judge(Oracle.Tool.FFMPEG, arguments);
+        } catch (IllegalStateException | AssertionError refused) {
+            run.measure("ffmpeg.refused", String.valueOf(refused.getMessage()).strip());
+            return false;
+        }
+        var lines = new String(answer, StandardCharsets.UTF_8).lines().toList();
+        var unit = lines.stream().filter(line -> line.startsWith("#tb 0:")).findFirst().orElseThrow().substring(6).strip()
+                .split("/");
+        var shown = lines.stream().filter(line -> !line.startsWith("#")).map(line -> line.split(",")).toList();
+        if (shown.isEmpty()) {
+            run.measure("ffmpeg.refused", "it shows no picture");
+            return false;
+        }
+        var wrong = film.wrong(shown.stream().map(fields -> fields[5].strip()).toList());
+        if (pictures && film.damaged() && broken(file)) {
+            // both say that the stream is broken, and what either makes up for the lost parts is its own affair
+            run.measure("damaged", wrong.orElse("the same pictures all the same"));
+            run.measure("ffmpeg.count", film.pictures().size() + " pictures, ffmpeg " + shown.size());
+            // but a picture that Smalt calls whole was decoded from whole ones, and then ffmpeg has it too
+            var theirs = shown.stream().map(fields -> fields[5].strip()).collect(java.util.stream.Collectors.toSet());
+            var whole = film.pictures().stream().filter(one -> !one.damaged()).toList();
+            var unknown = whole.stream().filter(one -> !theirs.contains(one.plain())).toList();
+            run.measure("ffmpeg.whole", whole.size());
+            run.expect("ffmpeg.whole", unknown.isEmpty(), unknown.size() + " of " + whole.size() + " pictures without damage are none of ffmpeg's, the first is "
+                    + (unknown.isEmpty() ? "" : film.pictures().indexOf(unknown.getFirst())));
+        } else if (pictures) {
+            // two decoders of JPEG may round a sample otherwise
+            var near = wrong.isPresent() && new String(run.judge(Oracle.Tool.FFPROBE, "-v", "error", "-select_streams", "v:0",
+                    "-show_entries", "stream=codec_name", "-of", "csv=p=0", file.toString()), StandardCharsets.UTF_8).startsWith("mjpeg")
+                    && rounded(run, file);
+            run.expect("ffmpeg.pictures", wrong.isEmpty() || near, wrong.orElse(""));
+        } else {
+            // the reference of the set decides, and the report says where ffmpeg shows something else
+            run.measure("ffmpeg.agrees", wrong.orElse("yes"));
+            if (shown.size() != film.pictures().size()) {
+                return true;
+            }
+        }
+        for (var index = 0; film.ascends() && index < Math.min(shown.size(), film.pictures().size()); index++) {
+            var expected = 1e6 * (Long.parseLong(shown.get(index)[2].strip()) - Long.parseLong(shown.getFirst()[2].strip()))
+                    * Long.parseLong(unit[0]) / Long.parseLong(unit[1]);
+            var late = film.pictures().get(index).micros() - film.pictures().getFirst().micros() - expected;
+            if (Math.abs(late) > TICK) {
+                run.expect("ffmpeg.times", false, "picture " + index + " comes " + late + " us late");
+                return true;
+            }
+        }
+        run.expect("ffmpeg.times", true, "");
+        return true;
+    }
+
+    /** {@return whether every sample of every picture is that of ffmpeg or the one beside it} */
+    private static boolean rounded(CaseRun run, Path file) throws Exception {
+        var theirs = run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-noautorotate", "-apply_cropping", "codec", "-i", file.toString(), "-map", "0:v:0",
+                "-fps_mode", "passthrough", "-f", "rawvideo", "-");
+        var at = 0;
+        var sum = 0L;
+        try (var reader = VideoReader.open(MediaSource.of(file))) {
+            for (var frame = reader.read(); frame != null; frame = reader.read()) {
+                for (var sample : Film.planes(frame.picture())) {
+                    if (at == theirs.length || Math.abs((sample & 0xFF) - (theirs[at] & 0xFF)) > 1) {
+                        return false;
+                    }
+                    sum += (sample & 0xFF) - (theirs[at++] & 0xFF);
+                }
+            }
+        }
+        run.measure("ffmpeg.rounding", sum / (double) at);
+        return at == theirs.length && Math.abs(sum) <= 0.05 * at;
+    }
+
+    /** {@return whether ffmpeg complains of the video of a file} */
+    private static boolean broken(Path file) throws Exception {
+        return !Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(5), null, List.of("-v", "error", "-i", file.toString(),
+                "-map", "0:v:0", "-f", "null", "-")).stderr().isBlank();
+    }
+
+    /** States what has to hold for a file whose pictures were compared with a reference: the same ones on every way to them. */
+    static void everywhere(CaseRun run, Path file, Film film, Set<OutputContainer> containers, Set<OutputContainer> some,
+                           Path directory) throws Exception {
+        // the tools guess the times of a stream without any, some of them out of order: then no time means a picture
+        if (film.ascends()) {
+            seeks(run, file, film);
+        }
+        var ways = Arrays.stream(Ways.Way.values()).filter(way -> way != Ways.Way.FILE).toList();
+        ContainerFormat format;
+        try (var reader = VideoReader.open(MediaSource.of(file), DEEP)) {
+            format = reader.format();
+        }
+        // such a file says its length nowhere, or piece by piece
+        var measured = Set.of(ContainerFormat.OGG, ContainerFormat.MPEG_TS).contains(format) || new String(Files.readAllBytes(file),
+                StandardCharsets.ISO_8859_1).contains("moof");
+        WaysTest.agree(run, file, measured, ways, source -> {
+            var parts = Contents.video(source, SOME);
+            if (measured) {
+                // the rate of a fragmented file is counted from its fragments, which a source that only goes forward has not seen yet
+                parts.computeIfPresent("format", (_, tracks) -> String.valueOf(tracks).replaceAll("frameRate=[^,]+", "frameRate"));
+            }
+            return parts;
+        });
+        WaysTest.agree(run, file, measured, ways, Contents::packets);
+        // the pictures of a transport stream have start codes, and those of a file their lengths
+        List<String> packets = null;
+        if (format != ContainerFormat.MPEG_TS) {
+            try {
+                packets = packets(run, file);
+            } catch (IllegalStateException unread) {
+                run.measure("unread", "ffprobe lists no packet of the file");
+            }
+        }
+        var name = file.getFileName().toString();
+        for (var all : new boolean[]{false, true}) {
+            var rule = all ? "strip-tags" : "strip-location";
+            var target = directory.resolve(rule + name.substring(name.lastIndexOf('.')));
+            Files.copy(file, target);
+            if (!SoundRules.edited(run, rule, file, target, all)) {
+                continue;
+            }
+            kept(run, rule, file, target, film, packets);
+        }
+        var refused = new ArrayList<String>();
+        for (var container : OutputContainer.values()) {
+            var rule = "copy-" + container.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+            var target = directory.resolve(rule + "." + container.extension());
+            try (var sink = MediaSink.of(target)) {
+                Transcoder.transcode(MediaSource.of(file), sink, TranscodeOptions.remux(container).toBuilder().noAudio()
+                        .noSubtitles().build());
+                sink.finish();
+            } catch (MediaException | IllegalArgumentException refusal) {
+                refused.add(container + ": " + refusal);
+                run.expect(rule + ".takes", !containers.contains(container), "refused: " + refusal);
+                continue;
+            }
+            run.expect(rule + ".refuses", containers.contains(container) || some.contains(container),
+                    "a container that has no form for the codec took it");
+            kept(run, rule, file, target, film, WHOLE.contains(container) ? packets : null);
+        }
+        run.measure("refused", refused);
+    }
+
+    private static void seeks(CaseRun run, Path file, Film film) throws Exception {
+        var pictures = film.pictures();
+        try (var reader = VideoReader.open(MediaSource.of(file), DEEP)) {
+            run.expect("seek.can", reader.isSeekable(), "the reader of a file cannot seek");
+            if (!reader.isSeekable()) {
+                return;
+            }
+            for (var place : new double[]{0.9, 0.4, 0}) {
+                var index = (int) (pictures.size() * place);
+                // at its start: what follows its end, which the file may put right behind, belongs to the next one
+                var time = (long) Math.ceil(pictures.get(index).micros());
+                var wrong = "";
+                Film found = null;
+                try {
+                    reader.seek(time);
+                    found = Film.of(reader);
+                    wrong = found.wrong(pictures.subList(index, pictures.size()).stream().map(Film.Shown::plain).toList()).orElse("");
+                } catch (MediaException refused) {
+                    wrong = refused.toString();
+                }
+                var lost = !wrong.isEmpty() && lost(run, file, time, pictures.size() - index);
+                if (lost && UNSEEKABLE.matcher(run.id()).matches()) {
+                    run.measure("seek.lost", "ffmpeg shows other pictures from picture " + index + " on too: " + wrong);
+                } else if (found == null) {
+                    run.expect("seek.reads", false, "to picture " + index + ": " + wrong + (lost ? ", and ffmpeg shows others there too" : ""));
+                } else {
+                    same(run, "seek", found, film, index, "at picture " + index);
+                }
+            }
+        }
+    }
+
+    /**
+     * {@return whether ffmpeg, too, shows other pictures from a time on than it shows when it plays the file} The streams of some
+     * suites change their parameter sets between key frames, and no reader that starts behind such a change can know them.
+     */
+    private static boolean lost(CaseRun run, Path file, long micros, int count) throws Exception {
+        var all = shown(run, file);
+        var played = Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(5), null, List.of("-v", "error",
+                "-noautorotate", "-apply_cropping", "codec", "-ss", micros + "us", "-i", file.toString(), "-map", "0:v:0", "-fps_mode", "passthrough", "-f",
+                "framemd5", "-"));
+        var later = new String(played.stdout(), StandardCharsets.UTF_8).lines().filter(line -> !line.startsWith("#")).map(line -> line
+                .substring(line.lastIndexOf(',') + 1).strip()).toList();
+        return later.isEmpty() && !played.stderr().isBlank() || later.size() == count && all.size() >= count && !all.subList(all.size() - count, all.size()).equals(later);
+    }
+
+    private static List<String> shown(CaseRun run, Path file) throws Exception {
+        return new String(run.judge(Oracle.Tool.FFMPEG, "-v", "error", "-noautorotate", "-apply_cropping", "codec", "-i", file.toString(), "-map", "0:v:0",
+                "-fps_mode", "passthrough", "-f", "framemd5", "-"), StandardCharsets.UTF_8).lines().filter(line -> !line.startsWith(
+                "#")).map(line -> line.substring(line.lastIndexOf(',') + 1).strip()).toList();
+    }
+
+    private static void kept(CaseRun run, String rule, Path source, Path target, Film film, List<String> packets) throws Exception {
+        if (packets != null) {
+            var found = packets(run, target);
+            var at = 0;
+            while (at < Math.min(found.size(), packets.size()) && found.get(at).equals(packets.get(at))) {
+                at++;
+            }
+            run.expect(rule + ".packets", found.equals(packets), "ffprobe finds " + found.size() + " packets of " + packets.size()
+                    + ", the first other one is " + at);
+        } else {
+            // the packets have another form there, so ffmpeg has to show the pictures: Smalt alone would not see what only it reads
+            try {
+                // what it shows of the file itself, as it shows some of them otherwise than their set
+                var expected = shown(run, source);
+                if (expected.isEmpty()) {
+                    // it reads the copy and not the file: then the copy is held to what Smalt shows
+                    expected = film.pictures().stream().map(Film.Shown::plain).toList();
+                }
+                var found = shown(run, target);
+                var same = found.equals(expected) || film.damaged();
+                if (!same) {
+                    // some streams lose a picture in ffmpeg as soon as they have no list of their packets, whoever wrote them
+                    var own = target.resolveSibling("own-" + target.getFileName());
+                    Oracle.execute(Oracle.Tool.FFMPEG, java.time.Duration.ofMinutes(5), null, List.of("-v", "error", "-y", "-i", source
+                            .toString(), "-map", "0:v:0", "-c", "copy", own.toString()));
+                    same = Files.exists(own) && found.size() < expected.size() && found.equals(shown(run, own));
+                    run.measure(rule + ".own-copy", same ? "ffmpeg shows the same of its own copy" : "ffmpeg's own copy is another one");
+                }
+                run.expect(rule + ".ffmpeg", same, "ffmpeg shows " + found.size() + " pictures of "
+                        + expected.size() + ", or others");
+            } catch (IllegalStateException | AssertionError refused) {
+                run.measure(rule + ".unread", String.valueOf(refused.getMessage()).strip());
+            }
+        }
+        var shown = show(run, target, rule + ".opens");
+        if (shown != null) {
+            same(run, rule, shown, film, 0, "the whole video");
+        }
+    }
+
+    private static void same(CaseRun run, String rule, Film found, Film film, int from, String where) {
+        var expected = film.pictures().subList(from, film.pictures().size());
+        var wrong = found.wrong(expected.stream().map(Film.Shown::plain).toList());
+        run.expect(rule + ".pictures", wrong.isEmpty(), where + ": " + wrong.orElse(""));
+        for (var index = 0; film.ascends() && index < Math.min(expected.size(), found.pictures().size()); index++) {
+            var late = found.pictures().get(index).micros() - found.pictures().getFirst().micros() - expected.get(index).micros()
+                    + expected.getFirst().micros();
+            if (Math.abs(late) > TICK) {
+                run.expect(rule + ".times", false, where + ": picture " + index + " comes " + late + " us late");
+                return;
+            }
+        }
+        run.expect(rule + ".times", true, "");
+    }
+
+    /**
+     * States for a stream that Smalt does not decode that its packets stay the same without tags and in every other container that takes it.
+     *
+     * @param kind how ffprobe selects the stream: {@code v:0} or {@code a:0}
+     */
+    static void packetsAlone(CaseRun run, Path file, String kind, Path directory) throws Exception {
+        List<String> packets;
+        try {
+            packets = packets(run, file, kind);
+        } catch (IllegalStateException | AssertionError refused) {
+            packets = List.of();
+        }
+        Skip.when(packets.isEmpty(), "input:no-judge", "Smalt does not decode the codec, and ffprobe lists no packet of it");
+        run.measure("packets", packets.size());
+        var name = file.getFileName().toString();
+        for (var all : new boolean[]{false, true}) {
+            var rule = all ? "strip-tags" : "strip-location";
+            var target = directory.resolve(rule + name.substring(name.lastIndexOf('.')));
+            Files.copy(file, target);
+            if (SoundRules.edited(run, rule, file, target, all)) {
+                var found = packets(run, target, kind);
+                run.expect(rule + ".packets", found.equals(packets), "ffprobe finds " + found.size() + " packets of " + packets.size() + ", or others");
+            }
+        }
+        var refused = new ArrayList<String>();
+        for (var container : WHOLE) {
+            var rule = "copy-" + container.name().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
+            var target = directory.resolve(rule + "." + container.extension());
+            var options = TranscodeOptions.remux(container).toBuilder().noSubtitles();
+            try (var sink = MediaSink.of(target)) {
+                Transcoder.transcode(MediaSource.of(file), sink, (kind.startsWith("v") ? options.noAudio() : options.noVideo()).build());
+                sink.finish();
+            } catch (MediaException | IllegalArgumentException refusal) {
+                refused.add(container + ": " + refusal);
+                continue;
+            }
+            var found = packets(run, target, kind);
+            run.expect(rule + ".packets", found.equals(packets), "ffprobe finds " + found.size() + " packets of " + packets.size() + ", or others");
+        }
+        run.measure("refused", refused);
+    }
+
+    private static List<String> packets(CaseRun run, Path file) throws Exception {
+        return packets(run, file, "v:0");
+    }
+
+    /** {@return the checksum of every packet of the video, as the container holds it, by ffprobe} */
+    private static List<String> packets(CaseRun run, Path file, String kind) throws Exception {
+        return new String(run.judge(Oracle.Tool.FFPROBE, "-v", "error", "-fflags", "+nofillin+noparse", "-select_streams", kind,
+                "-show_entries", "packet=data_hash", "-show_data_hash", "sha256", "-of", "csv=p=0", file.toString()),
+                StandardCharsets.UTF_8).lines().filter(line -> !line.isBlank()).map(line -> line.replaceAll(",+$", "")).toList();
+    }
+}

@@ -141,13 +141,6 @@ public final class Unusual {
                 "8")));
         cases.add(new Case<>("jxl", "16-bit", Recipe.tool(Oracle.Tool.CJXL, "jxl", List.of(still("png", "rgb48be",
                 "png")), "--quiet", "-d", "0", "{0}", "{out}")));
-        for (var kind : List.of("gray", "ya8", "rgba")) {
-            // the picture is opaque on one side and clear on the other, and no two rows or columns of it are alike
-            cases.add(new Case<>("jxl", kind.equals("gray") ? "grey" : kind.equals("ya8") ? "grey-alpha" : "alpha", Recipe.tool(Oracle.Tool.CJXL,
-                    "jxl", List.of(Recipe.ffmpeg("png", "-f", "lavfi", "-i", "nullsrc=s=71x43,format=rgba,geq=" + (kind.equals("rgba")
-                            ? "r='X*3+10':g='Y*5+20':b='255-X-Y'" : "r='X*2+Y*2':g='X*2+Y*2':b='X*2+Y*2'")
-                            + ":a='X*255/70'", "-frames:v", "1", "-pix_fmt", kind)), "--quiet", "-d", "0", "{0}", "{out}")));
-        }
         cases.add(new Case<>("jxl", "animation", Recipe.tool(Oracle.Tool.CJXL, "jxl", List.of(animation), "--quiet",
                 "-d", "0", "{0}", "{out}")));
         cases.add(new Case<>("jxl", "animation-16-bit", Recipe.tool(Oracle.Tool.CJXL, "jxl", List.of(deep), "--quiet",

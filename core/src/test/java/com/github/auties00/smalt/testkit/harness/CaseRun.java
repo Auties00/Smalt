@@ -58,6 +58,11 @@ public final class CaseRun {
         }
     }
 
+    /** {@return the name of the case} */
+    public String id() {
+        return id;
+    }
+
     /**
      * States a rule.
      *
@@ -156,15 +161,6 @@ public final class CaseRun {
      */
     public Object judgeJson(Oracle.Tool tool, String... arguments) throws IOException {
         return Json.parse(new String(judge(tool, arguments), StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Notes that what a tool said in an earlier case judges this one too, so that the rules name it whichever case came first.
-     *
-     * @param tool the tool
-     */
-    public void said(Oracle.Tool tool) {
-        judges.add(tool.executable());
     }
 
     /**

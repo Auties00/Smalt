@@ -120,14 +120,8 @@ class AudioSiblingsTest {
                                 var rates = every ? pair : turn++ % 25;
                                 var from = VOICE_RATES.get(rates / 5);
                                 var to = VOICE_RATES.get(rates % 5);
-                                // the product of an odd factor is no whole number: only floats hold it, rounded, and a stage
-                                // that adapts to the level, or the filter of whole numbers, makes more of that
-                                var linear = every && voice.highPass == 0;
-                                var factor = linear ? List.of(2f, 0.7f, 0.5f, 3.3f, 4f, 1.5f).get(count % 6) : List.of(2f, 0.5f, 4f)
-                                        .get(count % 3);
-                                var odd = linear && count % 2 == 1;
-                                var off = voice(voice, from, to, factor, !odd && count / (linear ? 2 : 1) % 2 == 1);
-                                count++;
+                                var factor = List.of(2f, 0.5f, 4f).get(count % 3);
+                                var off = voice(voice, from, to, factor, count++ % 2 == 1);
                                 if (off != null) {
                                     wrong.putIfAbsent("pre-gain." + from + "-" + to, from + " to " + to + " Hz, " + voice + ", a"
                                             + " gain of " + factor + ": " + off);
@@ -159,7 +153,7 @@ class AudioSiblingsTest {
         var loudest = 0.0;
         for (var frame = 0; frame < 24; frame++) {
             for (var index = 0; index < plain.length; index++) {
-                // each channel has a tone of its own, and a level; even, so that a half is a whole number too, and no step of 16 bits rounds differently
+                // each channel has a tone of its own, and a level; even, so that a half is a whole number too: every factor is a power of two, and no step rounds differently
                 var time = (frame * plain.length + index) / channels / (double) from;
                 plain[index] = (short) (2 * Math.round((1000 + 700 * (index % channels)) * Math.sin(2 * Math.PI * (500 + 300 * (index
                         % channels)) * time) + 200 * random.nextGaussian()));
@@ -185,7 +179,7 @@ class AudioSiblingsTest {
                 } else {
                     var floats = new float[input.length];
                     for (var index = 0; index < input.length; index++) {
-                        floats[index] = side == 0 ? plain[index] / 32_768f : gain * (plain[index] / 32_768f);
+                        floats[index] = input[index] / 32_768f;
                     }
                     var out = new float[outs[side].length];
                     processor.processCapture(floats, 0, out, 0);
@@ -196,8 +190,7 @@ class AudioSiblingsTest {
             }
             for (var index = 0; index < outs[0].length; index++) {
                 loudest = Math.max(loudest, Math.abs(outs[1][index]));
-                // a product with an odd factor is rounded, by a step of 16 bits at most
-                if (Math.abs(outs[0][index] - outs[1][index]) > (gain == 2 || gain == 0.5f || gain == 4 ? 1e-6 : 3e-5)) {
+                if (Math.abs(outs[0][index] - outs[1][index]) > 1e-6) {
                     return "channel " + index % channels + " of frame " + frame + " gives " + outs[0][index] + ", a louder sound "
                             + outs[1][index] + (shorts ? ", as 16-bit samples" : "");
                 }

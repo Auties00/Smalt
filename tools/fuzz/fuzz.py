@@ -62,7 +62,6 @@ import zipfile
 from pathlib import Path
 
 import table
-import unchanged
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'harness'))
 from counts import DOES_NOT_APPLY, Counts, environment  # noqa: E402
@@ -460,6 +459,76 @@ def failed_plants(expected, rows, control):
 EXPECTED = Path(__file__).parent / 'structured-failures.tsv.gz'
 
 
+def first_line(message):
+    return (message.splitlines() or [''])[0].replace('\t', ' ')
+
+
+def says(message, same):
+    """Returns what two messages are compared by, as Structured.says does: of a file that another build of ffmpeg or mkvmerge
+    made, all but the numbers; of the same one the numbers too, but for the digits of a measured one behind the sixth."""
+    if same:
+        return re.sub(r'(\.\d{6})\d+', r'\1', message.strip())
+    return re.sub(r'-?\d+(\.\d+)?(E-?\d+)?', '#', message.strip())
+
+
+def made(row):
+    """The hash of the file that another program made for a description, None where Smalt alone made it."""
+    return row.get('facts', {}).get('made')
+
+
+def read_expected(file):
+    """Returns the failures that the unchanged Smalt has, by description: for each signature the first line of the message."""
+    expected = {}
+    with gzip.open(file, 'rt', encoding='utf-8') as lines:
+        for line in lines:
+            text, *failure = line.rstrip('\n').split('\t')
+            expected.setdefault(text, {})
+            if failure:
+                # the hash of the file has no bug: its signature is empty
+                expected[text][failure[1]] = (failure[0], failure[2])
+    return expected
+
+
+def write_expected(file, rows):
+    with open(file, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb', mtime=0, filename='') as out:
+        for text, row in sorted(rows.items()):
+            out.write(f'{text}\n'.encode())
+            if made(row):
+                out.write('\t'.join([text, 'made', '', made(row)]).encode() + b'\n')
+            for failure in sorted(row['failures'], key=lambda one: one['signature']):
+                out.write('\t'.join([text, failure['bug'], failure['signature'], first_line(failure['message'])]).encode() + b'\n')
+
+
+def other_files(expected, rows):
+    """Returns the descriptions of which a tool made another file than when the failures were saved: their numbers are not
+    compared. In CI, with the same tools, there should be none."""
+    return [text for text, row in rows.items() if text in expected and made(row) != expected[text].get('', ('', None))[1]]
+
+
+def unexpected(expected, rows):
+    """Compares the failures of each description with those of the unchanged Smalt. A change that brings a bug with a number
+    to an input that did not have it, or makes it say something else there, is a new failure although the bug is known.
+    Returns what is new or changed, and what is gone, as lines. What differs between threads comes and goes by itself."""
+    bad, gone = [], []
+    for text, row in rows.items():
+        before = expected.get(text)
+        now = {failure['signature']: (failure['bug'], first_line(failure['message'])) for failure in row.get('failures', [])}
+        same = before is None or made(row) == before.pop('', ('', None))[1]
+        if before is None:
+            bad += [f'NOT COMPARED, no expected failures of {text}'] if now else []
+            continue
+        for signature, (bug, message) in now.items():
+            race = '/threads/' in signature and bug != 'NEW'
+            if signature not in before and not race:
+                bad.append(f'NEW HERE {bug} {signature}\n         {text}\n         {message}')
+            elif signature in before and says(before[signature][1], same) != says(message, same) and not race:
+                bad.append(f'CHANGED  {bug} {signature}\n         {text}\n         now: {message}\n         was: '
+                           + before[signature][1])
+        gone += [f'GONE     {bug} {signature}\n         {text}' for signature, (bug, _) in before.items()
+                 if signature not in now and '/threads/' not in signature]
+    return bad, gone
+
+
 def saved_descriptions():
     """Returns the saved descriptions of media, as the lines of a list."""
     directory = ROOT / 'it/src/test/resources/fuzz-regressions/StructuredFuzzTest'
@@ -543,16 +612,14 @@ def batch(args):
         if args.save_expected:
             if len(ended) < len(expected):
                 sys.exit(f'{len(expected) - len(ended)} descriptions did not end: nothing is saved')
-            unchanged.write(EXPECTED, ended)
-        worse, gone, loose = unchanged.compare(unchanged.read(EXPECTED), ended)
-        print('\n'.join(unchanged.told(*change) for change in gone + worse))
-        kinds = collections.Counter(change.kind for _, change in worse)
-        print(f'against the unchanged Smalt: {len(worse)} findings ({", ".join(f"{kinds[kind]} {kind}" for kind in unchanged.FINDINGS)}), '
-              f'{len(gone)} gone, {len(loose)} of {len(ended)} inputs without their numbers')
-        if loose:
-            # with the same tools there should be none
-            print(f'::warning::ffmpeg or mkvmerge made another file than before of {len(loose)} descriptions; their numbers are not compared:')
-            print('\n'.join(f'LOOSE {text}' for text in loose))
+            write_expected(EXPECTED, ended)
+        other = other_files(read_expected(EXPECTED), ended)
+        if other:
+            print(f'::warning::{len(other)} descriptions have another file of ffmpeg or mkvmerge than the one saved: their numbers '
+                  f'were not compared, for example {other[0]}')
+        worse, gone = unexpected(read_expected(EXPECTED), ended)
+        print('\n'.join(gone + worse))
+        print(f'against the unchanged Smalt: {len(worse)} failures new or other in their input, {len(gone)} gone')
     counts = count_batch(expected, rows, control)
     counts.repeated = repeated
     problems = counts.problems(args.may_miss)
@@ -1268,7 +1335,7 @@ def main():
     p.add_argument('--jobs', type=int, default=1, help='processes that share the list')
     p.add_argument('--saved', action='store_true', help='run the saved descriptions of media too')
     p.add_argument('--expect', action='store_true', help='compare the failures of each description with '
-                   'structured-failures.tsv.gz, what the unchanged Smalt does: a known bug is new where it was not, and a lost check too')
+                   'structured-failures.tsv.gz, those of the unchanged Smalt: also a known bug is new where it was not')
     p.add_argument('--save-expected', action='store_true', help='with --expect: take the failures as they are now')
     p.add_argument('--table', metavar='PAGE', help='the list is the whole one: judge what it compared, and write the table')
     p = commands.add_parser('table')

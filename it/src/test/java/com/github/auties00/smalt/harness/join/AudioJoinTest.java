@@ -104,11 +104,10 @@ public class AudioJoinTest {
         if (sound == null) {
             var input = AudioStreams.cases().get(stream).input();
             sound = AudioFaults.read(input, Corpus.file(input.recipe()));
+            // what the outside decoder and Smalt differ by without any fault, which the rules allow for
+            uncut(run, sound);
             SOUNDS.put(stream, sound);
         }
-        // what the outside decoder and Smalt differ by without any fault, which the rules allow for; stated every time, so that an
-        // input says the same whichever came before it
-        uncut(run, sound);
         var places = List.of(Math.max(1, (int) (place * (sound.packets.size() * 2 / 3))));
         switch (change) {
             case LATE -> late(sound, run, places);
