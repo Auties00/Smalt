@@ -610,7 +610,8 @@ final class StatedLength {
             }
             var mine = serial != null && serial == file.getInt(at + 14);
             for (var i = 0; i < lacing; i++) {
-                var size = data[at + 27 + i] & 0xFF;
+                // the last page may be cut off
+                var size = Math.min(data[at + 27 + i] & 0xFF, Math.max(0, data.length - body));
                 if (mine) {
                     open.write(data, body, size);
                     if (size < 255) {
@@ -621,7 +622,8 @@ final class StatedLength {
                 body += size;
             }
             var granule = file.getLong(at + 6);
-            if (mine && granule > 0) {
+            // a last page that is cut off has lost its last packets, and its time is theirs
+            if (mine && granule > 0 && (body < data.length || last < 0 || !cut(data, at))) {
                 last = granule;
                 if (first < 0) {
                     first = granule;
@@ -648,6 +650,15 @@ final class StatedLength {
             return UNREAD;
         }
         return opus ? last - (packets.getFirst()[10] & 0xFF | (packets.getFirst()[11] & 0xFF) << 8) : last;
+    }
+
+    /** {@return whether a page of Ogg states more bytes than the file has} */
+    private static boolean cut(byte[] data, int at) {
+        var end = at + 27 + (data[at + 26] & 0xFF);
+        for (var index = at + 27; index < at + 27 + (data[at + 26] & 0xFF) && index < data.length; index++) {
+            end += data[index] & 0xFF;
+        }
+        return end > data.length;
     }
 
     /** The sizes of the blocks of Vorbis, which the number of the mode of a packet tells (Vorbis I section 4.2.4). */
@@ -888,6 +899,7 @@ final class StatedLength {
             private long duration;
             private long start;
             private int skip;
+            private long head;
 
             private void add(long count, long duration) {
                 if (count > 0) {
@@ -936,7 +948,9 @@ final class StatedLength {
             }
             var start = track.edits == 0 ? track.skip : track.start;
             var end = track.samples();
-            if (end >= 0 && track.duration > 0) {
+            // an edit that ends with the samples of the movie header was written before the fragments came, and says nothing of them
+            var old = track.head > 0 && end > track.head && start * movie + track.duration * track.scale <= track.head * movie + track.scale;
+            if (end >= 0 && track.duration > 0 && !old) {
                 // both ends in ticks of the movie times those of the sound
                 var stated = (start * movie + track.duration * track.scale);
                 if (end * movie - stated >= track.scale) {
@@ -1022,6 +1036,11 @@ final class StatedLength {
                             != 0 ? 8 : 0) + ((flags & 2) != 0 ? 4 : 0)));
                 }
                 case "trun" -> {
+                    if (current.head == 0) {
+                        // what the header of the movie holds itself, before the first fragment
+                        current.head = current.lasting.entrySet().stream().mapToLong(one -> one.getKey() * one.getValue()).sum();
+                        current.head = current.head == 0 ? -1 : current.head;
+                    }
                     var entry = at + 8 + ((flags & 1) != 0 ? 4 : 0) + ((flags & 4) != 0 ? 4 : 0);
                     for (var i = 0; i < data.getInt(at + 4); i++) {
                         current.add(1, (flags & 0x100) == 0 ? base : Integer.toUnsignedLong(data.getInt(entry)));

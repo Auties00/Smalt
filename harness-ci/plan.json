@@ -1,0 +1,469 @@
+{
+ "parts": [
+  {
+   "id": "1-image-1",
+   "minutes": 285,
+   "shard": "1/4",
+   "case": "^image:",
+   "classes": true
+  },
+  {
+   "id": "1-image-2",
+   "minutes": 285,
+   "shard": "2/4",
+   "case": "^image:"
+  },
+  {
+   "id": "1-image-3",
+   "minutes": 285,
+   "shard": "3/4",
+   "case": "^image:"
+  },
+  {
+   "id": "1-image-4",
+   "minutes": 285,
+   "shard": "4/4",
+   "case": "^image:"
+  },
+  {
+   "id": "2-h264-hevc-1",
+   "minutes": 285,
+   "shard": "1/5",
+   "case": "^video:(h264|hevc)/"
+  },
+  {
+   "id": "2-h264-hevc-2",
+   "minutes": 285,
+   "shard": "2/5",
+   "case": "^video:(h264|hevc)/"
+  },
+  {
+   "id": "2-h264-hevc-3",
+   "minutes": 285,
+   "shard": "3/5",
+   "case": "^video:(h264|hevc)/"
+  },
+  {
+   "id": "2-h264-hevc-4",
+   "minutes": 285,
+   "shard": "4/5",
+   "case": "^video:(h264|hevc)/"
+  },
+  {
+   "id": "2-h264-hevc-5",
+   "minutes": 285,
+   "shard": "5/5",
+   "case": "^video:(h264|hevc)/"
+  },
+  {
+   "id": "3-text-cuts-1",
+   "minutes": 285,
+   "shard": "1/1",
+   "case": "^(subtitle|inventory|cut|late-length|refused|pause|trailer):"
+  },
+  {
+   "id": "4-usac-1",
+   "minutes": 285,
+   "shard": "1/6",
+   "case": "^sound:usac/"
+  },
+  {
+   "id": "4-usac-2",
+   "minutes": 285,
+   "shard": "2/6",
+   "case": "^sound:usac/"
+  },
+  {
+   "id": "4-usac-3",
+   "minutes": 285,
+   "shard": "3/6",
+   "case": "^sound:usac/"
+  },
+  {
+   "id": "4-usac-4",
+   "minutes": 285,
+   "shard": "4/6",
+   "case": "^sound:usac/"
+  },
+  {
+   "id": "4-usac-5",
+   "minutes": 285,
+   "shard": "5/6",
+   "case": "^sound:usac/"
+  },
+  {
+   "id": "4-usac-6",
+   "minutes": 285,
+   "shard": "6/6",
+   "case": "^sound:usac/"
+  },
+  {
+   "id": "5-aac-mp3-1",
+   "minutes": 285,
+   "shard": "1/3",
+   "case": "^sound:(aac|minimp3)/"
+  },
+  {
+   "id": "5-aac-mp3-2",
+   "minutes": 285,
+   "shard": "2/3",
+   "case": "^sound:(aac|minimp3)/"
+  },
+  {
+   "id": "5-aac-mp3-3",
+   "minutes": 285,
+   "shard": "3/3",
+   "case": "^sound:(aac|minimp3)/"
+  },
+  {
+   "id": "6-sound-1",
+   "minutes": 285,
+   "shard": "1/4",
+   "case": "^sound:file/"
+  },
+  {
+   "id": "6-sound-2",
+   "minutes": 285,
+   "shard": "2/4",
+   "case": "^sound:file/"
+  },
+  {
+   "id": "6-sound-3",
+   "minutes": 285,
+   "shard": "3/4",
+   "case": "^sound:file/"
+  },
+  {
+   "id": "6-sound-4",
+   "minutes": 285,
+   "shard": "4/4",
+   "case": "^sound:file/"
+  },
+  {
+   "id": "7-video-1",
+   "minutes": 285,
+   "shard": "1/4",
+   "case": "^video:file/"
+  },
+  {
+   "id": "7-video-2",
+   "minutes": 285,
+   "shard": "2/4",
+   "case": "^video:file/"
+  },
+  {
+   "id": "7-video-3",
+   "minutes": 285,
+   "shard": "3/4",
+   "case": "^video:file/"
+  },
+  {
+   "id": "7-video-4",
+   "minutes": 285,
+   "shard": "4/4",
+   "case": "^video:file/"
+  },
+  {
+   "id": "8-streams-1",
+   "minutes": 285,
+   "shard": "1/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)"
+  },
+  {
+   "id": "8-streams-2",
+   "minutes": 285,
+   "shard": "2/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)"
+  },
+  {
+   "id": "8-streams-3",
+   "minutes": 285,
+   "shard": "3/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)"
+  },
+  {
+   "id": "8-streams-4",
+   "minutes": 285,
+   "shard": "4/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)"
+  },
+  {
+   "id": "8-streams-5",
+   "minutes": 285,
+   "shard": "5/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)"
+  },
+  {
+   "id": "8-streams-6",
+   "minutes": 285,
+   "shard": "6/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)"
+  },
+  {
+   "id": "b1-image-1",
+   "minutes": 285,
+   "shard": "1/4",
+   "case": "^image:",
+   "unrecorded": true
+  },
+  {
+   "id": "b1-image-2",
+   "minutes": 285,
+   "shard": "2/4",
+   "case": "^image:",
+   "unrecorded": true
+  },
+  {
+   "id": "b1-image-3",
+   "minutes": 285,
+   "shard": "3/4",
+   "case": "^image:",
+   "unrecorded": true
+  },
+  {
+   "id": "b1-image-4",
+   "minutes": 285,
+   "shard": "4/4",
+   "case": "^image:",
+   "unrecorded": true
+  },
+  {
+   "id": "b2-h264-hevc-1",
+   "minutes": 285,
+   "shard": "1/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b2-h264-hevc-2",
+   "minutes": 285,
+   "shard": "2/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b2-h264-hevc-3",
+   "minutes": 285,
+   "shard": "3/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b2-h264-hevc-4",
+   "minutes": 285,
+   "shard": "4/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b2-h264-hevc-5",
+   "minutes": 285,
+   "shard": "5/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b3-text-cuts-1",
+   "minutes": 285,
+   "shard": "1/1",
+   "case": "^(subtitle|inventory|cut|late-length|refused|pause|trailer):",
+   "unrecorded": true
+  },
+  {
+   "id": "b4-usac-1",
+   "minutes": 285,
+   "shard": "1/6",
+   "case": "^sound:usac/",
+   "unrecorded": true
+  },
+  {
+   "id": "b4-usac-2",
+   "minutes": 285,
+   "shard": "2/6",
+   "case": "^sound:usac/",
+   "unrecorded": true
+  },
+  {
+   "id": "b4-usac-3",
+   "minutes": 285,
+   "shard": "3/6",
+   "case": "^sound:usac/",
+   "unrecorded": true
+  },
+  {
+   "id": "b4-usac-4",
+   "minutes": 285,
+   "shard": "4/6",
+   "case": "^sound:usac/",
+   "unrecorded": true
+  },
+  {
+   "id": "b4-usac-5",
+   "minutes": 285,
+   "shard": "5/6",
+   "case": "^sound:usac/",
+   "unrecorded": true
+  },
+  {
+   "id": "b4-usac-6",
+   "minutes": 285,
+   "shard": "6/6",
+   "case": "^sound:usac/",
+   "unrecorded": true
+  },
+  {
+   "id": "b5-aac-mp3-1",
+   "minutes": 285,
+   "shard": "1/3",
+   "case": "^sound:(aac|minimp3)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b5-aac-mp3-2",
+   "minutes": 285,
+   "shard": "2/3",
+   "case": "^sound:(aac|minimp3)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b5-aac-mp3-3",
+   "minutes": 285,
+   "shard": "3/3",
+   "case": "^sound:(aac|minimp3)/",
+   "unrecorded": true
+  },
+  {
+   "id": "b6-sound-1",
+   "minutes": 285,
+   "shard": "1/4",
+   "case": "^sound:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b6-sound-2",
+   "minutes": 285,
+   "shard": "2/4",
+   "case": "^sound:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b6-sound-3",
+   "minutes": 285,
+   "shard": "3/4",
+   "case": "^sound:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b6-sound-4",
+   "minutes": 285,
+   "shard": "4/4",
+   "case": "^sound:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b7-video-1",
+   "minutes": 285,
+   "shard": "1/4",
+   "case": "^video:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b7-video-2",
+   "minutes": 285,
+   "shard": "2/4",
+   "case": "^video:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b7-video-3",
+   "minutes": 285,
+   "shard": "3/4",
+   "case": "^video:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b7-video-4",
+   "minutes": 285,
+   "shard": "4/4",
+   "case": "^video:file/",
+   "unrecorded": true
+  },
+  {
+   "id": "b8-streams-1",
+   "minutes": 285,
+   "shard": "1/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true
+  },
+  {
+   "id": "b8-streams-2",
+   "minutes": 285,
+   "shard": "2/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true
+  },
+  {
+   "id": "b8-streams-3",
+   "minutes": 285,
+   "shard": "3/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true
+  },
+  {
+   "id": "b8-streams-4",
+   "minutes": 285,
+   "shard": "4/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true
+  },
+  {
+   "id": "b8-streams-5",
+   "minutes": 285,
+   "shard": "5/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true
+  },
+  {
+   "id": "b8-streams-6",
+   "minutes": 285,
+   "shard": "6/6",
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true
+  }
+ ],
+ "lists": [
+  {
+   "id": "list-1",
+   "pinned": true,
+   "minutes": 150,
+   "runs": [
+    {
+     "check": "list"
+    },
+    {
+     "check": "list",
+     "saved": true
+    }
+   ]
+  },
+  {
+   "id": "list-2",
+   "pinned": true,
+   "minutes": 150,
+   "runs": [
+    {
+     "check": "list"
+    }
+   ]
+  },
+  {
+   "id": "join",
+   "minutes": 150,
+   "runs": [
+    {
+     "check": "join"
+    }
+   ]
+  }
+ ]
+}

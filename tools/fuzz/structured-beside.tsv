@@ -331,3 +331,4 @@ transcode-fade-out/throws(IllegalArgumentException@AudioChain.<init>)/amr/amr_nb
 # by one class of plants, each on the saved input of the row (a packet late, lost or off; samples lost or silent; reads for nothing; a refusal)
 transcode-fade-out/fade.cubic/matroska/opus/plain	a fade with the curve CUBIC over the last 200000 us is off by 0.09036539142089259 at sample 13051 of 22050
 transcode-fade-out/fade.cubic/matroska/opus/by-ffmpeg	a fade with the curve CUBIC over the last 200000 us is off by 0.029473288686177712 at sample 12896 of 22050
+seek-sound/zero/mp4/flac+h264/late+reordered	30 of 43: seek to 1000137 us: the sound of 500000 us later, all the time that it begins from time zero; seek to 1333470 us: the sound of 500000 us later, all the time that it begins from time zero; seek to 1666804 us: the sound of 500000 us later, all the time that it begins from time zero

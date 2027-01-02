@@ -813,7 +813,7 @@ final class Outside {
      */
     static void sought(CaseRun run, Path file, Path known, boolean exact, boolean pictures, boolean clock, boolean stops) throws Exception {
         var sound = new Starts.Which(TrackKind.AUDIO, 0);
-        var begins = Starts.theirs(run, file, sound);
+        var begins = Starts.heard(run, file);
         Skip.when(begins == null, "input:no-judge", "ffprobe finds no time of the first packet of the sound");
         int rate;
         int channels;

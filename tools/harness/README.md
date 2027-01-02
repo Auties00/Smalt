@@ -83,30 +83,6 @@ finishes a file.
 | `length:` | sounds of extreme lengths | the samples written, ffmpeg |
 | `nothing:` | writers finished before anything was written: a file that opens, or a refusal | |
 
-What the pictures show is judged in the same cases: `encode:`, `write:` and `animate:` have ffmpeg (webpmux and dwebp, djxl, avifdec)
-decode the file, where the first thing that is wrong ends it. Every picture has to be more like the one it was made of than like any
-other (`content.source`), and Smalt has to find the same samples in the file (`content.samples`): all of them for the codecs that
-define them, within two for Motion-JPEG and 45 dB where a color conversion rounds.
-
-## Content
-
-`--check content` holds every sample to what an outside tool finds, at the depth the file has and in all channels, alpha included.
-
-| Cases | What is judged | By |
-|---|---|---|
-| `write:`, `read:` | pictures and animations of five contents, 8 and 16 bits, solid, half clear and with holes, by Smalt and by other encoders; read with and without `highBitDepth`. Lossless files hold the source itself; in a lossy one each channel is more like its source than like another channel or the source moved by a pixel | djxl, avifdec, heif-dec, dwebp, ffmpeg |
-| `foretold:` | pictures that one predictor of lossless WebP foretells, in rows of whole vectors and shorter than any: they hold the source and are not larger than what cwebp writes, so a predictor whose cost is counted wrong shows | dwebp, cwebp |
-| `turn:`, `crop:` | 16 kinds of pictures, in sizes of one pixel more and less than what a kernel takes: every sample of every plane is where EXIF puts it | the definition, written again in the test; `turn-judged:` ffmpeg |
-| `speakers:` | every layout tag of Core Audio in CAF and AIFF, masks in CAF and WAV: each speaker plays the channel it should, by the level each channel has | ffprobe, ffmpeg |
-| `unpack:`, `store:` | XMP and Exif of 0 to 400,000 letters, packed in ways of their own, byte for byte | zlib, cjxl, ExifTool |
-| `pixel-shape:` | the shape of a pixel in GIF and PNG, in values that are not the usual ones | the specification, ffprobe |
-| `setting:` | each step of a quality gives a better picture and a larger file; a bitrate arrives | the outside decoders, the size |
-| `imageio-events:`, `imageio-tree:` | what listeners hear, and the metadata tree of every image | the JDK's readers, ffprobe |
-| `imageio-behind:` | the image behind other bytes, in a stream that states its length and in one that does not | the same file alone |
-
-What is not told apart: a lossy file whose colors change from pixel to pixel, as halved chroma loses them, is only held to what another
-decoder finds.
-
 ## Siblings
 
 `--check siblings` puts the same questions to codecs with the same contract. A documented answer, or damage that one of
@@ -391,17 +367,63 @@ It needs, beside ffmpeg and MP4Box:
 A case without its tool is skipped with the reason `oracle:chrome`, `oracle:hls.js`, `oracle:shaka-player` or
 `oracle:dashif`.
 
+## Hosted files
+
+`--check hosted` plays and shows every hosted file of other makers (`tools/testdata/vectors.tsv` and the archive sets of USAC,
+AAC and T.83), and holds the whole of it, every sample of every channel and every plane of every picture, to somebody else:
+
+| Cases | What is judged | By |
+|---|---|---|
+| `sound:usac/`, `sound:aac/`, `sound:minimp3/` | the sequences of ISO/IEC 23003-3, 14496-26, 11172-4 and 13818-4 | the waveform of the set, with the limit of its standard; libxaac or ffmpeg where a set has none |
+| `refused:aac/` | the streams of object types that Smalt leaves out | a refusal that names the feature and does not blame the file |
+| `sound:file/`, `video:file/` | the sound and the video of every other file | ffmpeg, and the length that the file states |
+| `video:h264/`, `video:hevc/` | the streams of ITU-T H.264.1 and H.265.1, put into a container by mkvmerge or MP4Box | the pictures or the checksum in the archive, else the reference decoder of H.264 (`h264-reference-decoder.tsv`), else ffmpeg |
+| `video:argon/` | the streams of Argon Design | the checksum of the suite, over the pictures of every layer |
+| `video:vp80/`, `video:vp90/`, `video:av1/`, `video:dav1d/` and alike | the streams of libvpx, libaom and dav1d | the checksum that the project publishes, else ffmpeg |
+| `video:harmful/` | streams made to harm a decoder | pictures or a `MediaException`, and nothing else |
+| `image:` | every picture, PngSuite, the BMP suite, the pictures of libtiff and T.83 | the pictures of the set, libheif, avifdec, djxl, dwebp, djpeg, ffmpeg, ImageMagick |
+| `subtitle:` | every subtitle | ffmpeg, which reads what Smalt writes too |
+| `inventory:` | every hosted file has a case, or a proof of what else it is | the manifest, the files themselves and the sources of the tests |
+
+Then the same file is entered at other places, opened in every way of `--check ways`, stripped of its place and of its tags, and
+copied into every container that takes its codec. Each of these has to give the very samples and pictures that were compared
+before, and ffprobe or GPAC the very packets.
+
+Where the reference of a set and ffmpeg disagree the set decides, and `ffmpeg.agrees` in the measures says where ffmpeg differs.
+Where a set begins its waveform behind the packets that prime a decoder, without saying so, the place is the one at which it lies
+in the sound of another decoder (`reference.placed-by`). Noise that every decoder draws for itself (`al18`, `al19`) is told from
+the rest by two outside decoders: where they agree, Smalt has to agree too, and elsewhere it has to be as loud, band by band and
+moment by moment. A stream that no tool gives ascending times (`ascends` is false) has no rule on times and seeks.
+
+The streams of H.264 and HEVC have no container, and the detour through one has limits. mkvmerge writes broken parameter sets for
+two of them, `PPCV444I3_2008` and `PPH444I3_2008`: neither Smalt nor ffmpeg can read its file, and both read the stream from MP4.
+It also drops pictures in front of the first parameter sets that it understands. So a file of mkvmerge that Smalt refuses, or that
+holds fewer pictures than one of ffmpeg, is no finding: the stream then goes through MP4Box or ffmpeg.
+
+No excuse counts without a proof. A hosted file without a case has to be a font or a color profile by its bytes, the content or
+the description of a file that is tested, a part that a manifest names, or the input of another test that gives its whole name; a
+format that Smalt leaves out has to be refused. What none of this proves stands by name in `unproven.txt`, as not tested. Eleven
+streams of H.264 were once excused by their ending as a format left out, while Smalt plays them.
+
+`xaacdec` is built by `tools/testdata/libxaac.py` and found on the path. What no tool here can judge ends as `input:no-judge`.
+
+Faults planted into a copy of the product showed what the first rules let through. Keep what came from it:
+
+| Missed or nearly missed | What came from it |
+|---|---|
+| 12-bit JPEG a little too bright all over: every sample was within the 2 of 255 that two decoders may differ by | `judge.bias`: the mean difference of each channel has to stay near zero, closer the larger the picture is |
+| a wrong rounding in the plane prediction of H.264: two streams did not show it, a third (`CAMA1_TOSHIBA_B`) does | run whole sets; a few streams of a set do not stand for it |
+| a picture lost at the end of a stream with layers (Argon): the checksum did not fit, and that was only noted | a reference that does not fit is a failure, or the case says by name who judges instead |
+| a wrong filter of PNG: the vector kernel ran, and the fault was in the plain one | plant into both, and run the plain kernels too (`-Dsmalt.simd=false`) |
+| the turn that a HEIF or AVIF file states: nothing looked at it, as both pictures were compared unturned | `orientation`: the picture, turned as Smalt says, has to lie closest to what libheif shows |
+
 ## Training runs
 
 `--check training` judges `smalt-aot`, each case in JVMs of its own. `train` gives a training nothing useful to do in
 seven ways and asks that the report says so; the methods that `-XX:+PrintCompilation` lists are the judge. `output` runs
 each workload with a changed `Blackhole` that notes what it is given, and asks that every workload hands over a result
 other than zero, calls Smalt before each, reads packets and pictures to the end, and that every place that hands one
-over is reached. Everything Smalt answers a workload, pictures and sounds to the last
-sample and arrays it fills too, has a digest, which `training.tsv` holds to the one of the day an outside tool showed it to be right; its
-last column names that proof. An answer without one stands there as `open`, is counted in the report and judged by nobody, and one that
-the table does not name fails. `output-files` has outside tools decode every file that a workload makes or reads, and compares all its
-samples with Smalt's. `cache` trains, writes the AOT cache,
+over is reached. That the result is the right one is for the checks of the codecs. `cache` trains, writes the AOT cache,
 starts an application with it and counts the classes that still come from jars.
 
 ## What is stable

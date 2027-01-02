@@ -11,6 +11,8 @@ op2.kind seek
 op3.kind transcode
 op3.amount 4
 op4.kind play
+# H181 seek-sound/zero/mpeg-ts/hevc+ac3/late+reordered
+# 21 of 21: seek to 0 us: the sound of 444444 us later, all the time that it begins from time zero; seek to 166547 us: the sound of 444444 us later, all the time that it begins from time zero; seek to 332956 us: the sound of 444444 us later, all the time that it begins from time zero
 # 4 seek-sound/sized.first/mpeg-ts/hevc+ac3/late+reordered
 # 10 of 10: seek to 0 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 122576; a stream is read once, so it cannot seek back to released bytes; seek to 166547 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 122576; a stream is read once, so it cannot seek back to released bytes; seek to 332956 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 122576; a stream is read once, so it cannot seek back to released bytes
 # 4 seek-sound/refusal/mpeg-ts/hevc+ac3/late+reordered
@@ -55,4 +57,4 @@ op4.kind play
 # 1 of 1: seek to 1000001 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 122576; a stream is read once, so it cannot seek back to released bytes
 # H185 played-offset/apart/mpeg-ts/hevc+ac3/late+reordered
 # the sound was 444444 us after the pictures and is 0: -444444 us later, the pictures begin where they did
-# looked 236 325
+# looked 237 326

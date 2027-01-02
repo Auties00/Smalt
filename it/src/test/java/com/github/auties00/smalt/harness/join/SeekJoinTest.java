@@ -3,6 +3,7 @@ package com.github.auties00.smalt.harness.join;
 import com.github.auties00.smalt.audio.AudioReader;
 import com.github.auties00.smalt.container.Containers;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.harness.structured.Starts;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.io.StrictStreams;
 import com.github.auties00.smalt.testkit.harness.PlainSound;
@@ -94,6 +95,16 @@ public class SeekJoinTest {
 
         // Reads on to the end after wrong(micros), and returns why it does not end where playing through does, or null.
         default String end(long micros) throws Exception {
+            return null;
+        }
+
+        // Whether the file begins later or earlier than at time zero, so that a seek can count from the wrong one.
+        default boolean late() {
+            return false;
+        }
+
+        // After a stretch that wrong(micros) found right: why it is that of another time, or null.
+        default String elsewhere() {
             return null;
         }
     }
@@ -217,7 +228,8 @@ public class SeekJoinTest {
     }
 
     /**
-     * States the same of a file that ffmpeg does not know.
+     * States the same of a file that ffmpeg does not know. A seek counts from time zero of the file (AudioReader.seek), so the
+     * sample that belongs to a time is found with the time at which the sound begins, which ffprobe says.
      *
      * @param known a file of the same packets that ffmpeg reads
      */
@@ -233,6 +245,13 @@ public class SeekJoinTest {
                     && known.toString().endsWith(".wav");
         }
         var channels = linear.length;
+        var start = Starts.sound(run, file);
+        // where the times are so coarse that the start may as well be zero it is
+        var late = start == null || Math.abs(start[0]) <= start[1] ? 0 : start[0];
+        // a start that is rounded to the ticks of the file leaves that many samples open, the same for every seek
+        var open = late == 0 ? 0 : start[1] * rate <= 1 + 1e-6 ? 1 : (int) Math.ceil(start[1] * rate) + 1;
+        run.measure("begins.us", Math.round(late * 1e6));
+        var found = new ArrayList<Integer>();
         var theirs = decode(run, known, channels, PlainSound.edit(known, rate));
         // containers and decoders trim the ends in their own ways, by less than a tenth of a second
         run.expect("linear", Math.abs(theirs[0].length - linear[0].length) < rate / 10, "playing through gives "
@@ -275,16 +294,28 @@ public class SeekJoinTest {
 
             @Override
             public void seek(long micros) throws Exception {
-                reader.seek(micros);
+                reader.seek(Math.round(late * 1e6) + micros);
             }
 
             private int played;
+            private String elsewhere;
+
+            @Override
+            public boolean late() {
+                return late != 0;
+            }
+
+            @Override
+            public String elsewhere() {
+                return elsewhere;
+            }
 
             @Override
             public String end(long micros) throws Exception {
-                var most = linear[0].length - (int) Math.round(micros * (double) rate / 1e6);
+                var most = Math.max(0, linear[0].length - (int) Math.round(micros * (double) rate / 1e6)
+                        - (elsewhere == null ? 0 : (int) Math.round(late * rate)));
                 var after = played + drain(reader, Integer.MAX_VALUE)[0].length;
-                return Math.abs(after - most) <= 1 ? null : after + " samples to the end, playing through has " + most;
+                return Math.abs(after - most) <= 1 + open ? null : after + " samples to the end, playing through has " + most;
             }
 
             @Override
@@ -292,10 +323,52 @@ public class SeekJoinTest {
                 var start = (int) Math.round(micros * (double) rate / 1e6);
                 var samples = drain(reader, rate);
                 played = samples[0].length;
+                elsewhere = null;
+                var most = allowed[targets.indexOf(micros)];
+                var wrong = wrong(most, samples, start);
+                if (open == 0) {
+                    return wrong;
+                }
+                var place = 0;
+                for (var off = 1; wrong != null && off <= open; off++) {
+                    for (var sign : new int[]{1, -1}) {
+                        if (wrong != null && start + sign * off >= 0 && wrong(most, samples, start + sign * off) == null) {
+                            wrong = null;
+                            place = sign * off;
+                        }
+                    }
+                }
+                if (wrong == null) {
+                    // a time is rounded to a microsecond, which can take the next sample
+                    var here = place;
+                    if (exact && found.stream().anyMatch(other -> Math.abs(other - here) > 1)) {
+                        return "the sample " + place + " after that of the time, and " + found + " after other seeks";
+                    }
+                    found.add(place);
+                    return null;
+                }
+                // the fault that has a number: the time is counted from the first sample of the sound
+                // by the limit of any target: ffmpeg comes to its state at once at the start of a file, and there alone
+                var own = start + (int) Math.round(late * rate);
+                var loosest = Arrays.stream(allowed).max().orElse(0);
+                for (var off = -open; off <= open; off++) {
+                    if (own + off >= 0 && (own + off < linear[0].length ? wrong(loosest, samples, own + off) == null
+                            : samples[0].length <= open)) {
+                        elsewhere = "the sound of " + Math.round(late * 1e6) + " us later, all the time that it begins from time zero";
+                        return null;
+                    }
+                }
+                return wrong;
+            }
+
+            private String wrong(double most, float[][] samples, int start) {
                 if (samples[0].length < Math.min(rate, linear[0].length - start - 1)) {
                     return "only " + samples[0].length + " samples";
                 }
                 var length = Math.min(samples[0].length, linear[0].length - start);
+                if (length <= 0) {
+                    return "samples behind the end";
+                }
                 if (exact) {
                     for (var channel = 0; channel < channels; channel++) {
                         var at = Arrays.mismatch(samples[channel], 0, length, linear[channel], start,
@@ -307,7 +380,6 @@ public class SeekJoinTest {
                     return null;
                 }
                 var error = error(samples, 0, linear, start, length);
-                var most = allowed[targets.indexOf(micros)];
                 return error <= most ? null : "an RMS error of %.2e, %.2e allowed".formatted(Math.sqrt(error),
                         Math.sqrt(most));
             }
@@ -390,6 +462,10 @@ public class SeekJoinTest {
             reader.seek(target);
             var wrong = reader.wrong(target);
             tally.expect(rule, wrong == null, () -> "seek to " + target + " us: " + wrong);
+            if (wrong == null && reader.late()) {
+                // the right samples of a time that was not asked for: counted from the first sample and not from time zero
+                tally.expect("zero", reader.elsewhere() == null, () -> "seek to " + target + " us: " + reader.elsewhere());
+            }
             return wrong == null;
         } catch (Exception failure) {
             tally.expect(rule, false, () -> "seek to " + target + " us: " + failure);

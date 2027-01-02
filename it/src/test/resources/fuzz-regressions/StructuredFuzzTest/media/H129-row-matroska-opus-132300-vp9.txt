@@ -17,6 +17,8 @@ op4.with 4
 op5.kind play
 # H129 start/start.written/matroska/opus+vp9/late
 # the sound was given -500000 us after the pictures, ffprobe finds it at -493500, 6500 us later, the delay of Opus of the later one
+# H181 seek-sound/zero/matroska/opus+vp9/late
+# 61 of 61: seek to 0 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 306387 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 612637 us: the sound of 6500 us later, all the time that it begins from time zero
 # 4 seek-sound/sized.back/matroska/opus+vp9/late
 # 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 86319, which a source read once no longer holds
 # 4 seek-sound/one-way.back/matroska/opus+vp9/late
@@ -51,4 +53,4 @@ op5.kind play
 # 1 of 1: seek to 1500001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 86319, which a source read once no longer holds
 # H129 remux-to-webm/wrong(the first picture was # s after the first sound and is # s after it in the remuxed file)/matroska/opus+vp9/late
 # java.lang.AssertionError: the first picture was 0.493 s after the first sound and is 0.486 s after it in the remuxed file
-# looked 89 121
+# looked 90 122

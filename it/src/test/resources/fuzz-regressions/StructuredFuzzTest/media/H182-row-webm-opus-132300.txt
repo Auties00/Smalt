@@ -16,6 +16,8 @@ op5.kind play
 # 139 of 139, packet 0: written -0.0065, read 0.0
 # H129 start/start.sound-written/webm/opus/plain
 # the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H181 seek-sound/zero/webm/opus/plain
+# 61 of 61: seek to 0 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 306387 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 612637 us: the sound of 6500 us later, all the time that it begins from time zero
 # 4 seek-sound/sized.back/webm/opus/plain
 # 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 27089, which a source read once no longer holds
 # 4 seek-sound/one-way.back/webm/opus/plain
@@ -38,4 +40,4 @@ op5.kind play
 # 132300 samples were played, now 132924, of ffmpeg's copy 133128: 624; the original leaves out 0 at its start and 828 at its end, the copy 312 and 204
 # H182 play-copy/plain.coded/ogg/opus/rounded
 # Smalt and the file agree on 132924 samples, coded were 132300: 624
-# looked 103 152
+# looked 104 153

@@ -24,6 +24,8 @@ op5.with 14
 # the sound was given 0 us, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
 # H129 start/start.second-sound-written/webm/opus+vorbis/plain
 # the second sound was given 0 us after the sound, ffprobe finds it at -6500, -6500 us later, the delay of Opus of the first one
+# H181 seek-sound/zero/webm/opus+vorbis/plain
+# 61 of 61: seek to 0 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 306387 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 612637 us: the sound of 6500 us later, all the time that it begins from time zero
 # 4 seek-sound/sized.back/webm/opus+vorbis/plain
 # 1 of 1: seek to 1531387 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: the seek needs the bytes at offset 74377, which a source read once no longer holds
 # 4 seek-sound/one-way.back/webm/opus+vorbis/plain
@@ -48,4 +50,4 @@ op5.with 14
 # ffmpeg plays 132212 samples, of the original 132352, which is where its last packet begins
 # H129 played-second/apart/matroska/opus+vorbis/plain
 # the second sound was -13500 us after the sound and is 0: 13500 us later, the sound begin -13500 us later than before
-# looked 164 296
+# looked 165 297

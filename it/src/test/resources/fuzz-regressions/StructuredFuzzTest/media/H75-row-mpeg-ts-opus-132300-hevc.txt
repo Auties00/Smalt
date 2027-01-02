@@ -16,6 +16,8 @@ op4.with 0
 op5.kind seek
 # H75 start/start.written/mpeg-ts/opus+hevc/reordered
 # the sound was given 0 us after the pictures, ffprobe finds it at 6500, 6500 us later, the delay of Opus of the later one
+# H181 seek-sound/zero/mpeg-ts/opus+hevc/reordered
+# 21 of 21: seek to 0 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 306387 us: the sound of 6500 us later, all the time that it begins from time zero; seek to 612637 us: the sound of 6500 us later, all the time that it begins from time zero
 # 4 seek-sound/sized.first/mpeg-ts/opus+hevc/reordered
 # 10 of 10: seek to 0 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 306387 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes; seek to 612637 us: java.io.IOException: offset 0 of a stream source was read after its parser released every byte below 86668; a stream is read once, so it cannot seek back to released bytes
 # 4 seek-sound/refusal/mpeg-ts/opus+hevc/reordered
@@ -84,4 +86,4 @@ op5.kind seek
 # 3 of 5: seek to 520001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 520001 us needs the bytes at offset 20697, which a source read once no longer holds; seek to 1480001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1480001 us needs the bytes at offset 63233, which a source read once no longer holds; seek to 1960001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1960001 us needs the bytes at offset 76357, which a source read once no longer holds
 # 4 seek-pictures/one-way.back/mp4/opus+hevc/reordered
 # 1 of 1: seek to 1000001 us: com.github.auties00.smalt.exception.MediaException$Unsupported$Feature: seeking to 1000001 us needs the bytes at offset 42510, which a source read once no longer holds
-# looked 205 289
+# looked 206 290

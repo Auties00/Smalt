@@ -24,7 +24,7 @@ import java.util.stream.Stream;
  * <p>The time that counts is that of the first sample a player keeps. For Smalt it is that of the first packet, whatever
  * is skipped of it (Mp4Demuxer documents it). ffprobe gives the first packet as much earlier as it says to skip.
  */
-final class Starts {
+public final class Starts {
     private Starts() {
         throw new AssertionError();
     }
@@ -235,6 +235,40 @@ final class Starts {
             skipped = PlainSound.trimmed(file);
         }
         return new double[]{seconds(kept, tick) + (skipped == null ? 0 : Double.parseDouble(skipped.toString()) / rate), slack(tick), tick};
+    }
+
+    /**
+     * The same of the first sound, but when it is heard: the first block of Vorbis makes no sound (Vorbis I, 4.3.8), and Ogg counts
+     * the samples that are heard, so ffprobe puts that block before them. ffmpeg plays as many samples as the last page counts.
+     */
+    static double[] heard(CaseRun run, Path file) throws Exception {
+        var sound = theirs(run, file, SOUND);
+        if (sound == null || !file.toString().endsWith(".ogg")) {
+            return sound;
+        }
+        var answer = run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-select_streams", "a:0", "-read_intervals", "%+#1",
+                "-show_entries", "stream=codec_name:packet=duration_time", file.toString());
+        var silent = "vorbis".equals(Json.at(answer, "streams", 0, "codec_name")) ? Json.at(answer, "packets", 0, "duration_time") : null;
+        return silent == null ? sound : new double[]{sound[0] + Double.parseDouble(silent.toString()), sound[1], sound[2]};
+    }
+
+    /**
+     * Returns when the first sound of a file begins, counted from time zero of the file, by ffprobe alone: the time of its first
+     * packet with the edit of the file and the delay of the codec applied. A transport stream has a clock of its own, whose
+     * zero is the first time of any of its tracks.
+     *
+     * @return the seconds and how far they may be from the true ones, or null where ffprobe finds no time of the sound
+     */
+    public static double[] sound(CaseRun run, Path file) throws Exception {
+        var sound = heard(run, file);
+        if (sound == null || !file.toString().matches("(?i).*\\.(ts|m2ts|mts)")) {
+            return sound == null ? null : new double[]{sound[0], sound[1]};
+        }
+        var answer = run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-read_intervals", "%+#64", "-show_entries",
+                "packet=pts_time", file.toString());
+        var zero = Json.list(answer, "packets").stream().map(packet -> Json.at(packet, "pts_time")).filter(Objects::nonNull)
+                .mapToDouble(time -> Double.parseDouble(time.toString())).min().orElse(sound[0]);
+        return new double[]{sound[0] - zero, sound[1]};
     }
 
     private static double seconds(Object packet, double tick) {
