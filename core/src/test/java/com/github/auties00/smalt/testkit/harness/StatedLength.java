@@ -610,8 +610,7 @@ final class StatedLength {
             }
             var mine = serial != null && serial == file.getInt(at + 14);
             for (var i = 0; i < lacing; i++) {
-                // the last page may be cut off
-                var size = Math.min(data[at + 27 + i] & 0xFF, Math.max(0, data.length - body));
+                var size = data[at + 27 + i] & 0xFF;
                 if (mine) {
                     open.write(data, body, size);
                     if (size < 255) {

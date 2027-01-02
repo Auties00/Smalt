@@ -20,7 +20,7 @@ record Child(int exit, List<String> output) {
     /** What the line with the result of a child starts with. */
     static final String RESULT = "RESULT ";
 
-    private static final int MINUTES = 8;
+    private static final int MINUTES = Integer.parseInt(System.getenv().getOrDefault("SMALT_HARNESS_MINUTES", "30"));
 
     /**
      * Runs a class.

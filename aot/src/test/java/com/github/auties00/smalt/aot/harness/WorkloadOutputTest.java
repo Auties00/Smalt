@@ -14,6 +14,11 @@ import org.junit.jupiter.api.TestFactory;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.classfile.MethodModel;
+import java.lang.classfile.MethodTransform;
+import java.lang.classfile.TypeKind;
+import java.lang.constant.ConstantDescs;
+import java.util.HashMap;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassTransform;
@@ -82,7 +87,9 @@ class WorkloadOutputTest {
         return Check.of(WorkloadOutputTest.class).cases("output", cases, (judged, run) -> {
             run.measure("judge", "the calls of Blackhole.consume");
             if (judged.size() == 1) {
-                judge(results(judged.getFirst()), run);
+                var results = results(judged.getFirst());
+                judge(results, run);
+                judgeAnswers(results, run);
             } else {
                 judgePlaces(judged, run);
             }
@@ -118,6 +125,41 @@ class WorkloadOutputTest {
         run.expect("not-empty", empty.isEmpty(), "results that are always zero: " + empty);
     }
 
+    /**
+     * States that what Smalt answered the workloads is what it answered when an outside tool showed it to be right, by
+     * the table {@code tools/harness/training.tsv}. An answer without such a proof stands there as open: it is counted
+     * and judged by nobody, and one that the table does not name at all fails.
+     */
+    private static void judgeAnswers(Map<?, ?> results, CaseRun run) throws IOException {
+        var stored = TrainingFiles.stored();
+        for (var entry : results.entrySet()) {
+            var workload = entry.getKey().toString();
+            var answers = (Map<?, ?>) Json.at(entry.getValue(), "answers");
+            run.measure("answers." + workload, answers);
+            run.measure("kinds." + workload, Json.at(entry.getValue(), "kinds"));
+            var wrong = new ArrayList<String>();
+            var unnamed = new ArrayList<String>();
+            var open = new ArrayList<String>();
+            answers.forEach((place, answer) -> {
+                var right = stored.get(workload + "\t" + place);
+                if (right == null) {
+                    unnamed.add(place.toString());
+                } else if (right.equals(TrainingFiles.OPEN)) {
+                    open.add(place.toString());
+                } else if (!right.equals(String.valueOf(answer))) {
+                    wrong.add(place + " gives " + answer + ", not " + right);
+                }
+            });
+            stored.keySet().stream().filter(key -> key.startsWith(workload + "\t") && !answers.containsKey(key.substring(workload.length()
+                    + 1))).forEach(key -> wrong.add(key + " gives nothing"));
+            run.measure("open." + workload, open);
+            run.expect("answers", wrong.isEmpty(), workload + ": " + wrong.size() + " of " + answers.size() + " answers differ: " + wrong
+                    .subList(0, Math.min(5, wrong.size())));
+            run.expect("named", unnamed.isEmpty(), workload + ": " + unnamed.size() + " answers are not in the table, not even as open: "
+                    + unnamed.subList(0, Math.min(5, unnamed.size())));
+        }
+    }
+
     /** Families share helpers, so a place is missed when no family reaches it. */
     private static void judgePlaces(List<Group> groups, CaseRun run) throws Exception {
         var missed = new TreeSet<>(places());
@@ -139,7 +181,8 @@ class WorkloadOutputTest {
                 + ".json");
         if (!Files.isRegularFile(kept)) {
             var child = Child.run(Map.of(), instrumented() + File.pathSeparator + System.getProperty("java.class.path"),
-                    List.of("--add-modules=jdk.incubator.vector", "--enable-native-access=ALL-UNNAMED"),
+                    List.of("--add-modules=jdk.incubator.vector", "--enable-native-access=ALL-UNNAMED",
+                            "-Dsmalt.harness.training.files=" + Files.createDirectories(files(group)).toAbsolutePath()),
                     Produced.class.getName(), group.family().name(), Integer.toString(group.part()),
                     Integer.toString(group.parts()));
             var results = (Map<?, ?>) Json.parse(child.result());
@@ -150,6 +193,24 @@ class WorkloadOutputTest {
             Scratch.share(kept, child.result().getBytes(StandardCharsets.UTF_8));
         }
         return (Map<?, ?>) Json.parse(Files.readString(kept));
+    }
+
+    /** {@return where the files of a group go} */
+    private static Path files(Group group) throws Exception {
+        return Scratch.directory("harness-blackhole").resolve("files-" + classesHash() + "-" + group.id());
+    }
+
+    @TestFactory
+    @DisplayName("every file a workload makes or reads is what an outside tool finds in it")
+    Stream<DynamicTest> files() throws Exception {
+        var cases = Stream.of(TrainingFamily.values()).flatMap(family -> Group.of(family).stream()).map(group -> new Case<>("workloads",
+                group.id(), group)).toList();
+        return Check.of(WorkloadOutputTest.class).cases("output-files", cases, (group, run) -> {
+            results(group);
+            try (var files = Files.list(Files.createDirectories(files(group)))) {
+                TrainingFiles.judge(run, files.sorted().toList());
+            }
+        });
     }
 
     /** Returns a hash of the names, sizes and dates of all classes the workloads may run. */
@@ -212,21 +273,69 @@ class WorkloadOutputTest {
         var notes = ClassDesc.of(Produced.class.getName());
         var classFile = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
                 ClassHierarchyResolver.ofClassLoading(WorkloadOutputTest.class.getClassLoader())));
-        return classFile.transformClass(classFile.parse(file), ClassTransform.transformingMethodBodies((code,
-                element) -> {
-            var call = element instanceof InvokeInstruction invoke ? invoke : null;
-            var owner = call == null ? "" : call.owner().asInternalName();
-            var smalt = owner.startsWith("com/github/auties00/smalt/")
-                    && !owner.startsWith("com/github/auties00/smalt/aot/");
-            if (smalt) {
+        var type = file.getFileName().toString().replace(".class", "");
+        return classFile.transformClass(classFile.parse(file), (builder, member) -> {
+            if (!(member instanceof MethodModel method)) {
+                builder.with(member);
+                return;
+            }
+            // the rank of a call among those of the same method, so that a line more elsewhere moves no name
+            var ranks = new HashMap<String, Integer>();
+            builder.transformMethod(method, MethodTransform.transformingCode((code, element) -> {
+                var call = element instanceof InvokeInstruction invoke ? invoke : null;
+                var owner = call == null ? "" : call.owner().asInternalName();
+                var smalt = owner.startsWith("com/github/auties00/smalt/")
+                        && !owner.startsWith("com/github/auties00/smalt/aot/");
+                if (!smalt) {
+                    code.with(element);
+                    return;
+                }
                 code.invokestatic(notes, "called", MethodTypeDesc.ofDescriptor("()V"));
-            }
-            code.with(element);
-            if (smalt && call.name().equalsString("read") && call.typeSymbol().parameterCount() == 0
-                    && !call.typeSymbol().returnType().isPrimitive()) {
-                code.dup().invokestatic(notes, "read", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
-            }
-        }));
+                var callee = owner.substring(owner.lastIndexOf('/') + 1) + "." + call.name().stringValue();
+                var place = type + "." + method.methodName().stringValue() + " " + callee;
+                place += "#" + ranks.merge(place, 1, Integer::sum);
+                var signature = call.typeSymbol();
+                // the arguments go into variables, as an array among them is what the call fills
+                var slots = new int[signature.parameterCount()];
+                var arrays = signature.parameterList().stream().anyMatch(ClassDesc::isArray);
+                if (arrays) {
+                    for (var index = slots.length - 1; index >= 0; index--) {
+                        var kind = TypeKind.from(signature.parameterType(index));
+                        slots[index] = code.allocateLocal(kind);
+                        code.storeLocal(kind, slots[index]);
+                    }
+                    for (var index = 0; index < slots.length; index++) {
+                        code.loadLocal(TypeKind.from(signature.parameterType(index)), slots[index]);
+                    }
+                }
+                code.with(element);
+                for (var index = 0; arrays && index < slots.length; index++) {
+                    if (signature.parameterType(index).isArray()) {
+                        code.aload(slots[index]).loadConstant(place + " argument " + index).invokestatic(notes, "answered",
+                                MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/String;)V"));
+                    }
+                }
+                var answer = signature.returnType();
+                if (answer.isPrimitive()) {
+                    var kind = TypeKind.from(answer).asLoadable();
+                    if (kind != TypeKind.VOID) {
+                        if (kind.slotSize() == 2) {
+                            code.dup2();
+                        } else {
+                            code.dup();
+                        }
+                        code.loadConstant(place).invokestatic(notes, "answered", MethodTypeDesc.of(ConstantDescs.CD_void,
+                                kind.upperBound(), ConstantDescs.CD_String));
+                    }
+                } else {
+                    code.dup().loadConstant(place).invokestatic(notes, "answered", MethodTypeDesc.ofDescriptor(
+                            "(Ljava/lang/Object;Ljava/lang/String;)V"));
+                }
+                if (call.name().equalsString("read") && signature.parameterCount() == 0 && !answer.isPrimitive()) {
+                    code.dup().invokestatic(notes, "read", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)V"));
+                }
+            }));
+        });
     }
 
     /** Writes the changed {@code Blackhole} and workloads and returns the directory of them. */

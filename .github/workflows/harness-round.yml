@@ -1,13 +1,12 @@
-# The check "hosted" of the harness (tools/harness) over every hosted file, in parts that run side by side.
-# A failure of the check is a result here and not an error of the part.
-name: Hosted files
+# What the harness notices of 200 small planted errors: harness-ci/changes.py makes them in the checkout of these jobs alone.
+name: Planted errors
 
 on:
   push:
     branches: [harness-trial]
 
 concurrency:
-  group: hosted-round
+  group: harness-round
   cancel-in-progress: false
 
 permissions:
@@ -18,19 +17,6 @@ env:
   JAVA_VERSION: '26'
 
 jobs:
-  plan:
-    if: github.ref == 'refs/heads/harness-trial'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    outputs:
-      parts: ${{ steps.plan.outputs.parts }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - id: plan
-        run: python3 harness-ci/part.py plan >> "$GITHUB_OUTPUT"
-
   tools:
     if: github.ref == 'refs/heads/harness-trial'
     runs-on: ubuntu-24.04
@@ -72,95 +58,154 @@ jobs:
           compression-level: 0
           overwrite: true
 
-  # libxaac's decoder, which judges the USAC sequences that have no waveform
-  xaac:
+  # 200 PLANTED ERRORS, each behind a switch that is off: they exist in the files of these jobs alone
+  plant:
     if: github.ref == 'refs/heads/harness-trial'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - id: cache
-        uses: actions/cache@v4
+      - uses: actions/setup-java@v4
         with:
-          path: ~/xaac-tools
-          key: xaac-tools-${{ hashFiles('tools/testdata/libxaac.py', 'harness-ci/build-xaac.sh') }}
-      - if: steps.cache.outputs.cache-hit != 'true'
-        run: bash harness-ci/build-xaac.sh
+          distribution: zulu
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: ./.github/actions/maven-cache
+      - run: python harness-ci/changes.py plant
+      - run: |
+          tar czf harness-out/built.tgz */target/classes */target/test-classes target/runner $(ls -d */target/generated-sources 2>/dev/null)
+          sed 's#^#.m2/repository/#' harness-ci/changes/jars.txt | tr -d '\r' > jars.lst; tar czf harness-out/jars.tgz -C ~ -T jars.lst
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: planted
+          path: harness-out/
+          retention-days: 14
+          overwrite: true
 
-  part:
-    name: ${{ matrix.part.id }}
-    needs: [plan, tools, pinned, xaac]
-    if: needs.plan.outputs.parts != '[]'
-    runs-on: ${{ matrix.part.os || 'ubuntu-24.04' }}
+  base:
+    name: base-${{ matrix.k }}
+    needs: [plant, tools, pinned]
+    runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
       fail-fast: false
       # the rest of the jobs of the account is for others
       max-parallel: 14
       matrix:
-        part: ${{ fromJSON(needs.plan.outputs.parts) }}
-    env:
-      PART: ${{ toJSON(matrix.part) }}
-    defaults:
-      run:
-        shell: bash
+        k: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
           java-version: ${{ env.JAVA_VERSION }}
-
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
-
-      - uses: ./.github/actions/maven-cache
-
-      # before the action: it installs only what is not there
       - uses: actions/download-artifact@v4
-        if: runner.os == 'Linux'
         with:
           name: pinned-tools
           path: ${{ runner.temp }}/pinned
-      - if: runner.os == 'Linux'
-        run: mkdir -p ~/.smalt; tar xzf "$RUNNER_TEMP/pinned/pinned.tgz" -C ~/.smalt; rm -r "$RUNNER_TEMP/pinned"
-
+      - run: mkdir -p ~/.smalt; tar xzf "$RUNNER_TEMP/pinned/pinned.tgz" -C ~/.smalt; rm -r "$RUNNER_TEMP/pinned"
       - uses: ./.github/actions/oracles
         with:
-          # the entries of the repository's cache stay as they are
           save: 'false'
-
       - uses: ./.github/actions/testdata
-
       - uses: actions/cache/restore@v4
-        if: runner.os == 'Linux'
         with:
           path: ~/harness-tools
           key: harness-tools-${{ hashFiles('harness-ci/build-tools.sh') }}
           fail-on-cache-miss: true
-
-      - uses: actions/cache/restore@v4
+      - run: bash harness-ci/tools.sh
+      - uses: actions/download-artifact@v4
         with:
-          path: ~/xaac-tools
-          key: xaac-tools-${{ hashFiles('tools/testdata/libxaac.py', 'harness-ci/build-xaac.sh') }}
-          fail-on-cache-miss: true
-
-      - name: Install the tools that only the harness needs
-        run: bash harness-ci/tools.sh
-
-      - name: Run the part
-        run: python harness-ci/part.py run
-
+          name: planted
+          path: planted
+      - run: tar xzf planted/built.tgz; tar xzf planted/jars.tgz -C ~
+      - run: python harness-ci/changes.py base ${{ matrix.k }}/14
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.part.id }}
+          name: base-${{ matrix.k }}
           path: harness-out/
           retention-days: 14
           overwrite: true
+
+  try:
+    name: try-${{ matrix.k }}
+    needs: [base]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      # the rest of the jobs of the account is for others
+      max-parallel: 14
+      matrix:
+        k: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: ${{ env.JAVA_VERSION }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pinned-tools
+          path: ${{ runner.temp }}/pinned
+      - run: mkdir -p ~/.smalt; tar xzf "$RUNNER_TEMP/pinned/pinned.tgz" -C ~/.smalt; rm -r "$RUNNER_TEMP/pinned"
+      - uses: ./.github/actions/oracles
+        with:
+          save: 'false'
+      - uses: ./.github/actions/testdata
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/harness-tools
+          key: harness-tools-${{ hashFiles('harness-ci/build-tools.sh') }}
+          fail-on-cache-miss: true
+      - run: bash harness-ci/tools.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: planted
+          path: planted
+      - run: tar xzf planted/built.tgz; tar xzf planted/jars.tgz -C ~
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: base-*
+          path: base
+      - run: python harness-ci/changes.py try ${{ matrix.k }}/14
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: try-${{ matrix.k }}
+          path: harness-out/
+          retention-days: 14
+          overwrite: true
+
+  # Core Audio itself on the channel layouts of CAF files; needs neither Smalt nor another tool
+  layouts:
+    if: github.ref == 'refs/heads/harness-trial'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: bash harness-ci/layouts.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: layouts
+          path: harness-out/
+          retention-days: 14

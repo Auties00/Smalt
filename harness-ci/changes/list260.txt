@@ -1,0 +1,260 @@
+structured media|container MP4|tags full|open stream|t1.codec OPUS|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 1|op5.kind play
+structured media|container MP3|tags title|t1.codec MP3|op1.kind strip|op2.kind play|op3.kind remux
+structured media|container MP4|repeat 200|t1.codec AMR_NB|t1.rate 8000|t1.channels 1|t1.samples 44100|op1.kind cost
+structured media|container FRAGMENTED_MP4|t1.codec ALAC|op1.kind play
+structured media|container MATROSKA|tags full|t1.codec H264|t1.pictures 50|t2.codec HEVC|t2.pictures 50|op1.kind remux
+structured media|container MPEG_TS|tags full|open stream|t1.codec AV1|t1.pictures 50|op1.kind edit|op2.kind strip|op3.kind ways|op3.with 1|op4.kind ways|op4.with 0|op5.kind play
+structured media|container MP3|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|op1.kind play
+structured media|damage.kind cut|damage.place 60|t1.codec OPUS|t1.rate 48000|t2.codec MP3|t2.base 1000000|t2.gap 600000000
+structured media|damage.kind cut|damage.place 192|t1.codec FLAC|t1.samples 65536
+structured media|container OGG|t1.codec OPUS|t1.rate 48000|t1.samples 44100|op1.kind play
+structured media|container WAV|layout unknown-size|t1.codec MP3|t1.samples 44100|op1.kind edit|op2.kind play
+structured media|container CAF|tags full|open stream|t1.codec FLAC|t1.rate 44100|t1.samples 132300|op1.kind edit|op2.kind strip|op3.kind ways|op3.with 1|op4.kind ways|op4.with 0|op5.kind play
+structured media|container OGG|repeat 5|t1.codec OPUS|t1.rate 48000|t1.samples 132300|op1.kind play
+structured media|t1.samples 65536|op1.kind mp4
+structured media|container FRAGMENTED_MP4|tags title|t1.codec H264|t1.group 12|t1.base 1000000|t1.start 2147483647|t1.gap 2147483648|t1.place 5|op1.kind ways|op2.kind edit|op3.kind strip|op4.kind program
+structured media|container M4A|t1.codec FLAC|t1.coder ffmpeg|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container WEBM|tags title|t1.codec AV1|t1.pictures 25|t1.size 66x50|t1.group 12|op1.kind ways|op1.with 15|op2.kind mp4|op3.kind remux|op3.with 5
+structured media|container M4A|tags full|open stream|t1.codec AC3|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 3|op5.kind play
+structured media|container MP4|writer ffmpeg|t1.coder ffmpeg|t1.samples 1024|op1.kind play
+structured media|container FRAGMENTED_MP4|writer ffmpeg|open stream|t1.codec HEVC|t1.coder ffmpeg|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 1
+structured media|container FRAGMENTED_MP4|tags full|open stream|t1.codec FLAC|t1.rate 44100|t1.samples 132300|t2.codec ALAC|t2.rate 44100|t2.samples 132300|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 4|op4.amount 1|op5.kind transcode|op5.amount 2|op5.with 14
+structured media|container MOV|t1.codec ALAC|t2.codec MP3
+structured media|t1.codec OPUS|t1.rate 48000|t2.codec VP8|op1.kind remux|op1.with 13
+structured media|container WEBM|writer ffmpeg|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|op1.kind play
+structured media|writer ffmpeg|layout coded|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 9600|op1.kind play|op2.kind remux|op2.with 6|op3.kind play
+structured media|writer ffmpeg|layout coded|t1.codec VORBIS|t1.coder ffmpeg|t1.samples 44100|op1.kind remux|op2.kind play
+structured media|writer ffmpeg|layout coded|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 2048|op1.kind play|op2.kind remux|op3.kind play
+structured media|writer ffmpeg|t1.codec EAC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 9600|op1.kind play|op2.kind remux|op2.with 6|op3.kind play
+structured media|container OGG|writer ffmpeg|t1.codec VORBIS|t1.coder ffmpeg|t1.rate 96000|t1.samples 44100|op1.kind read|op2.kind mp4|op3.kind transcode|op3.place 250|op3.amount 1|op3.with 4
+structured media|container WEBM|tags title|t1.codec VP9|t1.pictures 3|t1.size 16x16|op1.kind remux|op1.with 15|op2.kind read|op3.kind mp4
+structured media|container FRAGMENTED_MP4|tags full|open stream|t1.codec OPUS|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 4|op5.kind play
+structured media|container MPEG_TS|open stream|t1.base 90000|t1.start 40000|t1.codec MP3|t1.rate 44100|t1.samples 132300|t2.codec AV1|t2.pictures 50|op1.kind seek|op2.kind play|op3.kind ways|op3.with 2|op4.kind remux|op4.with 0|op5.kind play
+structured media|writer mkvmerge|t1.codec VORBIS|t1.coder ffmpeg|op1.kind remux|op1.with 3
+structured media|writer mkvmerge|t1.codec VORBIS|t1.coder ffmpeg|op1.kind remux|op1.with 5
+structured media|container MOV|t1.codec PCM_S16LE|t1.rate 48000|t1.samples 132300|op1.kind remux|op1.with 7|op2.kind play
+structured damage|stream h264/plain|change damaged|place 60
+structured media|container MATROSKA|tags full|open stream|t1.codec MP3|t1.rate 44100|t1.samples 132300|t2.codec FLAC|t2.rate 44100|t2.samples 132300|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 0|op4.amount 1|op5.kind transcode|op5.amount 2|op5.with 14
+structured media|container MPEG_TS|t1.codec H264|t1.pictures 50|op1.kind mp4
+structured media|container OGG|tags full|open stream|t1.codec OPUS|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 7|op5.kind play
+structured media|container MP4|tags full|open stream|t1.codec HEVC|t1.pictures 50|t2.codec MP3|t2.rate 44100|t2.samples 132300|op1.kind seek|op2.kind ways|op2.with 2|op3.kind edit|op4.kind remux|op4.with 1|op5.kind seek
+structured media|container M4A|t1.codec MP3|t1.coder ffmpeg|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container WAV|writer ffmpeg|t1.codec PCM_S16LE|t1.coder ffmpeg|t1.rate 8000|t1.samples 132300|op1.kind play
+structured media|container CAF|t1.codec OPUS|t1.rate 48000|op1.kind play|op2.kind read
+structured media|container ADTS|t1.codec AAC|op1.kind play
+structured damage|stream h264/intra-refresh|change damaged|place 201
+structured media|tags full|t1.codec H264|t1.pictures 50|t2.codec FLAC|t2.samples 44100|op1.kind edit|op2.kind ways|op2.with 1|op3.kind remux|op3.with 1
+structured media|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op2.with 8|op3.kind play
+structured media|container MOV|tags full|open stream|t1.codec FLAC|t1.rate 44100|t1.samples 132300|t2.codec VP8|t2.pictures 50|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 2|op5.kind seek
+structured media|container OGG_FLAC|t1.codec FLAC|op1.kind play
+structured media|container M4A|tags full|t1.codec AC3|t1.rate 32000|t1.samples 1024|t1.base 1000000|t1.start 500000|op1.kind strip|op2.kind transcode|op2.place 66|op2.with 3
+structured media|container MP4|t1.codec ALAC|t1.samples 44100|op1.kind remux|op1.with 0|op2.kind play
+structured media|container AIFF|writer ffmpeg|t1.codec PCM_S16BE|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind strip|op2.kind play|op3.kind read
+structured media|t1.codec OPUS|t1.rate 48000|op1.kind transcode
+structured media|container OGG|t1.codec OPUS|t1.rate 48000|op1.kind play
+structured damage|stream h264/plain|change lost|place 147
+structured damage|stream hevc/closed-gop|change short|place 60
+structured media|container MOV|writer ffmpeg|t1.codec AC3|t1.coder ffmpeg|t1.samples 1024|op1.kind play|op2.kind mp4|op3.kind remux|op3.with 7
+structured media|container OGG|t1.codec OPUS|t1.rate 48000|t1.samples 44100|tags full|op1.kind edit|op2.kind remux|op2.with 1
+structured media|container FLAC|t1.codec FLAC|t1.samples 44100|op1.kind remux|op1.with 4|op2.kind play
+structured media|container MP4|tags full|t1.codec VP8|t1.pictures 50|t2.codec PCM_S16BE|t2.rate 44100|t2.samples 132300|op1.kind play|op2.kind transcode|op2.amount 2|op2.with 14
+structured media|container MATROSKA|t1.codec VORBIS|t1.rate 48000|t1.samples 65536|t2.codec AV1|t2.pictures 25|op1.kind remux|op1.with 4|op2.kind remux|op2.with 1
+structured media|container MATROSKA|t1.codec FLAC|t1.rate 48000|t1.channels 1|t1.samples 65536|op1.kind transcode|op1.amount 0
+structured media|container MP4|writer ffmpeg|t1.codec PCM_S16BE|t1.coder ffmpeg|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container MP4|writer ffmpeg|t1.codec AC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 65536|op1.kind play
+structured media|container MOV|tags full|open stream|t1.codec VP9|t1.pictures 50|t2.codec EAC3|t2.rate 48000|t2.samples 132300|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 2|op5.kind seek
+structured media|container AIFF|t1.codec PCM_S16BE|t1.samples 65536|op1.kind play
+structured media|container FRAGMENTED_MP4|t1.codec MP3|t1.rate 22050|t1.samples 132300|t2.codec MP3|t2.rate 48000|t2.samples 1024|op1.kind transcode|op1.place 109|op1.amount 1|op1.with 6|op2.kind seek
+structured media|container MP4|t1.codec ALAC|t1.samples 44100|op1.kind remux|op1.with 3
+structured media|container WAV|t1.codec PCM_S16LE|t1.rate 8000|t1.samples 9600|op1.kind program|op1.place 39|op1.amount 5|op1.with 2|op2.kind transcode|op2.place 239|op2.amount 13|op2.with 3|op3.kind package|op3.amount 12|op3.with 11
+structured media|container MPEG_TS|repeat 200|t1.codec AAC|t1.samples 44100|op1.kind cost
+structured media|writer ffmpeg|t1.codec VORBIS|t1.coder ffmpeg|t1.samples 132300|op1.kind transcode|op1.amount 2
+structured damage|stream h264/AVCv1-MR1_BT_A|change lost|place 60
+structured media|container FRAGMENTED_MP4|t1.codec HEVC|t1.pictures 25|t2.codec FLAC|t2.samples 44100|op1.kind play
+structured media|container WEBM|writer ffmpeg|layout live|t1.codec VORBIS|t1.coder ffmpeg|t1.rate 48000|t1.samples 9600|op1.kind strip|op2.kind remux|op2.with 13|op3.kind package|op3.amount 4|op3.with 7
+structured media|container MP4|t1.codec AC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op3.kind play
+structured media|container MATROSKA|writer mkvmerge|t1.codec PCM_S16LE|t1.coder ffmpeg|t1.samples 65536|op1.kind play
+structured media|container MP4|tags full|open stream|t1.codec VP8|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 15|op5.kind play
+structured media|container MPEG_TS|tags full|t1.codec AV1|t1.pictures 50|t2.codec MP3|t2.rate 44100|t2.samples 132300|op1.kind play|op2.kind transcode|op2.amount 2|op2.with 14
+structured media|tags full|damage.kind cut|damage.place 144|t1.codec ALAC|t1.channels 1|t1.samples 44100
+structured media|container WAV|tags full|open stream|t1.codec FLAC|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 8|op5.kind play
+structured media|container MPEG_TS|writer ffmpeg|t1.coder ffmpeg|t1.samples 132300|t2.codec H264|t2.coder ffmpeg|op2.kind seek
+structured media|writer mkvmerge|t1.codec VORBIS|t1.coder ffmpeg|t1.rate 22050|t1.samples 132300|op1.kind seek|op2.kind edit|op2.amount 3|op3.kind seek
+structured media|container MP4|t1.codec AAC|t1.rate 44100|t1.samples 65536|op1.kind transcode|op1.place 80|op1.amount 4|op1.with 9
+structured media|container WEBM|t1.codec VORBIS|t1.samples 44100|op1.kind play
+structured media|repeat 200|t1.codec PCM_S16LE|t1.samples 44100|op1.kind cost
+structured media|container MOV|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container MP4|tags title|t1.codec H264|t1.coder ffmpeg|t1.pictures 50|t2.codec AMR_WB|t2.rate 16000|t2.channels 1|t2.samples 100|t2.base 1000000|t2.start 2147483649|t2.gap 2147483647|t2.place 14|op1.kind seek|op2.kind edit|op3.kind strip|op4.kind program
+structured media|container WEBM|damage.kind cut|damage.place 226|t1.codec VORBIS|t1.samples 44100
+structured damage|stream h264/AVCv1-MR1_BT_A|change lost|place 136
+structured media|container CAF|repeat 5|t1.codec ALAC|t1.rate 44100|t1.samples 132300|op1.kind play
+structured media|container MATROSKA|t1.codec MP3|op1.kind play
+structured media|tags title|t1.codec AC3|t1.rate 32000|t1.channels 1|t1.samples 100|op1.kind play|op2.kind remux|op2.with 3|op3.kind play|op4.kind edit
+structured damage|stream hevc/smalt-intra-refresh|change short|place 120
+structured media|container M4A|tags full|open stream|t1.codec MP3|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 3|op5.kind play
+structured media|container FLAC|t1.codec FLAC|op1.kind play|op2.kind read
+structured media|container WAV|t1.codec PCM_S16LE|t1.rate 48000|t1.samples 65536|op1.kind transcode|op1.place 80|op1.amount 4|op1.with 10
+structured damage|stream hevc/TILES_B_Cisco_1|change short|place 252
+structured damage|stream hevc/slices|change lost|place 54
+structured damage|stream av1/plain|change lost|place 60
+structured media|container WAV|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container MPEG_TS|t1.samples 65536|op1.kind mp4
+structured media|writer mkvmerge|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 65536|op1.kind play|op2.kind remux|op3.kind transcode|op4.kind read
+structured media|container OGG|writer ffmpeg|t1.codec VORBIS|t1.coder ffmpeg|op1.kind remux|op1.with 2|op2.kind play
+structured media|container MP4|t1.codec AC3|t1.samples 44100|op1.kind play
+structured media|container AIFF|writer ffmpeg|t1.codec PCM_S16LE|t1.coder ffmpeg|t1.rate 8000|t1.channels 6|t1.samples 2048|op1.kind remux|op1.with 7|op2.kind edit|op2.amount 1|op3.kind play
+structured media|container MP4|tags full|open stream|t1.codec AV1|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 12|op5.kind play
+structured media|container MPEG_TS|t1.codec H264|t1.pictures 25|t2.codec AAC|t2.samples 132300|op1.kind seek
+structured damage|stream hevc/RPS_B_qualcomm_5|change lost
+structured damage|stream hevc/NUT_A_ericsson_5|change damaged|place 96
+structured media|container OGG|t1.codec FLAC|t1.samples 44100|tags full|op1.kind edit
+structured media|t1.codec OPUS|t1.rate 48000|t1.samples 1|op1.kind play|op2.kind remux
+structured media|container MOV|t1.codec MP3|op1.kind play
+structured media|container MPEG_TS|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t2.codec AAC|t2.coder ffmpeg
+structured media|container ADTS|t1.samples 65536|op1.kind program|op1.place 40|op1.amount 1
+structured media|container OGG|t1.codec OPUS|t1.rate 48000|t1.samples 311|op1.kind play
+structured media|container FRAGMENTED_MP4|writer ffmpeg|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|op1.kind play
+structured media|container CAF|tags full|open stream|t1.codec MP3|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 7|op5.kind play
+structured media|container FRAGMENTED_MP4|t1.codec FLAC|t1.rate 48000|t1.samples 960|op1.kind remux|op1.with 7|op2.kind ways|op2.with 2|op3.kind strip
+structured media|container MOV|tags full|open stream|t1.codec AV1|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 2|op5.kind play
+structured media|t1.codec AC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op3.kind play
+structured media|container MP4|t1.codec H264|t1.pictures 50|t1.base 1000000|t1.start 500000|t2.codec FLAC|t2.samples 65536|op1.kind transcode|op2.kind play
+structured media|container MP4|t1.codec PCM_S16LE|op1.kind play
+structured media|container M4A|t1.codec ALAC|op1.kind play
+structured media|container MATROSKA|t1.codec VP9|open stream|op1.kind ways|op1.with 2
+structured media|container MP4|writer ffmpeg|t1.codec FLAC|t1.coder ffmpeg|t1.rate 32000|t1.samples 2048|op1.kind mp4|op2.kind ways|op2.with 1|op3.kind mp4
+structured media|container MPEG_TS|writer ffmpeg|t1.codec AC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|writer ffmpeg|t1.codec AAC|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op2.with 5|op3.kind play
+structured media|container MOV|t1.codec H264|t1.group 12|t1.base 1000000|t1.gap 600000000|t1.place 5
+structured media|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op2.with 5|op3.kind play
+structured media|t1.codec H264|t1.pictures 50|t2.codec FLAC|t2.samples 132300|op1.kind seek
+structured media|container WAV|writer ffmpeg|open stream|damage.kind cut|damage.place 111|t1.coder ffmpeg|t1.samples 311|op1.kind ways|op1.with 1|op2.kind package|op2.amount 5|op2.with 14|op3.kind program|op3.place 157|op3.amount 9|op5.kind package|op5.amount 12|op5.with 1
+structured media|t1.codec OPUS|t1.rate 48000|t1.samples 311|op1.kind remux|op1.with 13
+structured media|container MOV|writer ffmpeg|layout fragmented|t1.codec H264|t1.coder ffmpeg|t1.pictures 50|t2.codec EAC3|t2.coder ffmpeg|t2.samples 65536|op1.kind play|op2.kind seek|op3.kind remux|op3.with 1|op4.kind play|op5.kind strip
+structured media|container MOV|t1.codec H264|t1.pictures 50|t2.codec HEVC|t2.pictures 50
+structured damage|stream hevc/SLPPLP_A_VIDYO_2|change lost
+structured media|container MP4|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|op1.kind play
+structured media|writer ffmpeg|t1.codec PCM_S16LE|t1.coder ffmpeg|t1.samples 65536|op1.kind play|op2.kind remux|op3.kind play
+structured media|container MOV|repeat 5|t1.codec AAC|t1.rate 44100|t1.samples 132300|op1.kind play
+structured media|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op2.with 3|op3.kind play
+structured media|container MP4|t1.codec EAC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op3.kind play
+structured media|t1.codec OPUS|t1.rate 48000|t1.samples 312|op1.kind play|op2.kind remux|op2.with 1
+structured media|container FRAGMENTED_MP4|t1.codec H264|t1.pictures 50|op1.kind package
+structured media|container M4A|t1.codec AC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind remux|op3.kind play
+structured media|container MOV|writer smalt|t1.codec VP9|t1.pictures 25|t2.codec PCM_S16BE|t2.rate 48000|t2.samples 44100|op1.kind play
+structured media|container MP4|writer ffmpeg|t1.codec EAC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|t2.codec MP3|t2.coder ffmpeg|t2.rate 48000|t2.samples 312|op1.kind seek|op2.kind seek
+structured media|container WEBM|t1.codec VP9|t1.pictures 25|t2.codec OPUS|t2.rate 48000|t2.samples 44100|tags full|op1.kind edit|op2.kind remux|op2.with 0
+structured media|container WAV|writer ffmpeg|t1.codec AAC|t1.coder ffmpeg|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container MATROSKA|writer mkvmerge|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|op1.kind remux|op1.with 6|op2.kind play
+structured media|container MATROSKA|t1.codec FLAC|t1.samples 65536|t2.codec FLAC|t2.rate 48000|t2.samples 44100|op1.kind transcode|op1.amount 2|op1.with 14
+structured media|container MP4|t1.codec ALAC|t1.samples 44100|op1.kind remux|op1.with 1
+structured media|container AMR|t1.codec AMR_WB|t1.rate 16000|t1.channels 1|t1.samples 44100|op1.kind play|op2.kind remux|op2.with 6|op3.kind play
+structured media|damage.kind cut|damage.place 161|t1.codec MP3|t1.coder ffmpeg
+structured media|container MPEG_TS|t1.codec H264|t1.pictures 25|t2.codec MP3|t2.samples 44100|op1.kind play
+structured media|t1.codec H264|t1.pictures 50|op1.kind package|op1.with 1
+structured media|container MATROSKA|writer ffmpeg|t1.codec AAC|t1.coder ffmpeg|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|writer ffmpeg|t1.coder ffmpeg|t1.samples 44100|op1.kind transcode|op1.amount 2
+structured media|container MATROSKA|t1.codec ALAC|t1.samples 65536|repeat 2|op1.kind remux|op1.with 1
+structured media|container MPEG_TS|tags full|open stream|t1.codec AC3|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 0|op5.kind play
+structured damage|stream hevc/TILES_B_Cisco_1|change short
+structured media|container WAV|t1.codec PCM_S16LE|t1.samples 44100|op1.kind edit
+structured media|container MP4|writer ffmpeg|t1.codec EAC3|t1.coder ffmpeg|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind transcode|op3.amount 2|op3.with 14
+structured media|container MATROSKA|t1.codec FLAC|t1.rate 22050|t1.samples 65536|op1.kind transcode|op1.place 80|op1.amount 7|op1.with 11
+structured media|repeat 200|t1.codec AMR_NB|t1.rate 8000|t1.channels 1|t1.samples 44100|op1.kind cost
+structured media|container OGG_FLAC|tags full|t1.codec FLAC|t1.samples 44100|op1.kind edit|op2.kind remux
+structured media|container MPEG_TS|writer ffmpeg|t1.codec AC3|t1.coder ffmpeg|t1.rate 48000|op1.kind play
+structured media|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.samples 44100|op1.kind remux|op1.with 4|op2.kind play
+structured media|container MATROSKA|t1.codec AAC|op1.kind play
+structured media|container MP3|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.rate 16000|t1.channels 1|t1.samples 960|op1.kind read|op2.kind ways|op3.kind mp4
+structured media|container MP4|writer ffmpeg|t1.coder ffmpeg|t1.samples 44100|op1.kind play|op2.kind read|op3.kind ways
+structured media|container MP4|t1.codec H264|t1.coder ffmpeg|t1.group 12b|t1.base 1000000|t1.gap 2147483648|t1.place 3|op1.kind play
+structured media|container MP4|tags full|open stream|t1.codec AAC|t1.rate 44100|t1.samples 132300|t2.codec OPUS|t2.rate 48000|t2.samples 132300|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 1|op4.amount 1|op5.kind transcode|op5.amount 2|op5.with 14
+structured media|container MP4|t1.codec AAC|t1.samples 44100|t2.codec MP3|t2.samples 44100|op1.kind play
+structured media|container MOV|tags full|open stream|t1.codec PCM_S16BE|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 2|op5.kind play
+structured media|container MATROSKA|t1.codec FLAC|t1.rate 44100|t1.samples 132300|t2.codec AAC|t2.rate 44100|t2.samples 132300|op1.kind transcode|op1.amount 2|op1.with 14
+structured media|container FRAGMENTED_MP4|tags full|open stream|t1.codec AMR_NB|t1.rate 8000|t1.channels 1|t1.samples 65536|t2.codec AV1|t2.pictures 50|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 3|op5.kind seek
+structured media|container AMR|tags title|t1.codec AMR_WB|t1.rate 16000|t1.channels 1|t1.samples 65536|op1.kind read|op2.kind package|op2.amount 10|op2.with 6|op3.kind program|op3.place 122|op3.with 2
+structured media|container FLAC|t1.codec FLAC|t1.rate 48000|t1.samples 44100|op1.kind transcode|op1.amount 1
+structured media|container MOV|t1.codec H264|t1.pictures 50|op1.kind package
+structured media|container MPEG_TS|tags full|open stream|t1.codec OPUS|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 0|op5.kind play
+structured media|writer ffmpeg|t1.codec VORBIS|t1.coder ffmpeg|op1.kind remux|op1.with 2|op2.kind play
+structured media|container MATROSKA|tags full|open stream|t1.codec VP9|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 4|op5.kind play
+structured media|container OGG|writer ffmpeg|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 312|op1.kind remux|op1.with 4|op2.kind play|op3.kind play|op4.kind package|op4.amount 9|op4.with 14|op5.kind cost
+structured media|container MOV|t1.codec PCM_S16BE|t1.rate 48000|t1.samples 132300|op1.kind remux|op1.with 6|op2.kind play
+structured media|container WEBM|writer ffmpeg|t1.codec AV1|t1.coder ffmpeg|t1.pictures 25|t2.codec OPUS|t2.coder ffmpeg|t2.rate 48000|t2.samples 44100|op1.kind play
+structured media|container MATROSKA|t1.codec AAC|t1.samples 44100|op1.kind play
+structured damage|stream vp8/alternate-references|change short|place 88
+structured media|container WEBM|writer ffmpeg|layout live|t1.codec VP8|t1.coder ffmpeg|t1.pictures 5|t2.codec VORBIS|t2.coder ffmpeg|t2.rate 48000|t2.samples 132300|op1.kind read|op2.kind remux|op2.with 7|op3.kind seek
+structured media|container MOV|writer ffmpeg|layout index-first|t1.codec MP3|t1.coder ffmpeg|t1.samples 44100|op1.kind play
+structured media|container OGG|t1.codec VORBIS|t1.rate 32000|t1.samples 44100|op1.kind remux|op1.with 0|op2.kind play
+structured media|repeat 5|t1.codec ALAC|op1.kind play|op2.kind remux|op2.with 5
+structured media|t1.codec VP9|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind remux|op3.with 4
+structured damage|stream h264/AVCv1-MR1_BT_A|change lost|place 8
+structured damage|stream hevc/temporal-layers|change late|place 20
+structured media|container MP4|t1.codec AC3|t1.rate 48000|t1.channels 6|t1.samples 65536|op1.kind transcode|op1.place 80|op1.amount 4|op1.with 5
+structured media|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 9600|op1.kind play|op2.kind remux|op2.with 6|op3.kind play
+structured media|container AIFF|t1.codec PCM_S16BE|t1.samples 65536|op1.kind package
+structured media|writer mkvmerge|t1.codec VORBIS|t1.coder ffmpeg|op1.kind remux|op1.with 4
+structured media|container CAF|tags full|open stream|t1.codec ALAC|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 0|op5.kind play
+structured damage|stream av1/10-bit|change lost|place 182
+structured media|container OGG|t1.codec OPUS|t1.rate 48000|t1.samples 65536|op1.kind transcode|op1.with 10|op1.place 60|op1.amount 1
+structured media|container WEBM|t1.codec AV1|t1.pictures 50|op1.kind remux|op2.kind play
+structured media|container MPEG_TS|writer ffmpeg|t1.codec AAC|t1.coder ffmpeg|t2.codec MP3|t2.coder ffmpeg
+structured media|container OGG|tags full|t1.codec VORBIS|t1.samples 44100|op1.kind edit
+structured media|repeat 5|t1.codec ALAC|op1.kind play|op2.kind remux|op2.with 1
+structured media|container WAV|t1.codec PCM_S16LE|t1.rate 44100|t1.channels 1|t1.samples 65536|op1.kind transcode|op1.place 80|op1.amount 3|op1.with 5
+structured media|t1.codec OPUS|t1.rate 48000|t1.samples 44100|op1.kind remux|op1.with 5|op2.kind play
+structured media|writer ffmpeg|t1.codec H264|t1.coder ffmpeg|t2.codec AAC|t2.coder ffmpeg|t2.samples 44100|op1.kind remux|op2.kind play
+structured media|container M4A|t1.codec ALAC|t1.samples 65536|op1.kind mp4
+structured media|container WEBM|tags full|t1.codec VORBIS|t1.rate 44100|t1.samples 132300|t2.codec VP8|t2.pictures 50|op1.kind play|op2.kind transcode|op2.amount 2|op2.with 14
+structured media|container FLAC|writer ffmpeg|t1.codec FLAC|t1.coder ffmpeg|t1.samples 65536|op1.kind play
+structured media|container CAF|tags full|open stream|t1.codec PCM_S16LE|t1.rate 44100|t1.samples 132300|op1.kind edit|op2.kind strip|op3.kind ways|op3.with 1|op4.kind ways|op4.with 0|op5.kind play
+structured media|t1.codec OPUS|t1.rate 48000|t1.base 1000000
+structured media|container OGG_FLAC|tags title|t1.codec FLAC|t1.rate 11025|t1.channels 1|t1.samples 311|op1.kind play|op2.kind remux|op2.with 3|op3.kind play|op4.kind edit
+structured media|container CAF|tags full|open stream|t1.codec AC3|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 6|op5.kind play
+structured media|container M4A|tags full|open stream|t1.codec AMR_NB|t1.rate 8000|t1.channels 1|t1.samples 65536|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 3|op5.kind play
+structured media|container OGG|tags full|open stream|t1.codec FLAC|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 6|op5.kind play
+structured media|container MATROSKA|writer ffmpeg|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 65536|op1.kind play
+structured media|container MP4|t1.codec AAC|t1.rate 48000|t1.samples 132300|op1.kind transcode|op1.amount 1
+structured media|container FRAGMENTED_MP4|tags full|open stream|t1.codec EAC3|t1.rate 48000|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 4|op5.kind play
+structured media|writer mkvmerge|t1.codec VORBIS|t1.coder ffmpeg|op1.kind remux|op1.with 1
+structured media|container MP4|t1.codec EAC3|t1.rate 48000|t1.samples 65536|op1.kind play
+structured media|writer ffmpeg|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 9600|op1.kind play|op2.kind remux|op2.with 8|op3.kind play
+structured media|container WEBM|writer mkvmerge|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 65536|op1.kind play|op2.kind remux|op3.kind transcode|op4.kind read
+structured media|container FRAGMENTED_MP4|writer ffmpeg|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.channels 1|t1.samples 44100|op1.kind read|op2.kind play|op3.kind remux|op3.with 3
+structured media|container ADTS|tags full|open stream|t1.codec AAC|t1.rate 44100|t1.samples 132300|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 8|op5.kind play
+structured media|container OGG|t1.codec VORBIS|t1.rate 44100|t1.samples 44100|op1.kind play
+structured media|container MOV|tags full|open stream|t1.codec VP9|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 2|op4.kind remux|op4.with 2|op5.kind play
+structured media|container MATROSKA|t1.codec EAC3|t1.rate 48000|op1.kind play
+structured media|t1.codec H264|t1.pictures 50|t2.codec FLAC|t2.samples 132300|op1.kind play|op2.kind transcode|op2.amount 2
+structured media|t1.codec H264|t1.pictures 50|op1.kind seek
+structured media|t1.codec OPUS|t1.rate 48000|op1.kind transcode|op1.amount 2|op1.with 2
+structured media|container WEBM|repeat 5|t1.codec VORBIS|t1.samples 132300|op1.kind play
+structured media|container MOV|tags full|open stream|t1.codec AAC|t1.rate 44100|t1.samples 132300|t2.codec OPUS|t2.rate 48000|t2.samples 132300|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind remux|op4.with 2|op4.amount 1|op5.kind transcode|op5.amount 2|op5.with 14
+structured media|container MOV|open stream|t1.codec AV1|t1.coder ffmpeg|t1.pictures 50|op1.kind play|op2.kind seek|op3.kind ways|op3.with 1
+structured media|container MATROSKA|t1.codec FLAC|t1.rate 44100|t1.samples 132300|t2.codec AAC|t2.rate 44100|t2.samples 132300|t2.base 1000000|t2.start 500000|op1.kind transcode|op1.amount 2|op1.with 14
+structured media|container MOV|tags title|order track-by-track|t1.codec ALAC|t1.rate 16000|t1.samples 336|t2.codec ALAC|t2.rate 16000|t2.samples 44100|op1.kind edit|op1.amount 11|op2.kind package|op2.amount 12|op2.with 4|op3.kind read
+structured media|writer ffmpeg|layout coded|t1.codec OPUS|t1.coder ffmpeg|t1.rate 48000|t1.samples 100|op1.kind play
+structured media|container MP4|writer ffmpeg|t1.codec EAC3|t1.coder ffmpeg|t1.samples 65536|op1.kind play
+structured media|container MOV|tags full|open stream|t1.codec H264|t1.pictures 50|t2.codec AV1|t2.pictures 50|op1.kind seek|op2.kind ways|op2.with 0|op3.kind edit|op4.kind play
+structured media|container WEBM|t1.codec OPUS|t1.rate 48000|t2.codec VORBIS|t2.samples 44100
+structured media|damage.kind cut|damage.place 234|t1.coder ffmpeg|t1.channels 1
+structured media|container M4A|t1.codec ALAC|t1.samples 65536|op1.kind package|op1.with 1
+structured media|container MATROSKA|t1.codec EAC3|t1.rate 48000|t1.samples 65536|op1.kind play
+structured media|container MP4|t1.samples 65536|op1.kind program|op1.place 90|op1.amount 1|op1.with 1
+structured media|container FRAGMENTED_MP4|writer ffmpeg|t1.codec AC3|t1.coder ffmpeg|op1.kind play|op2.kind edit|op3.kind strip
+structured media|container FRAGMENTED_MP4|repeat 5|t1.codec AAC|t1.rate 44100|t1.samples 132300|op1.kind play
+structured media|container OGG|t1.codec OPUS|t1.rate 48000|t1.samples 65536|op1.kind program|op1.place 40|op1.amount 1
+structured writer|kind write|container MP4|codec H264|gap.power 2^31|gap.place 5
+structured media|container FRAGMENTED_MP4|open stream|t1.base 1000000|t1.start 500000|t1.codec AAC|t1.rate 44100|t1.samples 132300|t2.codec H264|t2.pictures 50|op1.kind ways|op1.with 2|op2.kind ways|op2.with 1|op3.kind ways|op3.with 0
+structured media|container CAF|t1.codec ALAC|t1.samples 65536|repeat 2|op1.kind remux|op1.with 1
+structured media|writer ffmpeg|layout coded|t1.codec AAC|t1.coder ffmpeg|t1.rate 48000|t1.samples 9600|op1.kind play|op2.kind remux|op2.with 3|op3.kind play
+structured media|t1.codec VP9|t2.codec OPUS|t2.rate 48000|t2.samples 44100
+structured media|container WAV|t1.codec PCM_S16LE|t1.rate 48000|t1.samples 132300|op1.kind transcode|op1.amount 3
+structured media|container MOV|t1.codec H264|t1.group 12|t1.base 90000|t1.gap 80000|t1.place 5
+structured media|container WEBM|t1.codec OPUS|t1.rate 48000|t1.samples 65536|op1.kind program|op1.place 90|op1.amount 1|op1.with 1
+structured media|container FRAGMENTED_MP4|t1.codec ALAC|t1.rate 44100|t1.samples 44100|t2.codec EAC3|t2.rate 48000|t2.samples 44100
+structured media|container MOV|t1.codec ALAC|t1.samples 65536|t1.base 1000000|t1.start 500000|t2.codec H264|t2.pictures 25|op1.kind transcode|op1.amount 3
+structured media|writer ffmpeg|layout coded|t1.codec MP3|t1.coder ffmpeg|t1.rate 48000|t1.samples 44100|op1.kind play|op2.kind remux|op2.with 1|op3.kind play
+structured media|repeat 5|t1.codec VP9|t1.pictures 50|t2.codec OPUS|t2.rate 48000|t2.samples 132300|op1.kind play
+structured media|container MP4|t1.codec AAC|t1.rate 44100|t1.samples 65536|op1.kind transcode|op1.with 10|op1.place 100|op1.amount 2

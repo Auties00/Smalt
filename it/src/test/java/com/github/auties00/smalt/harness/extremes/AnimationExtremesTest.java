@@ -17,11 +17,14 @@ import com.github.auties00.smalt.testkit.Skip;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
+import com.github.auties00.smalt.testkit.harness.Samples16;
+import com.github.auties00.smalt.testkit.harness.PictureJudge;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.TestFactory;
 
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
@@ -183,7 +186,50 @@ public class AnimationExtremesTest {
         } else {
             run.measure("judge", "ffmpeg makes up a duration for this value");
         }
+        content(run, format.format(), accepted.size(), file);
         Files.delete(file);
+    }
+
+    /** States that the file holds the pictures it was given, each in its place, and that Smalt reads what others read. */
+    private static void content(CaseRun run, ImageFormat format, int count, Path file) throws Exception {
+        List<Samples16> theirs;
+        try {
+            theirs = PictureJudge.decode(run, file, format, count, false, false, SIZE, SIZE);
+        } catch (IOException | IllegalStateException refused) {
+            run.expect("content.decodes", false, "no outside tool decodes every picture: " + refused.getMessage());
+            return;
+        }
+        run.expect("content.count", theirs.size() == count, "the judge finds " + theirs.size() + " pictures, written " + count);
+        if (theirs.size() != count) {
+            // every one after the missing one would be named too
+            return;
+        }
+        var sources = new ArrayList<Samples16>();
+        for (var frame = 0; frame < count; frame++) {
+            sources.add(Samples16.of(ImageOps.toRgba(Streams.picture(SIZE, SIZE, frame, 7))));
+        }
+        for (var frame = 0; frame < Math.min(count, theirs.size()); frame++) {
+            var picture = theirs.get(frame);
+            var nearest = Collections.max(sources, Comparator.comparingDouble(picture::agrees));
+            run.expect("content.source", nearest == sources.get(frame), "picture " + frame + " is most like the one given as "
+                    + sources.indexOf(nearest));
+        }
+        var ours = new ArrayList<Samples16>();
+        try (var reader = Images.openAnimation(MediaSource.of(file))) {
+            for (var frame = reader.read(); frame != null; frame = reader.read()) {
+                ours.add(Samples16.of(frame.picture()));
+            }
+        }
+        run.expect("content.smalt-count", ours.size() == theirs.size(), "Smalt finds " + ours.size() + " pictures, the judge "
+                + theirs.size());
+        for (var frame = 0; frame < Math.min(ours.size(), theirs.size()); frame++) {
+            // these store the pictures as they are; for the others 45 dB leaves room for the rounding of colors (PlainPictures)
+            var exact = format == ImageFormat.GIF || format == ImageFormat.PNG;
+            var difference = ours.get(frame).differs(theirs.get(frame), 0);
+            var agrees = ours.get(frame).agrees(theirs.get(frame));
+            run.expect("content.samples", exact ? difference == null : agrees >= 45, "picture " + frame + " agrees by " + agrees
+                    + " dB: " + difference);
+        }
     }
 
     private static List<Long> smalt(Path file) throws Exception {
