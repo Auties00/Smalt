@@ -11,6 +11,6 @@ place 54
 # H10 short/times/hevc/slices/plain
 # 1 of 1: cut short 9: frames only Smalt shows [], only ffmpeg [10, 11, 12]
 # H14 short/threads/hevc/slices/plain
-# 1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures with one thread, .......X..---!!!!!!!!!!!................. 1 failures with four; 1 of the wrong pictures have other samples than with one thread
+# 1 of 1: cut short 9 .......X..---!!!!!!!!!!!................. 1 failures with one thread, .......X......!!!!!!!!!!................. 1 failures with four; 11 of the wrong pictures have other samples than with one thread
 # looked 12 12
 # made cf3202039c1c

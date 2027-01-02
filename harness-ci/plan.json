@@ -1,90 +1,540 @@
 {
  "parts": [
   {
-   "id": "4-usac-1",
-   "minutes": 285,
+   "id": "unit-linux-before",
+   "kind": "units",
+   "os": "ubuntu-24.04",
+   "side": "before"
+  },
+  {
+   "id": "unit-linux-after",
+   "kind": "units",
+   "os": "ubuntu-24.04",
+   "side": "after"
+  },
+  {
+   "id": "unit-windows-before",
+   "kind": "units",
+   "os": "windows-latest",
+   "side": "before"
+  },
+  {
+   "id": "unit-windows-after",
+   "kind": "units",
+   "os": "windows-latest",
+   "side": "after"
+  },
+  {
+   "id": "unit-macos-before",
+   "kind": "units",
+   "os": "macos-latest",
+   "side": "before"
+  },
+  {
+   "id": "unit-macos-after",
+   "kind": "units",
+   "os": "macos-latest",
+   "side": "after"
+  },
+  {
+   "id": "list",
+   "pinned": true,
+   "runs": [
+    {
+     "check": "list"
+    }
+   ]
+  },
+  {
+   "id": "hosted-6-sound-1",
+   "minutes": 270,
+   "shard": "1/4",
+   "case": "^sound:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-6-sound-2",
+   "minutes": 270,
+   "shard": "2/4",
+   "case": "^sound:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-6-sound-3",
+   "minutes": 270,
+   "shard": "3/4",
+   "case": "^sound:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-6-sound-4",
+   "minutes": 270,
+   "shard": "4/4",
+   "case": "^sound:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-7-video-1",
+   "minutes": 270,
+   "shard": "1/4",
+   "case": "^video:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-7-video-2",
+   "minutes": 270,
+   "shard": "2/4",
+   "case": "^video:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-7-video-3",
+   "minutes": 270,
+   "shard": "3/4",
+   "case": "^video:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-7-video-4",
+   "minutes": 270,
+   "shard": "4/4",
+   "case": "^video:file/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "usac-1",
+   "minutes": 320,
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^sound:usac/",
+     "shard": "1/6"
+    }
+   ]
+  },
+  {
+   "id": "usac-2",
+   "minutes": 320,
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^sound:usac/",
+     "shard": "2/6"
+    }
+   ]
+  },
+  {
+   "id": "usac-3",
+   "minutes": 320,
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^sound:usac/",
+     "shard": "3/6"
+    }
+   ]
+  },
+  {
+   "id": "usac-4",
+   "minutes": 320,
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^sound:usac/",
+     "shard": "4/6"
+    }
+   ]
+  },
+  {
+   "id": "usac-5",
+   "minutes": 320,
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^sound:usac/",
+     "shard": "5/6"
+    }
+   ]
+  },
+  {
+   "id": "usac-6",
+   "minutes": 320,
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^sound:usac/",
+     "shard": "6/6"
+    }
+   ]
+  },
+  {
+   "id": "tags-2",
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^tags:",
+     "shard": "2/2"
+    }
+   ]
+  },
+  {
+   "id": "tags-1",
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^tags:",
+     "shard": "1/2"
+    }
+   ]
+  },
+  {
+   "id": "mode-scalar",
+   "pinned": true,
+   "mode": {
+    "name": "scalar",
+    "jvm": [
+     "-Dsmalt.simd=false"
+    ],
+    "maven": [
+     "-Dsmalt.test.simd=false"
+    ],
+    "bits": 0
+   },
+   "runs": [
+    {
+     "check": "list"
+    },
+    {
+     "check": "ways"
+    },
+    {
+     "check": "siblings"
+    }
+   ]
+  },
+  {
+   "id": "mode-128",
+   "pinned": true,
+   "mode": {
+    "name": "128",
+    "bits": 128,
+    "jvm": [
+     "-XX:UseAVX=2",
+     "-XX:MaxVectorSize=16"
+    ],
+    "maven": [
+     "-Dsmalt.test.cpuArgs=-XX:UseAVX=2 -XX:MaxVectorSize=16",
+     "-Dsmalt.test.cpuArgList=-XX:UseAVX=2,-XX:MaxVectorSize=16"
+    ]
+   },
+   "runs": [
+    {
+     "check": "list"
+    },
+    {
+     "check": "ways"
+    },
+    {
+     "check": "siblings"
+    }
+   ]
+  },
+  {
+   "id": "mode-256",
+   "pinned": true,
+   "mode": {
+    "name": "256",
+    "bits": 256,
+    "jvm": [
+     "-XX:UseAVX=2"
+    ],
+    "maven": [
+     "-Dsmalt.test.cpuArgs=-XX:UseAVX=2",
+     "-Dsmalt.test.cpuArgList=-XX:UseAVX=2"
+    ]
+   },
+   "runs": [
+    {
+     "check": "list"
+    },
+    {
+     "check": "ways"
+    },
+    {
+     "check": "siblings"
+    }
+   ]
+  },
+  {
+   "id": "join-training",
+   "runs": [
+    {
+     "check": "join"
+    },
+    {
+     "check": "training"
+    }
+   ]
+  },
+  {
+   "id": "replay-siblings-extremes",
+   "runs": [
+    {
+     "check": "replay"
+    },
+    {
+     "check": "siblings"
+    },
+    {
+     "check": "extremes"
+    }
+   ]
+  },
+  {
+   "id": "reader-ways",
+   "runs": [
+    {
+     "check": "reader"
+    },
+    {
+     "check": "ways"
+    }
+   ]
+  },
+  {
+   "id": "edits",
+   "runs": [
+    {
+     "check": "edits"
+    }
+   ]
+  },
+  {
+   "id": "hosted-1-image-1",
+   "minutes": 270,
+   "shard": "1/4",
+   "case": "^image:",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-1-image-2",
+   "minutes": 270,
+   "shard": "2/4",
+   "case": "^image:",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-1-image-3",
+   "minutes": 270,
+   "shard": "3/4",
+   "case": "^image:",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-1-image-4",
+   "minutes": 270,
+   "shard": "4/4",
+   "case": "^image:",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-2-h264-hevc-1",
+   "minutes": 270,
+   "shard": "1/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-2-h264-hevc-2",
+   "minutes": 270,
+   "shard": "2/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-2-h264-hevc-3",
+   "minutes": 270,
+   "shard": "3/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-2-h264-hevc-4",
+   "minutes": 270,
+   "shard": "4/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-2-h264-hevc-5",
+   "minutes": 270,
+   "shard": "5/5",
+   "case": "^video:(h264|hevc)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-3-text-cuts-1",
+   "minutes": 270,
+   "shard": "1/1",
+   "case": "^(subtitle|inventory|cut|late-length|refused|pause|trailer):",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-5-aac-mp3-1",
+   "minutes": 270,
+   "shard": "1/3",
+   "case": "^sound:(aac|minimp3)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-5-aac-mp3-2",
+   "minutes": 270,
+   "shard": "2/3",
+   "case": "^sound:(aac|minimp3)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-5-aac-mp3-3",
+   "minutes": 270,
+   "shard": "3/3",
+   "case": "^sound:(aac|minimp3)/",
+   "unrecorded": true,
+   "kind": "hosted"
+  },
+  {
+   "id": "hosted-8-streams-1",
+   "minutes": 270,
    "shard": "1/6",
-   "case": "^sound:usac/"
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true,
+   "kind": "hosted"
   },
   {
-   "id": "4-usac-2",
-   "minutes": 285,
+   "id": "hosted-8-streams-2",
+   "minutes": 270,
    "shard": "2/6",
-   "case": "^sound:usac/"
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true,
+   "kind": "hosted"
   },
   {
-   "id": "4-usac-3",
-   "minutes": 285,
+   "id": "hosted-8-streams-3",
+   "minutes": 270,
    "shard": "3/6",
-   "case": "^sound:usac/"
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true,
+   "kind": "hosted"
   },
   {
-   "id": "4-usac-4",
-   "minutes": 285,
+   "id": "hosted-8-streams-4",
+   "minutes": 270,
    "shard": "4/6",
-   "case": "^sound:usac/"
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true,
+   "kind": "hosted"
   },
   {
-   "id": "4-usac-5",
-   "minutes": 285,
+   "id": "hosted-8-streams-5",
+   "minutes": 270,
    "shard": "5/6",
-   "case": "^sound:usac/"
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true,
+   "kind": "hosted"
   },
   {
-   "id": "4-usac-6",
-   "minutes": 285,
+   "id": "hosted-8-streams-6",
+   "minutes": 270,
    "shard": "6/6",
-   "case": "^sound:usac/"
+   "case": "^video:(vp|av1|dav1d|chromium|smalt|harmful|argon)",
+   "unrecorded": true,
+   "kind": "hosted"
   },
   {
-   "id": "b4-usac-1",
-   "minutes": 285,
-   "shard": "1/6",
-   "case": "^sound:usac/",
-   "unrecorded": true
+   "id": "privacy",
+   "runs": [
+    {
+     "check": "privacy"
+    }
+   ]
   },
   {
-   "id": "b4-usac-2",
-   "minutes": 285,
-   "shard": "2/6",
-   "case": "^sound:usac/",
-   "unrecorded": true
+   "id": "quality",
+   "runs": [
+    {
+     "check": "quality"
+    }
+   ]
   },
   {
-   "id": "b4-usac-3",
-   "minutes": 285,
-   "shard": "3/6",
-   "case": "^sound:usac/",
-   "unrecorded": true
+   "id": "cost",
+   "runs": [
+    {
+     "check": "cost"
+    }
+   ]
   },
   {
-   "id": "b4-usac-4",
-   "minutes": 285,
-   "shard": "4/6",
-   "case": "^sound:usac/",
-   "unrecorded": true
+   "id": "players-1",
+   "runs": [
+    {
+     "check": "players",
+     "shard": "1/2"
+    }
+   ]
   },
   {
-   "id": "b4-usac-5",
-   "minutes": 285,
-   "shard": "5/6",
-   "case": "^sound:usac/",
-   "unrecorded": true
+   "id": "players-2",
+   "runs": [
+    {
+     "check": "players",
+     "shard": "2/2"
+    }
+   ]
   },
   {
-   "id": "b4-usac-6",
-   "minutes": 285,
-   "shard": "6/6",
-   "case": "^sound:usac/",
-   "unrecorded": true
+   "id": "live-linux",
+   "kind": "lives",
+   "os": "ubuntu-24.04"
+  },
+  {
+   "id": "live-windows",
+   "kind": "lives",
+   "os": "windows-latest"
+  },
+  {
+   "id": "live-macos",
+   "kind": "lives",
+   "os": "macos-latest"
   },
   {
    "id": "control",
-   "minutes": 285,
-   "shard": "1/24",
-   "case": "^(image:|subtitle:|cut:|sound:(file|aac|minimp3)/|video:(file|h264|hevc)/)",
-   "unrecorded": true
+   "runs": [
+    {
+     "check": "hosted",
+     "case": "^(image:|subtitle:|cut:|sound:(file|aac|minimp3)/|video:(file|h264|hevc)/)",
+     "shard": "1/24"
+    }
+   ]
   }
- ],
- "lists": []
+ ]
 }
