@@ -1,13 +1,13 @@
-# Judges a fix: every check of the harness (tools/harness), the structured list (tools/fuzz) and all unit tests, with the fix (HEAD) and
-# without it (HEAD^), both on the same machine. A failure of a check is a result here and not an error of the part; judge.py makes the table.
-name: Compare two states of the harness
+# The check "hosted" of the harness (tools/harness) over every hosted file, in parts that run side by side.
+# A failure of the check is a result here and not an error of the part.
+name: Unchanged Smalt, USAC once more
 
 on:
   push:
     branches: [harness-trial]
 
 concurrency:
-  group: harness-round
+  group: usac-round
   cancel-in-progress: false
 
 permissions:
@@ -24,15 +24,13 @@ jobs:
     timeout-minutes: 10
     outputs:
       parts: ${{ steps.plan.outputs.parts }}
-      lives: ${{ steps.plan.outputs.lives }}
-      units: ${{ steps.plan.outputs.units }}
-      hosted: ${{ steps.plan.outputs.hosted }}
+      lists: ${{ steps.plan.outputs.lists }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - id: plan
-        run: python3 harness-ci/part.py plan >> "$GITHUB_OUTPUT"
+        run: python3 harness-ci/part.py plan >> "$GITHUB_OUTPUT"; python3 -c 'import json; print("lists=" + json.dumps(json.load(open("harness-ci/plan.json"))["lists"]))' >> "$GITHUB_OUTPUT"
 
   tools:
     if: github.ref == 'refs/heads/harness-trial'
@@ -75,10 +73,28 @@ jobs:
           compression-level: 0
           overwrite: true
 
-  part:
+  # libxaac's decoder, which judges the USAC sequences that have no waveform
+  xaac:
+    if: github.ref == 'refs/heads/harness-trial'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/xaac-tools
+          key: xaac-tools-${{ hashFiles('tools/testdata/libxaac.py', 'harness-ci/build-xaac.sh') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: bash harness-ci/build-xaac.sh
+
+  # the structured list and the join check
+  lists:
     name: ${{ matrix.part.id }}
     needs: [plan, tools, pinned]
-    if: needs.plan.outputs.parts != '[]'
+    if: needs.plan.outputs.lists != '[]'
     runs-on: ${{ matrix.part.os || 'ubuntu-24.04' }}
     timeout-minutes: 350
     strategy:
@@ -86,7 +102,7 @@ jobs:
       # the rest of the jobs of the account is for others
       max-parallel: 14
       matrix:
-        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+        part: ${{ fromJSON(needs.plan.outputs.lists) }}
     env:
       PART: ${{ toJSON(matrix.part) }}
     defaults:
@@ -96,8 +112,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          # the unchanged Smalt is the commit before
-          fetch-depth: 2
 
       - uses: actions/setup-java@v4
         with:
@@ -131,6 +145,82 @@ jobs:
         with:
           path: ~/harness-tools
           key: harness-tools-${{ hashFiles('harness-ci/build-tools.sh') }}
+          fail-on-cache-miss: true
+
+      - name: Install the tools that only the harness needs
+        run: bash harness-ci/list-tools.sh
+
+      - name: Run the part
+        run: python harness-ci/list-part.py run
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.part.id }}
+          path: harness-out/
+          retention-days: 14
+          overwrite: true
+
+  part:
+    name: ${{ matrix.part.id }}
+    needs: [plan, tools, pinned, xaac]
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ${{ matrix.part.os || 'ubuntu-24.04' }}
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      # the rest of the jobs of the account is for others
+      max-parallel: 14
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      PART: ${{ toJSON(matrix.part) }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: ${{ env.JAVA_VERSION }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      - uses: ./.github/actions/maven-cache
+
+      # before the action: it installs only what is not there
+      - uses: actions/download-artifact@v4
+        if: runner.os == 'Linux'
+        with:
+          name: pinned-tools
+          path: ${{ runner.temp }}/pinned
+      - if: runner.os == 'Linux'
+        run: mkdir -p ~/.smalt; tar xzf "$RUNNER_TEMP/pinned/pinned.tgz" -C ~/.smalt; rm -r "$RUNNER_TEMP/pinned"
+
+      - uses: ./.github/actions/oracles
+        with:
+          # the entries of the repository's cache stay as they are
+          save: 'false'
+
+      - uses: ./.github/actions/testdata
+
+      - uses: actions/cache/restore@v4
+        if: runner.os == 'Linux'
+        with:
+          path: ~/harness-tools
+          key: harness-tools-${{ hashFiles('harness-ci/build-tools.sh') }}
+          fail-on-cache-miss: true
+
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/xaac-tools
+          key: xaac-tools-${{ hashFiles('tools/testdata/libxaac.py', 'harness-ci/build-xaac.sh') }}
           fail-on-cache-miss: true
 
       - name: Install the tools that only the harness needs

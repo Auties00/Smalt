@@ -59,6 +59,11 @@ public final class CaseRun {
         }
     }
 
+    /** {@return the name of the case} */
+    public String id() {
+        return id;
+    }
+
     /**
      * States a rule.
      *

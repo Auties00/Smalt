@@ -175,7 +175,10 @@ public final class Oracle {
         HEIF_ENC("heif-enc"),
 
         /** libheif's HEIF structure dump CLI. */
-        HEIF_INFO("heif-info");
+        HEIF_INFO("heif-info"),
+
+        /** libxaac's decoder, built by {@code tools/testdata/libxaac.py}. */
+        XAACDEC("xaacdec");
 
         /** The executable name without extension. */
         private final String executable;

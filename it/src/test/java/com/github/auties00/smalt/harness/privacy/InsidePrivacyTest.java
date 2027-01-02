@@ -1,13 +1,13 @@
 package com.github.auties00.smalt.harness.privacy;
 
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.image.metadata.ImageMetadata;
 import com.github.auties00.smalt.image.metadata.ImageMetadataEditor;
 import com.github.auties00.smalt.testkit.harness.Case;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.ExifTool;
-import com.github.auties00.smalt.testkit.harness.HasLocation;
 import com.github.auties00.smalt.testkit.harness.Parts;
 import com.github.auties00.smalt.testkit.harness.Pixels;
 import com.github.auties00.smalt.testkit.harness.Planted;
@@ -112,19 +112,18 @@ class InsidePrivacyTest {
         var original = Files.readAllBytes(Corpus.file(image.recipe()));
         var noPlaces = PrivacyJudge.noPlaces();
         var outcome = new PrivacyJudge.Outcome();
-        run.measure("has-location.asks", HasLocation.pictureWay());
         try (var files = new PrivacyJudge.Folder("inside")) {
             files.add("original", CameraPrivacyTest.extension(image.format()), original);
             var claims = new java.util.HashMap<String, Boolean>();
             try {
                 var edited = all ? ImageMetadataEditor.stripAll(original) : ImageMetadataEditor.stripLocation(original);
                 files.add("edited", CameraPrivacyTest.extension(image.format()), edited);
-                claims.put("edited", HasLocation.inPicture(edited));
+                claims.put("edited", ImageMetadata.read(edited).hasLocation());
                 var rebuilt = edited;
                 if (image.format().equals("jxl-from-jpeg")) {
                     rebuilt = CameraPrivacyTest.rebuilt(edited, files.directory());
                     files.add("rebuilt", ".jpg", rebuilt);
-                    claims.put("rebuilt", HasLocation.inPicture(rebuilt));
+                    claims.put("rebuilt", ImageMetadata.read(rebuilt).hasLocation());
                 }
                 if (all) {
                     outcome.parts("edited", edited);
@@ -193,7 +192,7 @@ class InsidePrivacyTest {
                         .forEach(name -> outcome.breaks("neighbour:" + key, name));
             }
             if (!all && places.stream().anyMatch(tag -> !PrivacyJudge.isSetting(tag) && !noPlaces.contains(tag.key()))
-                    && !HasLocation.inPicture(original)) {
+                    && !ImageMetadata.read(original).hasLocation()) {
                 outcome.breaks("has-location.before", "original");
             }
             claims.forEach((name, claim) -> {
