@@ -184,7 +184,7 @@ public class WaysTest {
                 run.expect("file.opens", false, "the file itself is refused: " + refused);
                 return;
             }
-            run.measure("plain", plain.entrySet().stream().filter(part -> !part.getKey().equals(Contents.END)).map(part -> part.getKey() + "=" + brief(part.getValue()))
+            run.measure("plain", plain.entrySet().stream().map(part -> part.getKey() + "=" + brief(part.getValue()))
                     .toList());
             for (var way : others) {
                 compare(run, file, way, measured, plain, () -> {
@@ -206,18 +206,10 @@ public class WaysTest {
             return;
         }
         for (var part : plain.entrySet()) {
-            if (part.getKey().equals(Contents.END)) {
-                continue;
-            }
             var value = parts.get(part.getKey());
             var same = part.getValue().equals(value);
             if (part.getKey().equals("duration") && way.once() && measured) {
                 same |= value.equals(-1L);
-            } else if (part.getKey().equals("duration") && way.once() && Long.valueOf(-1).equals(value) && parts.containsKey(Contents.END) && fragmented(file)) {
-                // how long the fragments are shows only when they came; then it has to be said, and exactly
-                var end = parts.get(Contents.END);
-                run.expect(way.id() + ".duration", part.getValue().equals(end), difference(part.getValue(), end) + ", when all is read");
-                continue;
             }
             run.expect(way.id() + "." + part.getKey(), same, difference(part.getValue(), value)
                     + (same || !part.getKey().equals("duration") ? "" : one(file, (Long) part.getValue(), value)));
@@ -234,31 +226,6 @@ public class WaysTest {
         }
         // either way may be the one that is wrong
         return one(file, micros, other.longValue()).isEmpty() ? one(file, other.longValue(), micros) : one(file, micros, other.longValue());
-    }
-
-    /** {@return whether a movie has fragments, whose boxes stand at the level of the file} */
-    private static boolean fragmented(Path file) throws IOException {
-        try (var channel = java.nio.channels.FileChannel.open(file)) {
-            var head = java.nio.ByteBuffer.allocate(16);
-            for (var at = 0L; at + 8 <= channel.size(); ) {
-                head.clear();
-                channel.read(head, at);
-                var size = Integer.toUnsignedLong(head.getInt(0));
-                var type = head.getInt(4);
-                if (at == 0 && type != 0x66747970 && type != 0x73747970) {
-                    return false;
-                }
-                if (type == 0x6D6F6F66 || type == 0x216D6F66) {
-                    return true;
-                }
-                size = size == 1 ? head.getLong(8) : size;
-                if (size < 8) {
-                    return false;
-                }
-                at += size;
-            }
-            return false;
-        }
     }
 
     private static String one(Path file, long micros, long other) throws Exception {

@@ -261,7 +261,7 @@ public final class Starts {
      */
     public static double[] sound(CaseRun run, Path file) throws Exception {
         var sound = heard(run, file);
-        if (sound == null || !file.toString().matches("(?i).*\\.(ts|m2ts|mts)")) {
+        if (sound == null || !file.toString().endsWith(".ts")) {
             return sound == null ? null : new double[]{sound[0], sound[1]};
         }
         var answer = run.judgeJson(Oracle.Tool.FFPROBE, "-v", "error", "-of", "json", "-read_intervals", "%+#64", "-show_entries",

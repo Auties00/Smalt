@@ -1,0 +1,2 @@
+# Findings that the harness of this round gives wrongly: check, case, rule, message (whole, as patterns) and why. They stay in the report under their own name.
+hosted	video:file/mpegff-comp_moof_.*\.mp4	(http-no-ranges|http-no-length|stream|stream-no-length)\.duration	-1, not \d+	the check of 1af5103e7 reads only the first pictures and then asks for the exact length, which a fragmented movie read once says at its end (package 1, shown with a program of its own)

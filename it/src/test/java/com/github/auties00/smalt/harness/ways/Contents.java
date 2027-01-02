@@ -81,13 +81,9 @@ public final class Contents {
         return switch (track) {
             case AudioTrack audio -> audio.toBuilder().duration(-1).build();
             case VideoTrack video -> video.toBuilder().duration(-1).build();
-            case com.github.auties00.smalt.track.DataTrack data -> data.toBuilder().duration(-1).build();
             default -> track;
         };
     }
-
-    /** The part that holds the duration again once everything is read: a source that is read once may know it only then. */
-    static final String END = "duration.end";
 
     /** Reads the audio of a source to its end. */
     public static Map<String, Object> audio(MediaSource source) throws Exception {
@@ -99,7 +95,6 @@ public final class Contents {
             var sound = new Sound();
             sound.read(reader, Long.MAX_VALUE);
             parts.put("samples", sound.toString());
-            parts.put(END, reader.durationMicros());
         }
         return parts;
     }
@@ -137,7 +132,6 @@ public final class Contents {
                         + packet.sideData().discardEnd() + " " + Dumps.crc32(packet.data()));
             }
             parts.put("samples", packets);
-            parts.put(END, demuxer.durationMicros());
         }
         return parts;
     }

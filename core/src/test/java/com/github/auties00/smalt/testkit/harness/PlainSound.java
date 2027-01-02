@@ -198,7 +198,7 @@ public final class PlainSound {
             // of a sound of two packets ffmpeg does not guess what it is
             arguments.addAll(List.of("-f", "aac"));
         }
-        arguments.addAll(List.of("-i", (bare == null ? file : bare).toString(), "-map", "0:a:0", "-map_metadata", "-1", "-c:a", "pcm_f32le", "-f", "wav", "-"));
+        arguments.addAll(List.of("-i", (bare == null ? file : bare).toString(), "-map", "0:a:0", "-c:a", "pcm_f32le", "-f", "wav", "-"));
         var wav = ByteBuffer.wrap(run.judge(Oracle.Tool.FFMPEG, arguments.toArray(String[]::new))).order(
                 ByteOrder.LITTLE_ENDIAN);
         var position = 12;
@@ -365,15 +365,6 @@ public final class PlainSound {
             window(theirs, channels);
         }
         var most = 0.0;
-        if (format.endsWith("/vorbis") && worst(samples, theirs, shift, first, ends) > ROUNDING) {
-            // the libvorbis of ffmpeg gives 16 bits and cuts off what is louder, and its own decoder gives floats, but errs on some streams: one of
-            // the two has to agree from the start to the end, so that no fault can pick its judge second by second
-            var own = own(run, arguments, start, theirs.length);
-            if (worst(samples, own, shift, first, ends) <= ROUNDING) {
-                theirs = own;
-                run.measure("plain.judge", "the decoder of ffmpeg itself, for the whole sound");
-            }
-        }
         for (var from = first; from < ends; from += rate) {
             var to = Math.min(from + rate, ends);
             var noise = noise(samples, theirs, shift, from, to);
@@ -1082,26 +1073,6 @@ public final class PlainSound {
     /** Returns the energy of the difference as a share of that of the sound, between two samples. */
     private double noise(float[] samples, float[] theirs, int shift, int from, int to) {
         return noise(samples, theirs, shift, from, to, channels);
-    }
-
-    private double worst(float[] samples, float[] theirs, int shift, int first, int ends) {
-        var most = 0.0;
-        for (var from = first; from < ends; from += rate) {
-            most = Math.max(most, noise(samples, theirs, shift, from, Math.min(from + rate, ends)));
-        }
-        return most;
-    }
-
-    /** {@return the same sound by the decoder of ffmpeg itself, silent where it has none} */
-    private static float[] own(CaseRun run, List<String> arguments, int start, int length) throws IOException {
-        var plain = new ArrayList<>(arguments);
-        var at = plain.indexOf("libvorbis");
-        plain.subList(at - 1, at + 1).clear();
-        var found = new float[length];
-        var wav = ByteBuffer.wrap(run.judge(Oracle.Tool.FFMPEG, plain.toArray(String[]::new))).order(ByteOrder.LITTLE_ENDIAN);
-        var sound = wav.position(start).slice().order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer();
-        sound.get(found, 0, Math.min(length, sound.remaining()));
-        return found;
     }
 
     private static double noise(float[] samples, float[] theirs, int shift, int from, int to, int channels) {
