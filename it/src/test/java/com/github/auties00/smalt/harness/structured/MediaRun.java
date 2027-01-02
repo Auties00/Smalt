@@ -37,6 +37,7 @@ import com.github.auties00.smalt.testkit.fuzz.FuzzMedia;
 import com.github.auties00.smalt.testkit.fuzz.FuzzRemux;
 import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Corpus;
+import com.github.auties00.smalt.testkit.harness.HasLocation;
 import com.github.auties00.smalt.testkit.harness.Openings;
 import com.github.auties00.smalt.testkit.harness.Json;
 import com.github.auties00.smalt.testkit.harness.PlainSound;
@@ -1521,9 +1522,9 @@ final class MediaRun {
             made = file;
             var after = TagEditor.read(file);
             var places = Planted.placeIn(Files.readAllBytes(file));
-            run.expect("location", !after.hasLocation() && places.isEmpty(), "the place is still in the file: " + places);
+            run.expect("location", !HasLocation.inMedia(file) && places.isEmpty(), "the place is still in the file: " + places);
             // a place that the file does not hold as text or as a number is one for the outside judge
-            run.expect("has-location", before.hasLocation() || Planted.placeIn(Files.readAllBytes(media.path())).isEmpty(),
+            run.expect("has-location", HasLocation.inMedia(media.path()) || Planted.placeIn(Files.readAllBytes(media.path())).isEmpty(),
                     "a file with a place says it has none");
             run.expect("others", others(before, "location").equals(others(after, "location")), "the tags "
                     + others(before, "location") + " became " + others(after, "location"));

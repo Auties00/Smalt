@@ -10,6 +10,7 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.ExifTool;
+import com.github.auties00.smalt.testkit.harness.HasLocation;
 import com.github.auties00.smalt.testkit.harness.Parts;
 import com.github.auties00.smalt.testkit.harness.Planted;
 import com.github.auties00.smalt.testkit.harness.RichImages;
@@ -86,6 +87,7 @@ class CameraPrivacyTest {
     private static void location(Input input, CaseRun run) throws Exception {
         var noPlaces = PrivacyJudge.noPlaces();
         var outcome = new PrivacyJudge.Outcome();
+        run.measure("has-location.asks", HasLocation.pictureWay());
         var secrets = new LinkedHashMap<String, List<byte[]>>();
         try (var before = new PrivacyJudge.Folder(input.make()); var after = new PrivacyJudge.Folder(input.make())) {
             var originals = originals(input, run, outcome);
@@ -106,7 +108,7 @@ class CameraPrivacyTest {
                 withPlace += places.isEmpty() ? 0 : 1;
                 boolean says;
                 try {
-                    says = ImageMetadata.read(file).hasLocation();
+                    says = HasLocation.inPicture(file);
                 } catch (MediaException unreadable) {
                     outcome.breaks("read", name + " (" + unreadable.getClass().getSimpleName() + ")");
                     continue;
@@ -117,7 +119,7 @@ class CameraPrivacyTest {
                 secrets.put(name, secrets(file, places));
                 try {
                     var edited = ImageMetadataEditor.stripLocation(file);
-                    claims.put(name, ImageMetadata.read(edited).hasLocation());
+                    claims.put(name, HasLocation.inPicture(edited));
                     after.add(name, extension(input.format()), edited);
                     outcome.search(name, edited, secrets.get(name));
                     outcome.unlisted(name, edited);
@@ -130,8 +132,7 @@ class CameraPrivacyTest {
                         }
                         outcome.search(name + " rebuilt", rebuilt, secrets(source, places));
                         after.add(name + " rebuilt", ".jpg", rebuilt);
-                        claims.put(name + " rebuilt", ImageMetadata.read(Files.readAllBytes(after.first(name
-                                + " rebuilt"))).hasLocation());
+                        claims.put(name + " rebuilt", HasLocation.inPicture(Files.readAllBytes(after.first(name + " rebuilt"))));
                     } else if (MakerNotes.judge(name, file, edited, named, outcome)) {
                         moved.put(name, new byte[][]{file, edited});
                     }

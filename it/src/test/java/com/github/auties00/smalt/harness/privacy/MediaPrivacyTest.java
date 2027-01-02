@@ -7,6 +7,7 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.ExifTool;
+import com.github.auties00.smalt.testkit.harness.HasLocation;
 import com.github.auties00.smalt.testkit.harness.Planted;
 import com.github.auties00.smalt.testkit.harness.RichMedia;
 import org.junit.jupiter.api.DisplayName;
@@ -96,17 +97,18 @@ public class MediaPrivacyTest {
         boolean any;
         var noPlaces = PrivacyJudge.noPlaces();
         var outcome = new PrivacyJudge.Outcome();
+        run.measure("has-location.asks", HasLocation.way());
         try (var files = new PrivacyJudge.Folder("media")) {
             files.add("original", extension, original);
             var output = new byte[1][];
             var claims = new java.util.ArrayList<Boolean>();
             var said = new Boolean[1];
             try {
-                said[0] = TagEditor.read(original).hasLocation();
+                said[0] = HasLocation.inMedia(original);
                 var edited = strip.apply(original);
                 files.add("edited", extension, edited);
                 output[0] = edited;
-                claims.add(TagEditor.read(edited).hasLocation());
+                claims.add(HasLocation.inMedia(edited));
             } catch (MediaException refusal) {
                 outcome.refused.put(name, CameraPrivacyTest.reason(refusal));
             }

@@ -1,7 +1,6 @@
 package com.github.auties00.smalt.harness.privacy;
 
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.image.metadata.ImageMetadata;
 import com.github.auties00.smalt.image.metadata.ImageMetadataEditor;
 import com.github.auties00.smalt.testkit.Oracle;
 import com.github.auties00.smalt.testkit.harness.Case;
@@ -9,6 +8,7 @@ import com.github.auties00.smalt.testkit.harness.CaseRun;
 import com.github.auties00.smalt.testkit.harness.Check;
 import com.github.auties00.smalt.testkit.harness.Corpus;
 import com.github.auties00.smalt.testkit.harness.ExifTool;
+import com.github.auties00.smalt.testkit.harness.HasLocation;
 import com.github.auties00.smalt.testkit.harness.Planted;
 import com.github.auties00.smalt.testkit.harness.RichImages;
 import org.junit.jupiter.api.DisplayName;
@@ -86,6 +86,7 @@ class PlaceTagPrivacyTest {
             }
         }
         run.measure("tags", wanted.size());
+        run.measure("has-location.asks", HasLocation.pictureWay());
         var outcome = new PrivacyJudge.Outcome();
         try (var before = new PrivacyJudge.Folder("tags"); var after = new PrivacyJudge.Folder("tags")) {
             var files = files(format, wanted, before.directory(), run);
@@ -103,17 +104,16 @@ class PlaceTagPrivacyTest {
                 }
                 absent.remove(name);
                 try {
-                    if (!ImageMetadata.read(file.getValue()).hasLocation() && places.stream()
+                    if (!HasLocation.inPicture(file.getValue()) && places.stream()
                             .anyMatch(tag -> !noPlaces.contains(tag.key()))) {
                         outcome.breaks("has-location.before", name);
                     }
                     var edited = ImageMetadataEditor.stripLocation(file.getValue());
-                    claims.put(name, ImageMetadata.read(edited).hasLocation());
+                    claims.put(name, HasLocation.inPicture(edited));
                     after.add(name, CameraPrivacyTest.extension(format), edited);
                     if (format.equals("jxl-from-jpeg")) {
                         after.add(name + " rebuilt", ".jpg", CameraPrivacyTest.rebuilt(edited, after.directory()));
-                        claims.put(name + " rebuilt", ImageMetadata.read(Files.readAllBytes(after.first(name
-                                + " rebuilt"))).hasLocation());
+                        claims.put(name + " rebuilt", HasLocation.inPicture(Files.readAllBytes(after.first(name + " rebuilt"))));
                     }
                     var city = Planted.CITY.getBytes(StandardCharsets.UTF_8);
                     outcome.unlisted(name, edited);
