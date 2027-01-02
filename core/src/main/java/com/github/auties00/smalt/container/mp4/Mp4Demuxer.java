@@ -546,9 +546,10 @@ public final class Mp4Demuxer implements Demuxer {
     private final Map<String, String> metadata;
 
     /**
-     * The presentation duration in microseconds, or {@code -1}.
+     * The duration the movie header declares in microseconds, or {@code -1} for none or in a fragmented file, whose
+     * header describes the samples of the {@code moov} only.
      */
-    private final long durationMicros;
+    private final long movieDurationMicros;
 
     /**
      * Whether the file stores the {@code moov} before its first {@code mdat}.
@@ -825,9 +826,12 @@ public final class Mp4Demuxer implements Demuxer {
                 }
                 refineMpegAudio(track);
                 var audio = track.kind() == TrackKind.AUDIO;
-                track.resolveTiming(parser.movieTimescale, audio && !gaplessUsed ? parser.gapless : null, limits);
+                track.resolveTiming(parser.movieTimescale, audio && !gaplessUsed ? parser.gapless : null,
+                        parser.fragmented ? movieSamples[parser.tracks.indexOf(track)] : 0, lazy, limits);
+                track.firstDelay = track.loneDelay();
                 gaplessUsed |= audio;
-                if (lazy && track.durationFromSamples) {
+                if (parser.fragmented && track.media.count == 0) {
+                    // an initialization segment alone tells no end
                     track.duration = -1;
                 }
                 var described = track.toTrack();
@@ -855,7 +859,8 @@ public final class Mp4Demuxer implements Demuxer {
             this.quickTimeTextTracks = Set.copyOf(quickTimeText);
             this.captionTracks = Set.copyOf(captions);
             this.metadata = Collections.unmodifiableMap(buildMetadata(scan.fileType, parser.metadata));
-            this.durationMicros = computeDuration(parser, !scan.fragments.isEmpty());
+            this.movieDurationMicros = parser.movieTimescale > 0 && parser.movieDuration > 0 && !parser.fragmented
+                    ? Mp4Track.rescale(parser.movieDuration, parser.movieTimescale, 1_000_000) : -1;
             this.active = activeTracks.toArray(new Mp4Track[0]);
             state.dataEnd = dataEnd(active);
             this.movieTimescale = parser.movieTimescale;
@@ -871,6 +876,7 @@ public final class Mp4Demuxer implements Demuxer {
                 }
             }
             var annotations = parser.movieMetadata.annotations;
+            var durationMicros = measureDuration();
             if (!parser.movieMetadata.neroChapters) {
                 readChapterTrack(annotations);
                 this.chapters = annotations.chapters(durationMicros);
@@ -1381,7 +1387,7 @@ public final class Mp4Demuxer implements Demuxer {
     private List<Chapter> completeNeroChapters(List<Chapter> nero) throws IOException, InterruptedException {
         var track = new Annotations();
         readChapterTrack(track);
-        var chapters = track.chapters(durationMicros);
+        var chapters = track.chapters(measureDuration());
         return Mp4ChapterTrack.supersedes(chapters, nero) ? chapters : Mp4ChapterTrack.withUrls(nero, chapters);
     }
 
@@ -1460,6 +1466,37 @@ public final class Mp4Demuxer implements Demuxer {
         for (var track : allTracks) {
             if (track.id == trackId) {
                 return track.media.count;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Returns the time a track starts: the earliest presentation time of its samples, its edit list applied, without
+     * reading the samples.
+     *
+     * @param trackId the identifier of the track
+     * @return the time in microseconds, not before zero, or {@code -1} for an unknown track or one without samples
+     * @throws IOException if reading the source fails
+     * @throws MediaException if a movie fragment read to find the samples is damaged, unsupported or above the limits
+     * @throws InterruptedException if the thread is interrupted
+     */
+    public long trackStartMicros(int trackId) throws IOException, MediaException, InterruptedException {
+        return calls.call(() -> findStart(trackId));
+    }
+
+    private long findStart(int trackId) throws IOException, MediaException, InterruptedException {
+        loadAllFragments();
+        for (var track : allTracks) {
+            if (track.id == trackId && track.samples.count > 0) {
+                var start = Long.MAX_VALUE;
+                for (var index = 0; index < track.samples.count; index++) {
+                    if (!track.isHidden(index)) {
+                        start = Math.min(start, track.samples.pts(index) - (index == 0 ? track.firstDelay : 0));
+                    }
+                }
+                return start == Long.MAX_VALUE ? -1 : Math.max(0, Mp4Track.rescale(start + track.shift, track.timescale,
+                        1_000_000));
             }
         }
         return -1;
@@ -1985,28 +2022,24 @@ public final class Mp4Demuxer implements Demuxer {
     }
 
     /**
-     * Computes the presentation duration.
+     * Measures the presentation: the latest end of its video and audio tracks, else the duration the movie header
+     * declares.
      *
-     * @param parser the parsed movie
-     * @param fragmented whether the file has movie fragments
-     * @return the duration in microseconds, or {@code -1} when unknown
+     * @return the time the presentation ends in microseconds, or {@code -1} when unknown or while fragments that may
+     * lengthen it are not read yet
      */
-    private long computeDuration(MovieParser parser, boolean fragmented) {
-        if (parser.movieTimescale > 0) {
-            if (!fragmented && parser.movieDuration > 0) {
-                return Mp4Track.rescale(parser.movieDuration, parser.movieTimescale, 1_000_000);
-            }
-            if (fragmented && parser.fragmentDuration > 0) {
-                return Mp4Track.rescale(parser.fragmentDuration, parser.movieTimescale, 1_000_000);
-            }
+    private long measureDuration() {
+        if (state.fragmentScan >= 0) {
+            return -1;
         }
         var longest = -1L;
-        for (var track : parser.tracks) {
-            if (track.duration >= 0 && track.kind() != TrackKind.DATA) {
-                longest = Math.max(longest, Mp4Track.rescale(track.duration, track.timescale, 1_000_000));
+        for (var track : allTracks) {
+            var duration = track.kind() == TrackKind.DATA ? -1 : track.measuredDuration();
+            if (duration >= 0) {
+                longest = Math.max(longest, Mp4Track.rescale(duration, track.timescale, 1_000_000));
             }
         }
-        return longest;
+        return longest >= 0 ? longest : movieDurationMicros;
     }
 
     @Override
@@ -2079,9 +2112,16 @@ public final class Mp4Demuxer implements Demuxer {
         return null;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>It is the latest time a video or audio track ends, its edit list applied. Over a source that reads its input
+     * once, the duration of a fragmented file is unknown until its last fragment was read: the duration its header may
+     * declare is not returned, since it can be rounded or leave the edit list out.
+     */
     @Override
     public long durationMicros() {
-        return durationMicros;
+        return measureDuration();
     }
 
     /**
@@ -2183,6 +2223,9 @@ public final class Mp4Demuxer implements Demuxer {
         for (var index = 0; index < samples.count; index++) {
             end = Math.max(end, samples.pts(index) + track.shift + Integer.toUnsignedLong(samples.durations[index]));
         }
+        if (track.editEnd != Long.MAX_VALUE && track.kind() != TrackKind.AUDIO) {
+            end = Math.min(end, track.editEnd + track.shift);
+        }
         if (end <= target) {
             return samples.count;
         }
@@ -2280,18 +2323,27 @@ public final class Mp4Demuxer implements Demuxer {
         var change = descriptionChange(trackIndex, index);
         var trim = track.trimOf(index);
         var encryption = track.keepsEncryption ? sampleEncryption(track, index) : null;
-        if (change == null && trim < 0 && !samples.isDiscarded(index) && encryption == null) {
+        var discarded = track.isHidden(index);
+        var hiddenEnd = track.hiddenEnd(index);
+        var delay = index == 0 ? track.firstDelay : 0;
+        if (change == null && trim < 0 && hiddenEnd == 0 && !discarded && encryption == null && delay == 0) {
             return new Packet(track.id, data, pts, dts, duration, samples.isKeyframe(index) ? KEY_FLAGS : Set.of(),
                     PacketSideData.NONE, samples.number(index));
         }
-        var flags = samples.isKeyframe(index) ? samples.isDiscarded(index) ? KEY_DISCARD_FLAGS : KEY_FLAGS
-                : samples.isDiscarded(index) ? DISCARD_FLAGS : Set.<PacketFlag>of();
+        var flags = samples.isKeyframe(index) ? discarded ? KEY_DISCARD_FLAGS : KEY_FLAGS
+                : discarded ? DISCARD_FLAGS : Set.<PacketFlag>of();
         var sideData = PacketSideData.builder().encryption(encryption);
         if (change != null) {
             sideData.newCodecConfig(change.config()).newTrack(change.track());
         }
         if (trim >= 0) {
             sideData.discard(track.trimAmounts[trim * 2], track.trimAmounts[trim * 2 + 1]);
+        } else if (hiddenEnd > 0) {
+            sideData.discard(0, hiddenEnd);
+            duration -= hiddenEnd;
+        }
+        if (delay > 0) {
+            sideData.timestampDelay(delay);
         }
         return new Packet(track.id, data, pts, dts, duration, flags, sideData.build(), samples.number(index));
     }
@@ -2325,8 +2377,8 @@ public final class Mp4Demuxer implements Demuxer {
                 var dts = decode - track.compositionShift;
                 var duration = Integer.toUnsignedLong(samples.durations[index]);
                 var trim = track.trimOf(index);
-                var flags = samples.isKeyframe(index) ? samples.isDiscarded(index) ? KEY_DISCARD_FLAGS : KEY_FLAGS
-                        : samples.isDiscarded(index) ? DISCARD_FLAGS : Set.<PacketFlag>of();
+                var flags = samples.isKeyframe(index) ? track.isHidden(index) ? KEY_DISCARD_FLAGS : KEY_FLAGS
+                        : track.isHidden(index) ? DISCARD_FLAGS : Set.<PacketFlag>of();
                 var sideData = trim < 0 ? PacketSideData.NONE : PacketSideData.builder()
                         .discard(track.trimAmounts[trim * 2], track.trimAmounts[trim * 2 + 1]).build();
                 if (!visitor.test(new Packet(track.id, empty, pts, dts, duration, flags, sideData,

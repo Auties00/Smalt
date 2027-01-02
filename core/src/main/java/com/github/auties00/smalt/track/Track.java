@@ -59,11 +59,31 @@ public sealed interface Track permits VideoTrack, AudioTrack, DataTrack {
     Rational timeBase();
 
     /**
-     * Returns the stream duration.
+     * Returns the time the stream ends, counted from time zero of the presentation as the timestamps of its packets
+     * are.
+     *
+     * <p>The stream starts at the presentation time of its first packet, which may be later than zero: what it plays
+     * lasts from there to this time. Where a container declares a length it is this time, or as close to it as the
+     * container stores it.
      *
      * @return the duration in {@link #timeBase()} units, or {@link #UNKNOWN_DURATION} when unknown
+     * @see #durationStated()
      */
     long duration();
+
+    /**
+     * Returns whether {@link #duration()} is only what a header says about the stream, as the {@code DURATION} tag
+     * and the segment duration of Matroska or the sample count of a FLAC {@code STREAMINFO} are. Such a length may be
+     * rounded, count from the start of the stream instead of time zero, or be out of date: it informs, and nothing is
+     * left out because of it. What the packets hold counts where the two differ.
+     *
+     * <p>Otherwise the duration is where the stream ends: the samples of the packets were counted, or something says
+     * to present no more, such as an edit list, a granule position or a number of padding samples. A decoder and a
+     * muxer leave out what lies behind it.
+     *
+     * @return {@code true} for a duration that ends nothing
+     */
+    boolean durationStated();
 
     /**
      * Returns the stream duration in microseconds, rounded to nearest.

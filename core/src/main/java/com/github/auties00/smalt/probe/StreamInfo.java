@@ -40,7 +40,8 @@ public sealed interface StreamInfo permits VideoStreamInfo, AudioStreamInfo, Dat
     Optional<String> language();
 
     /**
-     * Returns the duration of the stream.
+     * Returns the time the stream ends, counted from time zero of the presentation, which a stream may start after; see
+     * {@link com.github.auties00.smalt.track.Track#duration()}.
      *
      * @return the duration in microseconds, or empty when unknown
      */

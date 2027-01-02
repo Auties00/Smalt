@@ -106,8 +106,9 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws NullPointerException         if an argument is {@code null}
-     * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
-     *                                      for a codec or a stream the container cannot carry
+     * @throws IllegalArgumentException     if the options select a track the input lacks, ask
+     *                                      for a codec or a stream the container cannot carry, or
+     *                                      keep a range in which nothing of the input plays
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized, a stream must be copied
      *                                      but cannot be, or a needed decoder or encoder is missing
@@ -164,8 +165,9 @@ public final class Transcoder {
      * @param options the job description
      * @return what was written
      * @throws NullPointerException         if an argument is {@code null}
-     * @throws IllegalArgumentException     if the options select a track the input lacks, or ask
-     *                                      for a codec or a stream the container cannot carry
+     * @throws IllegalArgumentException     if the options select a track the input lacks, ask
+     *                                      for a codec or a stream the container cannot carry, or
+     *                                      keep a range in which nothing of the input plays
      * @throws IOException            if reading or writing a file fails
      * @throws MediaException.Malformed     if the input is corrupt
      * @throws MediaException.Unsupported   if the input is not recognized or a needed codec is

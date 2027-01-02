@@ -338,7 +338,8 @@ public final class AiffDemuxer implements Demuxer {
         LimitChecks.checkAllocation(limits, (long) packetFrames * frameSize);
         this.dataStart = soundStart;
         var available = soundEnd < 0 ? Long.MAX_VALUE : soundEnd < soundStart ? 0 : (soundEnd - soundStart) / frameSize;
-        this.totalFrames = frames == 0 ? available : Math.min(frames, available);
+        // the sound chunk holds what it holds, whatever number of frames the common chunk states
+        this.totalFrames = frames == 0 || available != Long.MAX_VALUE ? available : frames;
         var limit = totalFrames > (Long.MAX_VALUE - soundStart) / frameSize ? Long.MAX_VALUE : soundStart + totalFrames * frameSize;
         this.data = new ReadAheadCache(source, READ_BLOCK, 0, limit);
         var markers = RiffMetadataChunks.decodeMarkers(mark == null ? new byte[0] : mark);

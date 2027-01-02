@@ -156,7 +156,7 @@ public final class MediaInfo {
     }
 
     /**
-     * Returns the duration of the presentation.
+     * Returns the duration of the presentation: the time its last stream ends, counted from time zero.
      *
      * @return the duration in microseconds, or empty when unknown (always for still images)
      */
@@ -165,7 +165,8 @@ public final class MediaInfo {
     }
 
     /**
-     * Returns the overall bitrate: the file size over the duration.
+     * Returns the overall bitrate: the file size over the time from the start of its first stream to the
+     * end of the presentation.
      *
      * @return the bitrate in bits per second, or empty when the size or the duration is unknown
      */

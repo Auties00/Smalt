@@ -383,13 +383,19 @@ public final class MpegAudioDemuxer implements Demuxer {
         var samplesPerFrame = MpegAudioHeader.samplesPerFrame(header);
         long skip = 0;
         long duration = -1;
-        if (info != null && info.frames() >= 0) {
+        // frames behind the bytes the tag counts are sound as well, as where files were joined
+        var counted = info != null && info.frames() >= 0 && (info.bytes() < 0 || size < 0
+                || end - firstOffset - info.bytes() < 2L * first.length
+                || !holdsFrames(firstOffset + info.bytes(), end));
+        var stated = false;
+        if (counted) {
             var total = info.frames() * samplesPerFrame;
             if (info.hasGapless()) {
                 skip = info.delay() + DECODER_DELAY;
                 duration = Math.max(0, total - info.delay() - info.padding());
             } else {
                 duration = total;
+                stated = true;
             }
         } else if (!pending) {
             duration = 0;
@@ -399,6 +405,12 @@ public final class MpegAudioDemuxer implements Demuxer {
             duration = countSamples(walk, MpegAudioHeader.samplesPerFrame(cursor.frameHeader()),
                     MpegAudioHeader.sampleRate(cursor.frameHeader()), cursor, info == null ? first : null, budget);
             pending = state.pendingFirst;
+            if (info != null && info.hasGapless()) {
+                skip = info.delay() + DECODER_DELAY;
+                duration = Math.max(0, duration - skip);
+            }
+        } else if (info != null && info.hasGapless()) {
+            skip = info.delay() + DECODER_DELAY;
         }
         this.durationMicros = duration >= 0
                 ? Rational.timeBaseOf(trackRate).toMicros(duration)
@@ -407,6 +419,7 @@ public final class MpegAudioDemuxer implements Demuxer {
         var codec = MpegAudioHeader.layer(header) == 3 ? Codec.MP3 : Codec.MP2;
         this.track = AudioTrack.builder().id(TRACK_ID).codec(codec).timeBase(Rational.timeBaseOf(trackRate))
                 .duration(duration)
+                .durationStated(stated)
                 .sampleRate(trackRate)
                 .layout(layout)
                 .skipSamples(skip)
@@ -418,6 +431,17 @@ public final class MpegAudioDemuxer implements Demuxer {
         this.pictures = annotations.pictures();
     }
 
+
+    /**
+     * {@return whether a chain of frames follows soon behind an offset, and not only zeros or other bytes}
+     *
+     * @param from the offset
+     * @param end the end of the audio region
+     */
+    private boolean holdsFrames(long from, long end) throws IOException, InterruptedException {
+        return !ForwardOnlySource.isCheapToReach(source, end)
+                || new FrameCursor(source, from, end, new FrameCursor.Place()).next();
+    }
 
     /**
      * Counts the decoded samples of every frame from the cursor's current frame to the end,

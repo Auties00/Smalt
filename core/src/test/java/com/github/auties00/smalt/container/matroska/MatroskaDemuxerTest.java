@@ -247,7 +247,11 @@ class MatroskaDemuxerTest {
             assertEquals(new com.github.auties00.smalt.track.Rational(1, 8000), ours.tracks().getFirst().timeBase());
             assertEquals(List.of(804L, 964L), ours.order().stream().map(Packet::pts).toList());
             assertEquals(160, ours.order().get(1).duration());
-            assertEquals(2_000_000, ours.durationMicros());
+            try (var unread = new MatroskaDemuxer(MediaSource.of(data))) {
+                assertEquals(2_000_000, unread.durationMicros(), "as stated before the packets are known");
+            }
+            // the block at 120.5 ms lasts 20 ms: where the packets end counts once they were read
+            assertEquals(140_500, ours.durationMicros());
             assertEquals("scaled", ours.metadata().get("title"));
         }
 

@@ -24,6 +24,7 @@ import com.github.auties00.smalt.image.Orientation;
 import com.github.auties00.smalt.image.TransferCharacteristics;
 import com.github.auties00.smalt.internal.cenc.CencCipher;
 import com.github.auties00.smalt.internal.cenc.CencScheme;
+import com.github.auties00.smalt.internal.codec.VorbisBlocks;
 import com.github.auties00.smalt.internal.codec.Atrac9Configs;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
@@ -331,6 +332,40 @@ final class MatroskaTrackEntry {
      * {@link #toTrack(Rational, double, MediaLimits)}.
      */
     int adpcmBlockBytes;
+
+    /**
+     * The block sizes {@link #vorbisBlocks()} read, or {@code null}.
+     */
+    private VorbisBlocks vorbisBlocks;
+
+    private boolean vorbisRead;
+
+    /**
+     * Whether the blocks of a Vorbis track are stamped with the end of the sound their packet completes.
+     */
+    boolean stampsEnds;
+
+    /**
+     * Where the demuxer keeps what it needs of the track's last Vorbis packet, or -1 before the first.
+     */
+    int vorbisSlot = -1;
+
+    /**
+     * The latest end of a packet read so far in {@link #timeBase} units, or the start of one of unknown duration, or
+     * {@code -1}.
+     */
+    long readEnd = -1;
+
+    /**
+     * How long the packet of {@link #readEnd} lasts when it does not tell: the step between the two packets before its
+     * end, else 0.
+     */
+    long readSlack;
+
+    /**
+     * The start of the last packet read, or {@code -1}.
+     */
+    private long readStart = -1;
 
     /**
      * The code size of an IMA ADPCM track whose frames the demuxer splits into blocks, 4 for Microsoft ADPCM, or 0;
@@ -825,6 +860,17 @@ final class MatroskaTrackEntry {
     }
 
     /**
+     * {@return the block sizes of a Vorbis track, or {@code null} when its headers do not tell them}
+     */
+    VorbisBlocks vorbisBlocks() {
+        if (!vorbisRead) {
+            vorbisRead = true;
+            vorbisBlocks = VorbisBlocks.of(codecPrivate);
+        }
+        return vorbisBlocks;
+    }
+
+    /**
      * Undoes the content encodings of one frame.
      *
      * @param data the stored bytes
@@ -1049,7 +1095,7 @@ final class MatroskaTrackEntry {
                 frameRate = Optional.ofNullable(jxs.frameRate());
             }
             var builder = VideoTrack.builder().id(id).codec(codec).timeBase(timeBase)
-                    .duration(duration(segmentBase, segmentDuration))
+                    .duration(duration(segmentBase, segmentDuration)).durationStated(true)
                     .codecConfig(config)
                     .language(lang.orElse(null))
                     .languageTag(tag)
@@ -1173,7 +1219,7 @@ final class MatroskaTrackEntry {
                 timeBase = Rational.timeBaseOf(packetRate);
             }
             return AudioTrack.builder().id(id).codec(codec).timeBase(timeBase)
-                    .duration(duration(segmentBase, segmentDuration))
+                    .duration(duration(segmentBase, segmentDuration)).durationStated(true)
                     .codecConfig(config)
                     .language(lang.orElse(null))
                     .languageTag(tag)
@@ -1182,6 +1228,7 @@ final class MatroskaTrackEntry {
                     .bitsPerSample(codec.isPcm() || codec == Codec.WAVPACK || codec == Codec.TTA ? bits
                             : AdpcmBlocks.supports(codec) ? codeSize : 0)
                     .skipSamples(Math.max(skip, 0))
+                    .timestampPrecision(precision(segmentBase))
                     .build();
         }
         codec = switch (codecId) {
@@ -1202,7 +1249,7 @@ final class MatroskaTrackEntry {
             case DVB_SUBTITLE -> BitmapTrackConfigs.dvbFromMatroska(codecPrivate, lang.orElse(null));
             default -> codecPrivate;
         };
-        return DataTrack.builder().id(id).codec(codec).timeBase(timeBase).duration(duration(segmentBase, segmentDuration))
+        return DataTrack.builder().id(id).codec(codec).timeBase(timeBase).duration(duration(segmentBase, segmentDuration)).durationStated(true)
                 .codecConfig(config)
                 .language(lang.orElse(null))
                 .languageTag(tag)
@@ -1238,6 +1285,17 @@ final class MatroskaTrackEntry {
     }
 
     /**
+     * Returns the precision of the block timestamps of an audio track: the segment's tick, but never finer than the
+     * millisecond that common writers round times to whatever tick the segment declares.
+     *
+     * @param segmentBase the duration of a segment tick
+     * @return the precision
+     */
+    private static Rational precision(Rational segmentBase) {
+        return segmentBase.toMicros(1) > 1000 ? segmentBase : new Rational(1, 1000);
+    }
+
+    /**
      * Returns the duration of the track in {@link #timeBase} units: the {@code DURATION} tag when
      * present, otherwise the segment {@code Duration}.
      *
@@ -1255,6 +1313,20 @@ final class MatroskaTrackEntry {
         }
         return Math.round(segmentDuration * segmentBase.numerator() * timeBase.denominator()
                 / ((double) segmentBase.denominator() * timeBase.numerator()));
+    }
+
+    /**
+     * Notes when a packet read lasts, to learn where the track ends.
+     *
+     * @param start the packet's time
+     * @param duration its duration, or not positive when unknown
+     */
+    void read(long start, long duration) {
+        if (start + Math.max(0, duration) >= readEnd) {
+            readEnd = start + Math.max(0, duration);
+            readSlack = duration > 0 || readStart < 0 ? 0 : Math.max(0, start - readStart);
+        }
+        readStart = start;
     }
 
     /**

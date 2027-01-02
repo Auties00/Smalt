@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio;
 
+import com.github.auties00.smalt.internal.codec.PacketSamples;
 import com.github.auties00.smalt.audio.loudness.ReplayGain;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Containers;
@@ -7,7 +8,9 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.ExactSeeks;
 import com.github.auties00.smalt.container.internal.TrackTimings;
+import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.io.ReaderCalls;
@@ -130,6 +133,12 @@ public final class AudioReader implements AutoCloseable {
     private AudioStreamDecoder.Timing timing;
 
     /**
+     * The time of the track's first sample in microseconds, or {@code -1} until it is asked for; a fact about the file,
+     * kept across seeks and interrupts.
+     */
+    private long start = -1;
+
+    /**
      * Whether the last seek failed, leaving the demuxer and the decoder out of step until the next
      * successful seek.
      */
@@ -153,13 +162,6 @@ public final class AudioReader implements AutoCloseable {
      * places packets by them; a fact about the file, kept across seeks and interrupts.
      */
     private boolean timestampsDistrusted;
-
-    /**
-     * The gap decisions of a decode from the start of the track where the farthest check of its timestamps stopped,
-     * or {@code null} before one: a decoder restarted by a packet's timestamp takes them, as the flags they hold only
-     * change one way.
-     */
-    private PacketTimeline settled;
 
     /**
      * The packets of the track that a seek read from where the demuxer stood and no decoder has taken yet, in order:
@@ -438,8 +440,8 @@ public final class AudioReader implements AutoCloseable {
     }
 
     /**
-     * {@return the duration of the audio this reader outputs as the container declares it, in
-     * microseconds, or -1 when the container does not declare it}
+     * {@return the time the audio ends as the container declares it, in microseconds counted from time zero of the
+     * file, or -1 when the container does not declare it; the audio itself lasts from {@link #startMicros()} to it}
      * @throws IOException if reading the source fails
      * @throws MediaException if the demuxer reads the input to find the duration and it is damaged, unsupported or
      * above the limits
@@ -449,7 +451,57 @@ public final class AudioReader implements AutoCloseable {
         return calls.call(this::readDuration);
     }
 
+    /**
+     * Returns when the sound begins: the presentation time of the first sample of the track, counted from time zero of
+     * the file, which the pictures of the file count from too. {@link #read()} returns no silence for the time before.
+     * After {@link #seek(long)} to a time the next sample is the one presented at the later of that time and this one.
+     *
+     * <p>Reads the first packets of the track when nothing was read yet.
+     *
+     * @return the time in microseconds, {@code 0} when the track has no packet with a timestamp
+     * @throws IllegalStateException if the last {@link #seek(long)} failed
+     * @throws IOException if reading the source fails
+     * @throws MediaException if the content cannot be handled
+     * @throws InterruptedException if the thread is interrupted
+     */
+    public long startMicros() throws IOException, MediaException, InterruptedException {
+        return calls.call(this::findStart);
+    }
+
+    private long findStart() throws IOException, MediaException, InterruptedException {
+        if (timing != null) {
+            return timing.startTimeMicros();
+        }
+        if (seekFailed) {
+            throw new IllegalStateException("the last seek failed; seek again before reading");
+        }
+        if (start < 0) {
+            var first = new ArrayDeque<>(head);
+            if (submitting != null) {
+                first.add(submitting);
+            }
+            heldTaken = 0;
+            demuxerMoved = false;
+            var found = AudioStreamDecoder.UNKNOWN;
+            while (found == AudioStreamDecoder.UNKNOWN) {
+                var packet = first.isEmpty() ? nextAhead() : first.poll();
+                if (packet == null) {
+                    break;
+                }
+                found = AudioStreamDecoder.presentationStart(packet);
+            }
+            heldTaken = 0;
+            start = found == AudioStreamDecoder.UNKNOWN ? 0 : track.timeBase().toMicros(found);
+        }
+        return start;
+    }
+
     private long readDuration() throws IOException, MediaException, InterruptedException {
+        if (track.durationStated()) {
+            // the packets count where they go on behind the length a header states
+            return demuxer instanceof MatroskaDemuxer matroska ? matroska.trackEndMicros(track.id())
+                    : demuxer.durationMicros();
+        }
         return track.duration() >= 0 ? track.timeBase().toMicros(track.duration()) : demuxer.durationMicros();
     }
 
@@ -644,6 +696,9 @@ public final class AudioReader implements AutoCloseable {
      * Opus, AMR, G.722 and G.726 output is not sample-exact until the codec state has converged, and AAC
      * noise-substituted bands and AC-3 and E-AC-3 dithered mantissas may differ. A time before zero
      * seeks to the start; a time at or past the end makes the next {@code read()} return {@code null}.
+     * Times count from time zero of the file, as those of {@link com.github.auties00.smalt.video.VideoReader#seek(long)
+     * video} do, so in a file whose sound begins late a time before {@link #startMicros()} positions the reader at the
+     * first sample, which is presented at {@code startMicros()}.
      *
      * <p>In MPEG audio and ADTS files of up to 64 MiB and in WAV, AIFF, CAF, FLAC and AMR files, whose timestamps count
      * samples, a seek costs the same wherever the target lies. Elsewhere timestamps are not trusted until the packets
@@ -767,33 +822,14 @@ public final class AudioReader implements AutoCloseable {
         if (!byPoints || !seekByPoints(micros, timing, live, landable)) {
             // a seek that cannot place packets by their timestamps decodes from the start of the track
             moveDemuxer(timestamps ? timing.seekMicros(micros) : timing.startMicros());
-            // where a check showed the timestamps right, the restarted decoder treats gaps as the decode from the start
-            // does, which it can know only past the last packet that changed how
-            var seed = timestamps && !countsSamples(demuxer.format()) ? settled : null;
-            var first = (Packet) null;
-            if (seed != null) {
-                first = nextAhead();
-                var stamp = first == null ? Packet.NO_TIMESTAMP : stamp(first);
-                var index = stamp == Packet.NO_TIMESTAMP ? PacketTimeline.UNKNOWN
-                        : track.timeBase().rescale(stamp, Rational.timeBaseOf(timing.codecRate()));
-                if (first != null && (index == PacketTimeline.UNKNOWN || seed.changedAt() == Long.MAX_VALUE
-                        || seed.changedAt() >= index)) {
-                    moveDemuxer(timing.startMicros());
-                    first = null;
-                    seed = null;
-                }
-            }
             var replacement = AudioStreamDecoder.create(track, decoderOptions);
             try {
                 replacement.startAt(micros, timing);
-                if (seed != null) {
-                    replacement.treatGapsAs(seed);
-                }
             } catch (Throwable exception) {
                 replacement.close();
                 throw exception;
             }
-            commit(replacement, new ArrayDeque<>(), first);
+            commit(replacement, new ArrayDeque<>(), null);
         }
         seekFailed = false;
     }
@@ -858,7 +894,7 @@ public final class AudioReader implements AutoCloseable {
         var codecBase = Rational.timeBaseOf(rate);
         var trackRate = track.sampleRate() > 0 ? track.sampleRate() : rate;
         var priming = Math.round((double) track.skipSamples() * rate / trackRate);
-        var limit = Rational.MICROSECONDS.rescale(Math.max(0, micros), codecBase) + priming;
+        var limit = timing.indexAt(micros) + priming;
         if (checked != null && (checked.point() == null || checked.point().position() > limit)) {
             return true;
         }
@@ -882,7 +918,6 @@ public final class AudioReader implements AutoCloseable {
             if (walked) {
                 timestampsDistrusted = stopped[0] || replay.drifted();
                 checked = timestampsDistrusted ? null : new Checked(null, null);
-                settled = replay.timeline();
                 return !timestampsDistrusted;
             }
         }
@@ -918,7 +953,6 @@ public final class AudioReader implements AutoCloseable {
                     return false;
                 }
                 checked = new Checked(null, null);
-                settled = replay.timeline();
                 keep(replay);
                 return true;
             }
@@ -938,7 +972,6 @@ public final class AudioReader implements AutoCloseable {
                 if (reached != null) {
                     checked = new Checked(reached, replay.carried());
                 }
-                settled = replay.timeline();
                 keep(replay);
                 return true;
             }
@@ -970,7 +1003,7 @@ public final class AudioReader implements AutoCloseable {
         var codecBase = Rational.timeBaseOf(rate);
         var trackRate = track.sampleRate() > 0 ? track.sampleRate() : rate;
         var priming = Math.round((double) track.skipSamples() * rate / trackRate);
-        var target = Rational.MICROSECONDS.rescale(Math.max(0, micros), codecBase) + priming;
+        var target = timing.indexAt(micros) + priming;
         var limit = Math.max(0, target - Rational.MICROSECONDS.rescale(timing.prerollMicros(), codecBase));
         var counted = timing.points() == AudioStreamDecoder.Timing.COUNTED && points.countsTrusted();
         // a seek to the start of the track lands exactly in every demuxer, so the packet headers can be replayed
@@ -1291,7 +1324,7 @@ public final class AudioReader implements AutoCloseable {
      * @return its presentation timestamp, else its decoding timestamp, else {@link Packet#NO_TIMESTAMP}
      */
     private static long stamp(Packet packet) {
-        return packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+        return PacketTimes.start(packet);
     }
 
     /**

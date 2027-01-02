@@ -110,6 +110,16 @@ final class MuxTrack {
     long lastDuration;
 
     /**
+     * The index of the sample presented last.
+     */
+    private int latest;
+
+    /**
+     * The duration of the packet of {@link #latest} in media timescale units, or {@code 0} when unknown.
+     */
+    private long latestDuration;
+
+    /**
      * The offset of each chunk relative to the start of the media data.
      */
     long[] chunkOffsets = new long[64];
@@ -567,6 +577,10 @@ final class MuxTrack {
         dts[count] = decode;
         pts[count] = present;
         keyframes[count] = keyframe;
+        if (count == 0 || present >= pts[latest]) {
+            latest = count;
+            latestDuration = duration;
+        }
         count++;
         lastDuration = duration;
         if (firstBytes == null && data != null) {
@@ -620,6 +634,8 @@ final class MuxTrack {
         dts[count] = time;
         pts[count] = time;
         keyframes[count] = true;
+        latest = count;
+        latestDuration = frames;
         count++;
         pcmFrames += frames;
         lastDuration = frames;
@@ -773,6 +789,8 @@ final class MuxTrack {
         var count = this.count;
         var cdpSequence = this.cdpSequence;
         var lastDuration = this.lastDuration;
+        var latest = this.latest;
+        var latestDuration = this.latestDuration;
         var extraConfigs = List.copyOf(this.extraConfigs);
         var extraTracks = List.copyOf(this.extraTracks);
         var entry = this.entry;
@@ -792,6 +810,8 @@ final class MuxTrack {
             this.count = count;
             this.cdpSequence = cdpSequence;
             this.lastDuration = lastDuration;
+            this.latest = latest;
+            this.latestDuration = latestDuration;
             this.extraConfigs.clear();
             this.extraConfigs.addAll(extraConfigs);
             this.extraTracks.clear();
@@ -847,6 +867,23 @@ final class MuxTrack {
             result[count - 1] = Math.max(last, 0);
         }
         return result;
+    }
+
+    /**
+     * Returns the time the presentation ends: that of the sample presented last plus the duration of its packet, or,
+     * when the packet declares none, the step to the next sample in decoding order, but not more than the duration of
+     * the sample decoded last, as the step takes in a pause between pictures presented before.
+     *
+     * @param durations the sample durations of {@link #durations()}
+     * @return the end in media timescale units, or {@code 0} without samples
+     */
+    long presentationEnd(long[] durations) {
+        if (count == 0) {
+            return 0;
+        }
+        var duration = latestDuration > 0 ? latestDuration
+                : Math.min(durations[latest], durations[count - 1] > 0 ? durations[count - 1] : Long.MAX_VALUE);
+        return pts[latest] + duration;
     }
 
     /**

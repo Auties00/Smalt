@@ -1,7 +1,9 @@
 package com.github.auties00.smalt.audio;
 
+import com.github.auties00.smalt.internal.codec.PacketSamples;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
@@ -178,7 +180,7 @@ final class TimelineReplay {
         if (newConfig != null && !Arrays.equals(newConfig, config)) {
             return false;
         }
-        var stamp = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+        var stamp = PacketTimes.start(packet);
         var state = counter.state();
         var count = counter.count(packet);
         if (count == PacketSamples.UNKNOWN) {
@@ -212,10 +214,9 @@ final class TimelineReplay {
         var discarded = packet.flags().contains(PacketFlag.DISCARD);
         var skip = sideData.discardStart() > 0 ? track.timeBase().rescale(sideData.discardStart(), codecBase) : 0;
         if (!discarded) {
-            var declared = packet.duration() > 0 ? track.timeBase().rescale(packet.duration(), codecBase) : -1;
             var index = stamp == Packet.NO_TIMESTAMP ? PacketTimeline.UNKNOWN
                     : track.timeBase().rescale(stamp, codecBase);
-            var fill = timeline.place(index, skip, declared);
+            var fill = timeline.place(index, skip);
             if (fill > maxFill) {
                 // the decoder may refuse the silence; the replay ends here, its state no longer of use
                 return false;
@@ -265,13 +266,6 @@ final class TimelineReplay {
      */
     SeekPoints points() {
         return points;
-    }
-
-    /**
-     * {@return a copy of the gap decisions after the packets replayed}
-     */
-    PacketTimeline timeline() {
-        return timeline.copy();
     }
 
     /**

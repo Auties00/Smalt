@@ -4,6 +4,7 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
 import com.github.auties00.smalt.container.Timecode;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
@@ -34,6 +35,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -66,7 +68,8 @@ import java.util.Set;
  * first packet's timestamp, and the timestamps of the later packets are not used.
  *
  * <p>The edit list mirrors the timing conventions of {@link Mp4Demuxer}: a track whose first
- * presentation timestamp is positive starts with an empty edit of that length; a video track whose
+ * presentation timestamp is positive starts with an empty edit of that length, and an audio track that got no packet is
+ * left out when another track has some; a video track whose
  * earliest presentation timestamp is below its first decoding timestamp gets a media time that
  * presents timestamp zero first; an audio track's {@link AudioTrack#skipSamples()} (plus the Opus
  * pre-skip) becomes the media time, so players trim the encoder priming, unless the packets start
@@ -249,6 +252,11 @@ public final class Mp4Muxer implements Muxer {
      * Whether a packet was written.
      */
     private boolean started;
+
+    /**
+     * The identifiers of the declared tracks the finished file leaves out.
+     */
+    private final Set<Integer> omitted = new HashSet<>();
 
     /**
      * Whether {@link #finish()} ran.
@@ -1601,6 +1609,17 @@ public final class Mp4Muxer implements Muxer {
         };
     }
 
+    /**
+     * Returns whether the finished file holds a declared track: one of sound that got no packet is left out when another
+     * track has some.
+     *
+     * @param trackId the identifier of a declared track
+     * @return {@code false} for a track that is left out
+     */
+    public boolean holds(int trackId) {
+        return !omitted.contains(trackId);
+    }
+
     private void complete()
             throws IOException, MediaException.Malformed, MediaException.LimitExceeded,
                    MediaException.CapacityExceeded {
@@ -1627,6 +1646,12 @@ public final class Mp4Muxer implements Muxer {
         var plans = new ArrayList<TrackPlan>();
         for (var track : tracks) {
             track.deriveDecodingTimes();
+            if (track.count == 0 && track.kind() == TrackKind.AUDIO
+                    && tracks.stream().anyMatch(other -> other.count > 0)) {
+                // sound of which no packet came, as of a range before it begins
+                omitted.add(track.track.id());
+                continue;
+            }
             plans.add(new TrackPlan(track));
         }
         var movieTimescale = movieTimescale();
@@ -2025,9 +2050,9 @@ public final class Mp4Muxer implements Muxer {
             writer.u32(0);
             runs = 0;
             for (var index = 0; index < count; ) {
-                var offset = compositionOffset(track, index);
+                var offset = compositionOffset(plan, index);
                 var end = index + 1;
-                while (end < count && compositionOffset(track, end) == offset) {
+                while (end < count && compositionOffset(plan, end) == offset) {
                     end++;
                 }
                 writer.u32(end - index);
@@ -2178,12 +2203,12 @@ public final class Mp4Muxer implements Muxer {
     /**
      * Returns the composition offset of a sample, clamped to 32 bits.
      *
-     * @param track the track holding the sample
+     * @param plan the layout of the track holding the sample
      * @param index the sample index
-     * @return {@code pts - dts}
+     * @return {@code pts - dts}, less what every sample of the track has
      */
-    private static int compositionOffset(MuxTrack track, int index) {
-        var offset = track.pts[index] - track.dts[index];
+    private static int compositionOffset(TrackPlan plan, int index) {
+        var offset = plan.track.pts[index] - plan.track.dts[index] - plan.sharedOffset;
         return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, offset));
     }
 
@@ -2223,6 +2248,11 @@ public final class Mp4Muxer implements Muxer {
         final boolean allKeyframes;
 
         /**
+         * The composition offset left out of the sample table ({@link #sharedOffset(MuxTrack)}).
+         */
+        final long sharedOffset;
+
+        /**
          * Whether the track gets an edit list.
          */
         boolean hasEdits;
@@ -2248,6 +2278,25 @@ public final class Mp4Muxer implements Muxer {
         long trackDuration;
 
         /**
+         * Returns the composition offset every packet of an audio track has at least. It is part of the time the sound
+         * starts at, which the edit list tells: stored for each sample as well, readers would count it twice. What the
+         * first packet alone has above it, as in some files, stays in the sample table.
+         *
+         * @param track the track the plan describes
+         * @return the offset in media timescale units, 0 for a track of another kind or with an edit list of its own
+         */
+        private static long sharedOffset(MuxTrack track) {
+            if (track.kind() != TrackKind.AUDIO || track.edits != null || track.count == 0) {
+                return 0;
+            }
+            var offset = Long.MAX_VALUE;
+            for (var index = 0; index < track.count; index++) {
+                offset = Math.min(offset, track.pts[index] - track.dts[index]);
+            }
+            return offset;
+        }
+
+        /**
          * Derives the sample durations and table flags of a track.
          *
          * @param track the track the plan describes
@@ -2255,13 +2304,14 @@ public final class Mp4Muxer implements Muxer {
         TrackPlan(MuxTrack track) {
             this.track = track;
             this.durations = track.durations();
+            this.sharedOffset = sharedOffset(track);
             var total = 0L;
             var composition = false;
             var negative = false;
             var keys = true;
             for (var index = 0; index < track.count; index++) {
                 total += durations[index];
-                var offset = track.pts[index] - track.dts[index];
+                var offset = track.pts[index] - track.dts[index] - sharedOffset;
                 composition |= offset != 0;
                 negative |= offset < 0;
                 keys &= track.keyframes[index];
@@ -2288,37 +2338,40 @@ public final class Mp4Muxer implements Muxer {
             }
             var firstDts = track.dts[0];
             var minPts = Long.MAX_VALUE;
-            var naturalEnd = Long.MIN_VALUE;
             for (var index = 0; index < track.count; index++) {
                 minPts = Math.min(minPts, track.pts[index]);
-                naturalEnd = Math.max(naturalEnd, track.pts[index] + durations[index]);
             }
             long start;
             long presentationEnd;
             long mediaTime;
             if (track.kind() == TrackKind.AUDIO) {
-                var firstPts = track.pts[0];
+                var firstPts = firstDts + sharedOffset;
                 start = Math.max(firstPts, 0);
                 // packets that start before zero (Ogg Opus) already account for the priming
-                mediaTime = Math.max(track.priming(), start - firstDts);
+                mediaTime = Math.max(track.priming(), start - firstPts);
                 presentationEnd = start + (mediaDuration - mediaTime);
             } else {
                 start = Math.max(minPts, 0);
                 mediaTime = start - firstDts;
-                presentationEnd = naturalEnd;
+                presentationEnd = track.presentationEnd(durations);
             }
             mediaTime = Math.max(mediaTime, 0);
-            var declared = track.track.duration();
+            var whole = true;
+            var declared = PlayedLength.end(track.track);
             if (declared > 0) {
                 var declaredEnd = track.toMedia(declared);
-                if (declaredEnd > start && declaredEnd < presentationEnd) {
+                if (declaredEnd > start
+                        && declaredEnd + track.toMedia(PlayedLength.rounding(track.track)) < presentationEnd) {
                     presentationEnd = declaredEnd;
+                    whole = false;
                 }
             }
             var segmentMedia = Math.max(presentationEnd - start, 0);
-            hasEdits = start > 0 || mediaTime != 0 || segmentMedia != mediaDuration;
+            // pictures behind the end may leave the edit as long as the samples together, which still hides them
+            hasEdits = start > 0 || mediaTime != 0 || segmentMedia != mediaDuration || !whole;
             var emptyEdit = Mp4Track.rescale(start, track.timescale, movieTimescale);
-            var segment = Mp4Track.rescale(segmentMedia, track.timescale, movieTimescale);
+            var segment = whole ? covering(segmentMedia, track.timescale, movieTimescale)
+                    : Mp4Track.rescale(segmentMedia, track.timescale, movieTimescale);
             trackDuration = hasEdits ? emptyEdit + segment : Mp4Track.rescale(mediaDuration, track.timescale, movieTimescale);
             if (hasEdits && segment == 0) {
                 hasEdits = false;
@@ -2333,6 +2386,20 @@ public final class Mp4Muxer implements Muxer {
                 editTimes = new long[]{mediaTime};
                 editRates = new int[]{1};
             }
+        }
+
+        /**
+         * Converts a duration to a coarser timescale without cutting it: an edit that plays to the end of the media and
+         * is rounded down ends before the last samples, which players that follow it drop.
+         *
+         * @param value the duration
+         * @param from the source timescale
+         * @param to the target timescale
+         * @return the duration, rounded up
+         */
+        static long covering(long value, long from, long to) {
+            var nearest = Mp4Track.rescale(value, from, to);
+            return Mp4Track.rescale(nearest, to, from) < value ? nearest + 1 : nearest;
         }
 
         /**

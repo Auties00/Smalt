@@ -179,7 +179,11 @@ public interface Demuxer extends AutoCloseable {
     }
 
     /**
-     * Returns the duration of the whole presentation.
+     * Returns the duration of the whole presentation: the time its last track ends, counted from time zero, which a
+     * track that starts late does not move.
+     *
+     * <p>A duration unknown when the demuxer was created may become known once every packet was read; the tracks, which
+     * never change, keep an unknown one.
      *
      * @return the duration in microseconds, or {@code -1} when unknown
      * @throws IOException if reading the source fails

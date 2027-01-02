@@ -3,6 +3,7 @@ package com.github.auties00.smalt.container.caf;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
@@ -176,6 +177,11 @@ public final class CafMuxer implements Muxer {
      * counts time in other units than frames.
      */
     private long presentedFrames;
+
+    /**
+     * The time the track starts, in its time base, which the file does not store.
+     */
+    private long start;
 
     /**
      * The number of bytes of audio data written.
@@ -375,6 +381,9 @@ public final class CafMuxer implements Muxer {
             frames = (long) data.length / packetBytes * packetFrames;
         } else {
             frames = frames(packet);
+            if (packets == 0) {
+                start = PlayedLength.start(packet);
+            }
             if (presentedFrames >= 0) {
                 presentedFrames = packet.duration() > 0 && track.timeBase().equals(frameTimeBase)
                         ? presentedFrames + packet.duration() : -1;
@@ -465,6 +474,7 @@ public final class CafMuxer implements Muxer {
         var packets = this.packets;
         var totalFrames = this.totalFrames;
         var presentedFrames = this.presentedFrames;
+        var start = this.start;
         var dataSize = this.dataSize;
         var dataSizeOffset = this.dataSizeOffset;
         var started = this.started;
@@ -489,6 +499,7 @@ public final class CafMuxer implements Muxer {
             this.packets = packets;
             this.totalFrames = totalFrames;
             this.presentedFrames = presentedFrames;
+            this.start = start;
             this.dataSize = dataSize;
             this.dataSizeOffset = dataSizeOffset;
             this.started = started;
@@ -547,8 +558,8 @@ public final class CafMuxer implements Muxer {
         if (packetBytes == 0 && packets > 0 && presentedFrames >= 0) {
             valid = Math.min(valid, Math.max(0, presentedFrames - priming));
         }
-        if (track.duration() >= 0) {
-            var declared = track.timeBase().rescale(track.duration(), Rational.timeBaseOf(rate));
+        if (PlayedLength.end(track) >= 0) {
+            var declared = PlayedLength.of(track, start, Rational.timeBaseOf(rate));
             valid = Math.min(valid, declared);
         }
         var constant = packetBytes > 0 ? packetFrames : constantFrames();

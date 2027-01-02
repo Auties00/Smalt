@@ -318,7 +318,10 @@ public final class CafDemuxer implements Demuxer {
             totalFrames = frames[(int) count];
         }
         if (header.validFrames >= 0 && totalFrames >= 0) {
-            totalFrames = Math.min(totalFrames, header.validFrames + priming);
+            // only the priming and the remainder are padding: a count of valid frames that leaves out more is out of
+            // date
+            var valid = Math.max(header.validFrames, totalFrames - header.priming - header.remainder);
+            totalFrames = Math.min(totalFrames, valid + priming);
         }
         var duration = totalFrames < 0 ? -1 : Math.max(0, totalFrames - priming);
         this.data = new ReadAheadCache(source, READ_BLOCK, 0, dataEnd < 0 ? Long.MAX_VALUE : dataEnd);
@@ -415,6 +418,11 @@ public final class CafDemuxer implements Demuxer {
         private long validFrames = -1;
 
         /**
+         * The frames the packet table leaves out at the end.
+         */
+        private long remainder;
+
+        /**
          * The priming frames of the packet table.
          */
         private int priming;
@@ -498,7 +506,7 @@ public final class CafDemuxer implements Demuxer {
                     header.packets = reader.u64be();
                     header.validFrames = reader.u64be();
                     header.priming = (int) reader.u32be();
-                    reader.skip(4);
+                    header.remainder = reader.u32be();
                     if (header.packets < 0 || header.priming < 0 || header.packets >= Integer.MAX_VALUE - 1) {
                         throw new MediaException.Malformed("invalid CAF packet table");
                     }

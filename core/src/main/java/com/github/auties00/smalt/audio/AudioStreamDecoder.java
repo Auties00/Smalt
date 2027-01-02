@@ -1,5 +1,6 @@
 package com.github.auties00.smalt.audio;
 
+import com.github.auties00.smalt.internal.codec.PacketSamples;
 import com.github.auties00.smalt.audio.process.ChannelMixer;
 import com.github.auties00.smalt.audio.process.ChannelMixerOptions;
 import com.github.auties00.smalt.audio.process.Resampler;
@@ -9,6 +10,7 @@ import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.codec.DecoderRestarts;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.Packet;
@@ -60,21 +62,24 @@ import java.util.Optional;
  * start that keeps its time, a gap in the source. The silence counts toward the declared duration and
  * is converted like decoded samples, but the converted silence is queued as its length, not its samples; a gap whose
  * silence would take more bytes as samples than {@link AudioStreamDecoderOptions#limits()} allow is refused. A gap is
- * filled only when it exceeds what the rounding of the
- * timestamps explains and the timestamps were shown to follow the codec's samples (an earlier packet
- * started where the one before it ended, or the previous packet presented its declared duration). The
- * rounding is that of the time base (nothing when a tick is one sample, otherwise under two ticks
- * plus one sample) while every packet started exactly where the one before it ended, and of
- * millisecond timestamps (two milliseconds and one sample) once a packet started a little early or
- * late, as in containers that store time rather than samples whatever time base they report; such
- * differences, overlaps and timestamps that drift from the samples leave the samples joined, and the
+ * filled when it exceeds what the rounding of the
+ * timestamps explains, from the second packet on: nothing when the track's
+ * {@linkplain AudioTrack#timestampPrecision() timestamp precision} is one sample, otherwise under two units of that
+ * precision plus one sample, and two milliseconds and one sample until a packet followed the one before it exactly
+ * (sound that is not coded does from the start) and once a packet started a little before the end of the one before
+ * it, which shows times rounded to milliseconds whatever the container states. Smaller
+ * differences, overlaps and timestamps that drift from the samples leave the samples joined (a copy from Matroska
+ * to MP4 may state a short pause near its start that its writer rounded into it; MP4 is exact, so it is filled), and
+ * the
+ * packets that are all said to last longer than their samples by the same amount are joined, and the
  * packet after one that overlapped the samples before it by more than the rounding follows it without a
  * gap, so that a single wrong timestamp opens none. A packet
  * that changes the codec configuration starts the timeline afresh, as the splice of two streams it
  * usually marks (concatenated transport stream segments) leaves no gap to play: its samples follow
  * the samples before it. The time before
  * the first presenting packet is not filled: the output starts with the first sample the track
- * presents.
+ * presents, whose time {@link #startMicros()} tells. The track's {@linkplain AudioTrack#duration() duration}, the time
+ * it ends, bounds the output accordingly.
  *
  * <p>The codec's layout is the default output layout, except that a PCM, FLAC, AAC, ALAC or Vorbis track whose
  * container declares an {@linkplain ChannelLayout#ambisonics() ambisonic} layout of as many channels (the MP4
@@ -217,6 +222,31 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * Scratch planes holding converted float samples quantized or widened for {@link #queued}.
      */
     private Object[] quantized;
+
+    /**
+     * The samples behind the declared end, held until the track ends there or goes on.
+     */
+    private final ArrayDeque<Object> beyond = new ArrayDeque<>();
+
+    /**
+     * The number of samples in {@link #beyond}, or -1 once there were more than {@link #beyondLimit}.
+     */
+    private long beyondFrames;
+
+    /**
+     * The most samples the rounding of the declared end explains, zero where it is exact.
+     */
+    private final long beyondLimit;
+
+    /**
+     * The presentation time of the first sample of the track in its time base, or {@link #UNKNOWN}.
+     */
+    private long trackStart = UNKNOWN;
+
+    /**
+     * The presentation time of the first sample of the output in microseconds, or -1 while unknown.
+     */
+    private long outputStartMicros = -1;
 
     /**
      * The number of decoded samples still to drop as encoder priming.
@@ -376,6 +406,22 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private long positionOffset;
 
     /**
+     * How long the packet being decoded lasts in samples when it is the first a codec gives samples of, which may be
+     * fewer, else -1.
+     */
+    private long firstLasting = -1;
+
+    /**
+     * How many samples the codec gives later than the packets that hold them, until its stream ends.
+     */
+    private long heldBack;
+
+    /**
+     * Whether the codec gave no samples yet, since the start or a change of its configuration.
+     */
+    private boolean unheard = true;
+
+    /**
      * Whether every presenting packet of a decode from the start started at the output position its timestamp puts
      * it at by the first one.
      */
@@ -400,11 +446,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * Whether {@link #current} produced samples yet.
      */
     private boolean currentProduced;
-
-    /**
-     * The declared duration of {@link #current}, in samples at the codec rate, or -1 when it declares none.
-     */
-    private long currentDeclared;
 
     /**
      * The placement of the presenting packets on the track's timeline, which decides the gaps filled with silence.
@@ -610,41 +651,41 @@ public final class AudioStreamDecoder implements AutoCloseable {
         var decoderRate = decoder.sampleRate();
         var trackRate = track.sampleRate() > 0 ? track.sampleRate() : decoderRate;
         this.skipRemaining = Math.round((double) track.skipSamples() * decoderRate / trackRate);
-        this.keepRemaining = track.duration() >= 0
+        this.keepRemaining = track.duration() >= 0 && !track.durationStated()
                 ? track.timeBase().rescale(track.duration(), Rational.timeBaseOf(decoderRate))
                 : Long.MAX_VALUE;
         this.packetLimit = Long.MAX_VALUE;
-        var gapTolerance = gapTolerance(track, decoderRate);
-        this.timeline = new PacketTimeline(gapTolerance, jitterTolerance(decoderRate, gapTolerance));
+        this.beyondLimit = beyondLimit(track, decoderRate);
+        this.timeline = new PacketTimeline(tolerance(track, decoderRate),
+                coarseTolerance(track, decoderRate), track.codec().isPcm());
     }
 
     /**
-     * Returns the largest difference between a packet's timestamp and the end of the samples before it that
-     * timestamps of a millisecond's precision explain, the coarsest that containers storing time rather than
-     * samples (Matroska) use, whatever time base they report: two milliseconds and one sample.
+     * Returns the largest difference between a packet's timestamp and the end of the samples before it that the
+     * {@linkplain AudioTrack#timestampPrecision() precision} of a track's timestamps explains: none when that is one
+     * sample, as in an MP4 track whose timescale is its sampling rate, and otherwise the error of two timestamps each
+     * truncated to a unit and rounded to a sample, under two units plus one sample.
      *
+     * @param track the track whose timestamps place the packets
      * @param rate the codec's sampling rate
-     * @param gapTolerance the tolerance of the track's time base
      * @return the tolerance in samples at {@code rate}
      */
-    private static long jitterTolerance(int rate, long gapTolerance) {
-        return Math.max(gapTolerance, Math.ceilDiv(2L * rate, 1000) + 1);
+    private static long tolerance(AudioTrack track, int rate) {
+        var precision = track.timestampPrecision();
+        var samplesPerUnit = (double) rate * precision.numerator() / precision.denominator();
+        return samplesPerUnit == 1 ? 0 : (long) Math.ceil(2 * samplesPerUnit + 1) - 1;
     }
 
     /**
-     * Returns the largest difference between a packet's timestamp and the end of the samples before it that
-     * the rounding of a track's timestamps explains: none when a tick is one sample, as in an MP4 track whose
-     * timescale is its sampling rate, and otherwise the error of two timestamps each truncated to a tick and
-     * rounded to a sample, under two ticks plus one sample.
+     * Returns the difference that timestamps of a millisecond's precision explain, two milliseconds and one sample,
+     * which a file may hold whatever precision it states when it was copied from one that stores milliseconds.
      *
-     * @param track the track whose time base places the packets
+     * @param track the track whose timestamps place the packets
      * @param rate the codec's sampling rate
-     * @return the tolerance in samples at {@code rate}
+     * @return the tolerance in samples at {@code rate}, at least {@link #tolerance(AudioTrack, int)}
      */
-    private static long gapTolerance(AudioTrack track, int rate) {
-        var timeBase = track.timeBase();
-        var samplesPerTick = (double) rate * timeBase.numerator() / timeBase.denominator();
-        return samplesPerTick == 1 ? 0 : (long) Math.ceil(2 * samplesPerTick + 1) - 1;
+    private static long coarseTolerance(AudioTrack track, int rate) {
+        return Math.max(tolerance(track, rate), Math.ceilDiv(2L * rate, 1000) + 1);
     }
 
     /**
@@ -913,6 +954,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
     static Timing calibrate(AudioTrack track, AudioStreamDecoderOptions options, List<Packet> packets, boolean ended,
                             SeekPoints points, boolean rounded) throws MediaException, InterruptedException {
         var streamStart = UNKNOWN;
+        var trackStart = UNKNOWN;
         try (var probe = create(track, options)) {
             var counter = PacketSamples.of(track, probe.codecRate());
             probe.recordInto(points != null ? points : new SeekPoints(Long.MAX_VALUE / 4), counter);
@@ -920,6 +962,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
                 if (streamStart == UNKNOWN) {
                     var timestamp = timestamp(packet);
                     streamStart = timestamp == Packet.NO_TIMESTAMP ? Long.MAX_VALUE : timestamp;
+                }
+                if (trackStart == UNKNOWN) {
+                    trackStart = presentationStart(packet);
                 }
                 probe.decode(packet);
             }
@@ -941,11 +986,11 @@ public final class AudioStreamDecoder implements AutoCloseable {
             if (!packets.isEmpty() && streamStart != UNKNOWN) {
                 // the state before the track's first packet, where a check of the timestamps starts
                 var first = packets.getFirst();
-                var gap = gapTolerance(track, rate);
                 start = new SeekPoints.Point(streamStart, first.data().length, SeekPoints.checksum(first), 0,
-                        new PacketTimeline(gap, jitterTolerance(rate, gap)), 0, rate, false);
+                        new PacketTimeline(tolerance(track, rate), coarseTolerance(track, rate),
+                                track.codec().isPcm()), 0, rate, false);
             }
-            return new Timing(track, streamStart, origin, rate, exact, mode, rounded,
+            return new Timing(track, streamStart, trackStart, origin, rate, exact, mode, rounded,
                     DecoderRestarts.converges(probe.decoder), start);
         }
     }
@@ -986,6 +1031,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
     /**
      * Makes the output start at a presentation time, for a decoder that will receive packets
      * starting at a key frame at or before that time.
+     *
+     * <p>Times count from the start of the presentation, not from the first sample of the track, so a time before
+     * that sample starts the output with it ({@link #startMicros()}).
      *
      * <p>The output is exactly the part of a decode from the start of the track that presents at
      * or after {@code micros}, provided the packets received reach back at least
@@ -1031,6 +1079,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
         this.origin = timing.origin == UNKNOWN || timing.originRate == rate ? timing.origin
                 : Math.round((double) timing.origin * rate / timing.originRate);
         this.restartExact = timing.isExact();
+        this.trackStart = timing.trackStart;
     }
 
     /**
@@ -1047,16 +1096,6 @@ public final class AudioStreamDecoder implements AutoCloseable {
     void restartAt(long micros, Timing timing, SeekPoints.Point point) {
         startAt(micros, timing);
         adopting = point;
-    }
-
-    /**
-     * Makes the decoder, before its first packet, treat gaps as a decode from the start of the track does from a
-     * packet past {@link PacketTimeline#changedAt()} of the given timeline, which the first packet must be.
-     *
-     * @param settled the timeline of a decode from the start of the track at or after the first packet
-     */
-    void treatGapsAs(PacketTimeline settled) {
-        timeline.treatGapsAs(settled);
     }
 
     /**
@@ -1270,11 +1309,50 @@ public final class AudioStreamDecoder implements AutoCloseable {
         }
         if (startMicros >= 0) {
             applyStart(packet);
+        } else if (!restarted && trackStart == UNKNOWN) {
+            trackStart = presentationStart(packet);
+            if (trackStart != UNKNOWN) {
+                outputStartMicros = track.timeBase().toMicros(trackStart);
+                keepRemaining = afterStart(keepRemaining);
+            }
         }
         if (pending != null) {
             decodeHeld(false);
         }
         pending = packet;
+    }
+
+    /**
+     * Returns the presentation time of the first sample of a track whose first packet is given.
+     *
+     * @param packet a packet of a decode from the start
+     * @return the time in the track's time base, zero for a packet that starts before zero, whose samples before zero
+     * are priming, or {@link #UNKNOWN} when the packet presents nothing or has no timestamp
+     */
+    static long presentationStart(Packet packet) {
+        var timestamp = timestamp(packet);
+        return timestamp == Packet.NO_TIMESTAMP || packet.flags().contains(PacketFlag.DISCARD) ? UNKNOWN
+                : Math.max(0, timestamp + packet.sideData().discardStart());
+    }
+
+    /**
+     * Turns a number of samples counted from time zero into one counted from the first sample of the track.
+     *
+     * @param samples the number at the codec rate, or {@link Long#MAX_VALUE} for no bound
+     * @return the number from the first sample on, non-negative
+     */
+    private long afterStart(long samples) {
+        return samples == Long.MAX_VALUE || trackStart == UNKNOWN ? samples : Math.max(0, samples
+                - track.timeBase().rescale(trackStart, Rational.timeBaseOf(decoder.sampleRate())));
+    }
+
+    /**
+     * {@return the presentation time of the first sample of the output in microseconds, which is not zero when the
+     * track starts late or the output {@linkplain #startAt(long, Timing) starts at a time}, or {@code -1} while the
+     * decoder received no packet that presents samples at a known time}
+     */
+    public long startMicros() {
+        return outputStartMicros;
     }
 
     /**
@@ -1286,10 +1364,14 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private void applyStart(Packet packet) {
         var codecRate = decoder.sampleRate();
         var rate = Rational.timeBaseOf(codecRate);
-        var target = Rational.MICROSECONDS.rescale(startMicros, rate);
+        var target = afterStart(Rational.MICROSECONDS.rescale(startMicros, rate));
+        outputStartMicros = trackStart == UNKNOWN ? startMicros
+                : Math.max(startMicros, track.timeBase().toMicros(trackStart));
         restartIndex = target;
         if (codecRate != outputRate) {
-            outputTarget = Rational.MICROSECONDS.rescale(startMicros, Rational.timeBaseOf(outputRate));
+            var outputBase = Rational.timeBaseOf(outputRate);
+            outputTarget = Math.max(0, Rational.MICROSECONDS.rescale(startMicros, outputBase)
+                    - (trackStart == UNKNOWN ? 0 : track.timeBase().rescale(trackStart, outputBase)));
             resampler = new Resampler(codecRate, outputRate, outputLayout.channels(), Resampler.Quality.STANDARD);
             resamplerInput = codecRate;
             resampledRestart = true;
@@ -1314,11 +1396,12 @@ public final class AudioStreamDecoder implements AutoCloseable {
             alignTime = target + priming;
             skipRemaining = 0;
         } else {
-            var start = timestamp == Packet.NO_TIMESTAMP ? restartIndex + priming : track.timeBase().rescale(timestamp, rate);
+            var start = timestamp == Packet.NO_TIMESTAMP ? restartIndex + priming
+                    : afterStart(track.timeBase().rescale(timestamp, rate));
             skipRemaining = Math.max(0, restartIndex + priming - start);
         }
         if (keepRemaining != Long.MAX_VALUE) {
-            keepRemaining = Math.max(0, keepRemaining - restartIndex);
+            keepRemaining = Math.max(0, afterStart(keepRemaining) - restartIndex);
         }
         startMicros = -1;
     }
@@ -1368,7 +1451,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * @return the timestamp, or {@link Packet#NO_TIMESTAMP}
      */
     private static long timestamp(Packet packet) {
-        return packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+        return PacketTimes.start(packet);
     }
 
     /**
@@ -1406,8 +1489,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
      */
     private void align(long shift) throws MediaException.LimitExceeded {
         aligning = false;
-        var tolerance = restartExact ? timeline.gapTolerance() : timeline.jitterTolerance();
-        if (shift - alignTime > tolerance && !held.isEmpty()) {
+        if (shift - alignTime > (restartExact ? timeline.tolerance() : timeline.coarseTolerance()) && !held.isEmpty()) {
             // nothing presents at the target, which falls in a gap that a decode from the start fills
             skipRemaining = 0;
             fillSilence(held.peekFirst(), shift - alignTarget);
@@ -1459,7 +1541,10 @@ public final class AudioStreamDecoder implements AutoCloseable {
                 decodeHeld(true);
             }
             settleCount();
-            packetLimit = Long.MAX_VALUE;
+            if (heldBack == 0 && (firstLasting < 0 || firstLasting <= packetProduced)) {
+                packetLimit = Long.MAX_VALUE;
+            }
+            // otherwise what the codec held back belongs to the last packet, whose end it meets
             packetDiscarded = false;
             packetSkip = 0;
             current = null;
@@ -1473,7 +1558,58 @@ public final class AudioStreamDecoder implements AutoCloseable {
         if (aligning) {
             align(heldStart);
         }
+        if (!beyond.isEmpty()) {
+            keepRemaining = beyondFrames;
+            while (!beyond.isEmpty()) {
+                trim(beyond.poll(), false);
+            }
+        }
         flushResampler();
+    }
+
+    /**
+     * Returns how many samples behind the end a container tells may still be sound that the rounding of that end left
+     * out, rather than padding; they are kept, as it is not shown that they are to be cut. That is two milliseconds
+     * where the end is only {@linkplain AudioTrack#durationStated() stated}, and two units of the {@linkplain
+     * AudioTrack#timestampPrecision() precision} where the container shows that it rounds its times. A FLAC or ALAC
+     * packet holds no padding at all: a stated end leaves out none of it, and as its frames may last whole
+     * milliseconds, which shows no rounding, two milliseconds are kept behind any other end. Where a packet tells
+     * itself what to drop, that is exact.
+     *
+     * @param track the track to decode
+     * @param rate the codec's sampling rate
+     * @return the number of samples at {@code rate}, 0 for an end that is exact
+     */
+    private static long beyondLimit(AudioTrack track, int rate) {
+        if (track.codec() == Codec.FLAC || track.codec() == Codec.ALAC) {
+            return track.durationStated() ? Long.MAX_VALUE : coarseTolerance(track, rate);
+        }
+        if (track.durationStated()) {
+            return coarseTolerance(track, rate);
+        }
+        return track.codec().isPcm() || track.timestampPrecision().toMicros(1) > track.timeBase().toMicros(1)
+                ? tolerance(track, rate) : 0;
+    }
+
+    /**
+     * Holds the samples behind a rounded end while they are so few that the rounding explains them; they are then part
+     * of the track.
+     *
+     * @param buffer the decoded block
+     * @param offset the index of the first sample behind the end
+     * @param frames the number of samples behind it
+     */
+    private void holdBeyond(Object buffer, int offset, int frames) {
+        if (beyondFrames < 0) {
+            return;
+        }
+        beyondFrames += frames;
+        if (beyondFrames > beyondLimit) {
+            beyond.clear();
+            beyondFrames = -1;
+        } else {
+            beyond.add(slice(buffer, offset, frames));
+        }
     }
 
     /**
@@ -1700,12 +1836,17 @@ public final class AudioStreamDecoder implements AutoCloseable {
         }
         var sideData = packet.sideData();
         var codecRate = Rational.timeBaseOf(decoder.sampleRate());
-        currentDeclared = packet.duration() > 0 ? track.timeBase().rescale(packet.duration(), codecRate) : -1;
         packetLimit = (last && packet.duration() > 0) || (sideData.discardEnd() > 0 && packet.duration() >= 0)
-                ? track.timeBase().rescale(packet.duration(), codecRate)
+                ? track.timeBase().rescale(packet.duration(), codecRate) + (last ? heldBack : 0)
                 : Long.MAX_VALUE;
         packetDiscarded = packet.flags().contains(PacketFlag.DISCARD);
         packetSkip = sideData.discardStart() > 0 ? track.timeBase().rescale(sideData.discardStart(), codecRate) : 0;
+        if (firstLasting >= 0) {
+            // what a decoder that looks ahead holds back of its first packet comes when the stream ends: it is no pause
+            heldBack = Math.max(0, firstLasting - packetProduced);
+            timeline.presented(heldBack);
+            firstLasting = -1;
+        }
         packetProduced = 0;
         current = packet;
         currentProduced = false;
@@ -1882,8 +2023,9 @@ public final class AudioStreamDecoder implements AutoCloseable {
         decoder = replacement;
         config = newConfig;
         var newRate = decoder.sampleRate();
-        var gapTolerance = gapTolerance(track, newRate);
-        timeline.restart(gapTolerance, jitterTolerance(newRate, gapTolerance));
+        timeline.restart(tolerance(track, newRate), coarseTolerance(track, newRate));
+        unheard = true;
+        heldBack = 0;
         if (newRate != oldRate) {
             timestampsExact = false;
             skipRemaining = Math.round((double) skipRemaining * newRate / oldRate);
@@ -1932,7 +2074,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
     private void produce(Object buffer, int frames) throws MediaException.LimitExceeded {
         if (current != null && !currentProduced && frames > 0) {
             if (!packetDiscarded) {
-                present(buffer);
+                present(buffer, frames);
             }
             if (aligning && producingPackets == 0) {
                 var timestamp = timestamp(current);
@@ -1949,16 +2091,25 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * filling the gap before it with silence.
      *
      * @param buffer the packet's first decoded block, whose form the silence takes
+     * @param frames the number of samples per channel of {@code buffer}
      * @throws MediaException.LimitExceeded if the silence exceeds the byte limit
      */
-    private void present(Object buffer) throws MediaException.LimitExceeded {
+    private void present(Object buffer, int frames) throws MediaException.LimitExceeded {
         var timestamp = timestamp(current);
         var index = timestamp == Packet.NO_TIMESTAMP ? PacketTimeline.UNKNOWN
                 : track.timeBase().rescale(timestamp, Rational.timeBaseOf(decoder.sampleRate()));
-        var fill = timeline.place(index, packetSkip, currentDeclared);
+        var fill = timeline.place(index, packetSkip);
         if (fill > 0) {
             fillSilence(buffer, fill);
         }
+        if (producingPackets == 0 && track.codec() == Codec.OPUS) {
+            // the decoder drops the pre-skip from the samples the packet lasts
+            timeline.presented(Math.max(0, AudioConfigs.opusPacketSamples(current.data())
+                    * (long) decoder.sampleRate() / 48_000 - frames));
+        } else if (unheard) {
+            firstLasting = PacketSamples.lasting(track, decoder.sampleRate(), current);
+        }
+        unheard = false;
         if (!restarted && index != PacketTimeline.UNKNOWN) {
             var offset = position - index - packetSkip;
             if (!placedOnce) {
@@ -2061,13 +2212,36 @@ public final class AudioStreamDecoder implements AutoCloseable {
      * discards and declared duration apply to it
      */
     private void trim(Object buffer, boolean decoded) {
-        var offset = 0;
-        var frames = switch (buffer) {
+        // the declared end of the last packet is rounded as that of the track is, unless the packet says what to
+        // discard
+        var rounded = decoded && finishing && beyondLimit > 0 && packetLimit != Long.MAX_VALUE && !packetDiscarded
+                && current != null && current.sideData().discardEnd() == 0;
+        var kept = rounded ? (int) Math.clamp(packetLimit - packetProduced, 0, frames(buffer)) : 0;
+        keep(buffer, decoded);
+        if (rounded && kept < frames(buffer)) {
+            holdBeyond(buffer, kept, frames(buffer) - kept);
+        }
+    }
+
+    private static int frames(Object buffer) {
+        return switch (buffer) {
             case AudioBuffer block -> block.frames();
             case IntegerAudioBuffer block -> block.frames();
             case DoubleAudioBuffer block -> block.frames();
             default -> throw new IllegalStateException("not a sample block: " + buffer);
         };
+    }
+
+    /**
+     * Trims, mixes and resamples a block as {@link #trim(Object, boolean)} does, without the samples behind the end of
+     * the last packet.
+     *
+     * @param buffer the block
+     * @param decoded whether the block comes straight from the codec
+     */
+    private void keep(Object buffer, boolean decoded) {
+        var offset = 0;
+        var frames = frames(buffer);
         if (decoded) {
             var before = packetProduced;
             packetProduced += frames;
@@ -2099,6 +2273,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
             frames -= skipped;
         }
         if (frames > keepRemaining) {
+            holdBeyond(buffer, offset + (int) keepRemaining, frames - (int) keepRemaining);
             frames = (int) keepRemaining;
         }
         if (frames <= 0) {
@@ -2439,6 +2614,11 @@ public final class AudioStreamDecoder implements AutoCloseable {
         private final long streamStart;
 
         /**
+         * The presentation time of the track's first sample, in the track's time base, or {@link #UNKNOWN}.
+         */
+        private final long trackStart;
+
+        /**
          * The {@link AudioStreamDecoder#origin()} of a decode from the start, or {@link #UNKNOWN}.
          */
         private final long origin;
@@ -2497,6 +2677,7 @@ public final class AudioStreamDecoder implements AutoCloseable {
          *
          * @param track the track the timing describes
          * @param streamStart the timestamp of its first packet, or {@link #UNKNOWN}
+         * @param trackStart the presentation time of its first sample in its time base, or {@link #UNKNOWN}
          * @param origin the origin of a decode from the start, or {@link #UNKNOWN}
          * @param originRate the codec rate the origin counts in
          * @param exact whether the timestamps place packets to the sample
@@ -2506,11 +2687,12 @@ public final class AudioStreamDecoder implements AutoCloseable {
          * @param converges whether the codec, as the first packets left it, restarts converging within the pre-roll
          * @param start the state before the track's first packet, or {@code null}
          */
-        Timing(AudioTrack track, long streamStart, long origin, int originRate, boolean exact, int points,
+        Timing(AudioTrack track, long streamStart, long trackStart, long origin, int originRate, boolean exact, int points,
                boolean rounded, boolean converges, SeekPoints.Point start) {
             this.track = track;
             this.trackId = track.id();
             this.streamStart = streamStart;
+            this.trackStart = trackStart;
             this.origin = origin;
             this.originRate = originRate;
             this.exact = exact;
@@ -2683,7 +2865,27 @@ public final class AudioStreamDecoder implements AutoCloseable {
             var rate = rate();
             var skipMicros = track.sampleRate() > 0 ? track.skipSamples() * 1_000_000 / track.sampleRate() : 0;
             var originMicros = origin == UNKNOWN ? 0 : origin * 1_000_000 / rate;
-            return Math.max(0, micros) + skipMicros + originMicros - prerollMicros();
+            return Math.max(0, micros - startTimeMicros()) + skipMicros + originMicros - prerollMicros();
+        }
+
+        /**
+         * {@return the presentation time of the track's first sample in microseconds, zero when unknown}
+         */
+        long startTimeMicros() {
+            return trackStart == UNKNOWN ? 0 : track.timeBase().toMicros(trackStart);
+        }
+
+        /**
+         * Returns the index, among the samples a decode from the start of the track outputs at the codec rate, of the
+         * one presented at a time.
+         *
+         * @param micros the presentation time in microseconds
+         * @return the index, zero for a time before the first sample
+         */
+        long indexAt(long micros) {
+            var base = Rational.timeBaseOf(rate());
+            return Math.max(0, Rational.MICROSECONDS.rescale(Math.max(0, micros), base)
+                    - (trackStart == UNKNOWN ? 0 : track.timeBase().rescale(trackStart, base)));
         }
 
         /**

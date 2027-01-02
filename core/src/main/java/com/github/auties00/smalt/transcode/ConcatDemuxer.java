@@ -6,7 +6,9 @@ import com.github.auties00.smalt.container.Chapter;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.Timecode;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
 import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ReaderCalls;
 import com.github.auties00.smalt.internal.io.ReaderState;
@@ -68,9 +70,15 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     private SegmentedDemuxer.Listener listener;
 
     /**
-     * The duration each file declared when the demuxer was built, in microseconds, or -1 when it declared none.
+     * The time each file plays by what it declared when the demuxer was built, in microseconds, or -1 when it declared
+     * none.
      */
     private final long[] durations;
+
+    /**
+     * The first packets of each file, read to measure its earliest timestamp.
+     */
+    private final List<List<Packet>> heads = new ArrayList<>();
 
     /**
      * What changes while the demuxer reads, beside the files.
@@ -85,6 +93,16 @@ final class ConcatDemuxer implements SegmentedDemuxer {
          * The packets of the current file read ahead.
          */
         private final Backlog<Packet> ahead = new Backlog<>();
+
+        /**
+         * The packets of the current file to return before those of {@link #ahead}.
+         */
+        private final Backlog<Packet> released = new Backlog<>();
+
+        /**
+         * The hidden packets of each position that no presented one followed yet.
+         */
+        private final HiddenPackets[] hidden;
 
         /**
          * The start of the current file on the concatenated timeline, in microseconds.
@@ -137,6 +155,8 @@ final class ConcatDemuxer implements SegmentedDemuxer {
             started = new boolean[count];
             steps = new long[count];
             lastDts = new long[count];
+            hidden = new HiddenPackets[count];
+            Arrays.setAll(hidden, _ -> new HiddenPackets());
         }
 
         @Override
@@ -149,6 +169,10 @@ final class ConcatDemuxer implements SegmentedDemuxer {
             frameMicros = from.frameMicros;
             starting = from.starting;
             ahead.copyFrom(from.ahead);
+            released.copyFrom(from.released);
+            for (var index = 0; index < hidden.length; index++) {
+                hidden[index].copyFrom(from.hidden[index]);
+            }
             System.arraycopy(from.started, 0, started, 0, started.length);
             System.arraycopy(from.steps, 0, steps, 0, steps.length);
             System.arraycopy(from.lastDts, 0, lastDts, 0, lastDts.length);
@@ -181,6 +205,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
         this.state = calls.state();
         this.fileTracks = new ArrayList<>();
         this.positions = new ArrayList<>();
+        var stated = false;
         var total = 0L;
         var known = true;
         this.durations = new long[this.files.size()];
@@ -206,14 +231,28 @@ final class ConcatDemuxer implements SegmentedDemuxer {
             fileTracks.add(List.copyOf(mapped));
             positions.add(byId);
             var duration = demuxer.durationMicros();
-            durations[index] = duration < 0 ? -1 : duration;
             known &= duration >= 0;
-            total += Math.max(0, duration);
+            stated |= own.stream().anyMatch(Track::durationStated);
+            var origin = new Origin(index);
+            var head = new ArrayList<Packet>();
+            while (!origin.measured && head.size() < ORIGIN_PACKETS) {
+                var packet = demuxer.read();
+                if (packet == null) {
+                    break;
+                }
+                head.add(packet);
+                origin.add(packet);
+            }
+            heads.add(List.copyOf(head));
+            // a file plays from its earliest timestamp to its end, the time its duration names
+            durations[index] = duration < 0 ? -1
+                    : Math.max(0, duration - (origin.micros == Long.MAX_VALUE ? 0 : Math.max(0, origin.micros)));
+            total += Math.max(0, durations[index]);
         }
         var concatenated = new ArrayList<Track>();
         for (var track : first) {
             concatenated.add(known && this.files.size() > 1 ? withDuration(track,
-                    Rational.MICROSECONDS.rescale(total, track.timeBase())) : track);
+                    Rational.MICROSECONDS.rescale(total, track.timeBase()), stated) : track);
         }
         this.tracks = List.copyOf(concatenated);
         startFile();
@@ -240,12 +279,13 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      *
      * @param track the track to change
      * @param duration the duration in the track's time base
+     * @param stated whether the duration ends nothing ({@link Track#durationStated()})
      */
-    private static Track withDuration(Track track, long duration) {
+    private static Track withDuration(Track track, long duration, boolean stated) {
         return switch (track) {
-            case VideoTrack video -> video.toBuilder().duration(duration).build();
-            case AudioTrack audio -> audio.toBuilder().duration(duration).build();
-            case DataTrack data -> data.toBuilder().duration(duration).build();
+            case VideoTrack video -> video.toBuilder().duration(duration).durationStated(stated).build();
+            case AudioTrack audio -> audio.toBuilder().duration(duration).durationStated(stated).build();
+            case DataTrack data -> data.toBuilder().duration(duration).durationStated(stated).build();
         };
     }
 
@@ -273,7 +313,10 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      */
     private void startFile() throws IOException, MediaException, InterruptedException {
         var demuxer = files.get(state.file);
-        var origin = new Origin();
+        var origin = new Origin(state.file);
+        if (state.starting && state.ahead.isEmpty()) {
+            heads.get(state.file).forEach(state.ahead::add);
+        }
         // an interrupted measurement left its packets
         for (var packet : state.ahead) {
             origin.add(packet);
@@ -301,6 +344,8 @@ final class ConcatDemuxer implements SegmentedDemuxer {
      * The earliest time of the first packets of the current file.
      */
     private final class Origin {
+        private final int file;
+
         private long micros = Long.MAX_VALUE;
 
         private long firstMicros = Long.MIN_VALUE;
@@ -310,13 +355,17 @@ final class ConcatDemuxer implements SegmentedDemuxer {
          */
         private boolean measured;
 
+        private Origin(int file) {
+            this.file = file;
+        }
+
         private void add(Packet packet) {
-            var position = positions.get(state.file).get(packet.trackId());
+            var position = positions.get(file).get(packet.trackId());
             var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
             if (position == null || time == Packet.NO_TIMESTAMP) {
                 return;
             }
-            var at = files.get(state.file).tracks().get(position).timeBase().toMicros(time);
+            var at = files.get(file).tracks().get(position).timeBase().toMicros(time);
             micros = Math.min(micros, at);
             if (firstMicros == Long.MIN_VALUE) {
                 firstMicros = at;
@@ -425,8 +474,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
     @Override
     public long durationMicros() throws IOException, MediaException, InterruptedException {
         var total = 0L;
-        for (var demuxer : files) {
-            var duration = demuxer.durationMicros();
+        for (var duration : durations) {
             if (duration < 0) {
                 return -1;
             }
@@ -445,7 +493,7 @@ final class ConcatDemuxer implements SegmentedDemuxer {
             if (state.starting) {
                 startFile();
             }
-            if (state.ahead.isEmpty()) {
+            if (state.ahead.isEmpty() && state.released.isEmpty()) {
                 // the packets dropped before stay dropped, and the one read is held until it is returned: the listener
                 // may wait
                 calls.progress();
@@ -453,6 +501,9 @@ final class ConcatDemuxer implements SegmentedDemuxer {
                 if (packet == null) {
                     if (state.file + 1 >= files.size()) {
                         return null;
+                    }
+                    for (var hidden : state.hidden) {
+                        hidden.clear();
                     }
                     state.file++;
                     state.offsetMicros = fileEnd();
@@ -463,9 +514,19 @@ final class ConcatDemuxer implements SegmentedDemuxer {
                 state.ahead.add(packet);
                 calls.progress();
             }
-            var mapped = map(state.ahead.poll());
-            if (mapped != null) {
-                return mapped;
+            if (!state.released.isEmpty()) {
+                return map(state.released.poll());
+            }
+            var packet = state.ahead.poll();
+            var position = positions.get(state.file).get(packet.trackId());
+            if (position == null) {
+                continue;
+            }
+            // pictures that end a file hidden are not joined: the next file starts in their place
+            var track = files.get(state.file).tracks().get(position);
+            if (!(track instanceof VideoTrack) || state.hidden[position].pass(packet, PlayedLength.end(track))) {
+                state.hidden[position].release(state.released);
+                state.released.add(packet);
             }
         }
     }
@@ -484,6 +545,10 @@ final class ConcatDemuxer implements SegmentedDemuxer {
         var own = files.get(state.file).tracks().get(position);
         var target = tracks.get(position);
         var timeBase = target.timeBase();
+        if (!own.timeBase().equals(timeBase)) {
+            // the delay of a stamp is in the time base the packet leaves
+            packet = PacketTimes.exact(packet);
+        }
         var shift = Rational.MICROSECONDS.rescale(state.offsetMicros - state.originMicros, timeBase);
         var pts = packet.pts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP
                 : own.timeBase().rescale(packet.pts(), timeBase) + shift;
@@ -508,7 +573,12 @@ final class ConcatDemuxer implements SegmentedDemuxer {
         var starts = state.file > 0 && !state.started[position];
         state.started[position] = true;
         if (starts && listener != null) {
-            listener.segmentStarted(target.id(), fileTracks.get(state.file).get(position), state.offsetMicros);
+            var track = fileTracks.get(state.file).get(position);
+            // the times of the file count from its zero, those of its packets from that of the concatenation now
+            listener.segmentStarted(target.id(), track.duration() < 0 ? track
+                            : withDuration(track, Math.max(0, track.duration() + shift), track.durationStated()),
+                    time == Packet.NO_TIMESTAMP ? state.offsetMicros
+                            : Math.max(state.offsetMicros, timeBase.toMicros(time)));
         }
         return packet.withTrackId(target.id()).withTiming(pts, dts, duration);
     }

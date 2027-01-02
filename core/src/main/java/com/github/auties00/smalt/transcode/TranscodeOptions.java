@@ -181,6 +181,18 @@ public final class TranscodeOptions {
     /**
      * {@return the start of the kept range, a presentation time in microseconds; zero or more; 0, the
      * start of the input, by default}
+     *
+     * <p>The times of the range count from time zero of the input, in every container: the zero its packets'
+     * timestamps,
+     * the readers' seeks and durations count from. An input whose media begins later plays nothing before, and that
+     * part of the range stays empty in the output too; the zero of an MPEG transport stream, whose clock starts
+     * anywhere, is its earliest presentation time. {@link com.github.auties00.smalt.container.Containers#startMicros}
+     * tells when the media of a file begins, so this keeps the first three seconds of any file:
+     * {@snippet :
+     * options.range(Containers.startMicros(source), Containers.startMicros(source) + 3_000_000);
+     * }
+     * A range in which nothing of the input plays is refused with an {@link IllegalArgumentException} that names the
+     * start and the end of the media, once the input was read up to it.
      */
     public long startMicros() {
         return startMicros;

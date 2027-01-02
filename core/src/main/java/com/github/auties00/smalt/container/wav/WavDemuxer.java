@@ -440,7 +440,7 @@ public final class WavDemuxer implements Demuxer {
             var inner = (AudioTrack) coded.tracks().getFirst();
             if (inner.duration() < 0 && header.sampleCount() > 0) {
                 inner = inner.toBuilder().duration(Rational.timeBaseOf(header.sampleRate)
-                        .rescale(header.sampleCount(), inner.timeBase())).build();
+                        .rescale(header.sampleCount(), inner.timeBase())).durationStated(true).build();
             }
             this.track = inner;
             this.tracks = List.of(track);
@@ -492,7 +492,10 @@ public final class WavDemuxer implements Demuxer {
             this.sampleLimit = -1;
             skip = Math.max(0, header.codec == Codec.ATRAC9 ? header.factDelay : header.factSkip);
             var coded = dataEnd < 0 ? -1 : (dataEnd - dataStart + frameSize - 1) / frameSize * unitSamples;
-            frames = header.sampleCount() >= 0 ? header.sampleCount() : coded < 0 ? -1 : Math.max(0, coded - skip);
+            var played = coded < 0 ? -1 : Math.max(0, coded - skip);
+            // a count that leaves out whole units of the data is out of date, not the padding of the last one
+            frames = header.sampleCount() >= 0 && played - header.sampleCount() < 2L * unitSamples
+                    ? header.sampleCount() : played;
         } else if (header.payload == Payload.ADPCM) {
             this.unitSamples = header.unitSamples;
             this.codeSize = header.codeSize;
@@ -500,7 +503,9 @@ public final class WavDemuxer implements Demuxer {
             var codedSamples = dataEnd < 0 ? -1 : codedSamples(header.codec, dataEnd - dataStart);
             var factSamples = header.sampleCount();
             if (factSamples > 0) {
-                frames = codedSamples < 0 ? factSamples : Math.min(codedSamples, factSamples);
+                // a count that leaves out a whole block of the data is out of date, not the padding of the last one
+                frames = codedSamples < 0 ? factSamples
+                        : codedSamples - factSamples >= unitSamples ? codedSamples : Math.min(codedSamples, factSamples);
             } else {
                 frames = codedSamples;
             }

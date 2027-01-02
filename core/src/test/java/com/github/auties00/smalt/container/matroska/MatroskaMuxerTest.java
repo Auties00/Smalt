@@ -150,6 +150,181 @@ class MatroskaMuxerTest {
         assertEquals(decodedIn.length, decodedOut.length, "ffmpeg decodes the same number of samples");
     }
 
+    @Test
+    @DisplayName("a copy of a copy of Opus starts when the file of ffmpeg does, whatever container it came from")
+    void opusStart() throws Exception {
+        var file = Fixtures.read(Fixtures.tone("webm", 440, 48_000, 2, 1.01, List.of("-c:a", "libopus")));
+        var start = ContainerProbe.probe(MuxSupport.save("opus-start.webm", file)).packets().getFirst().pts();
+        for (var copy = 1; copy <= 3; copy++) {
+            var source = MuxSupport.demux(file);
+            file = MuxSupport.toMemory(source.tracks(), source.order(),
+                    sink -> new MatroskaMuxer(sink, MatroskaMuxerOptions.webm()));
+            var probe = ContainerProbe.probe(MuxSupport.save("opus-start-" + copy + ".webm", file));
+            assertEquals(start, probe.packets().getFirst().pts(), "start of copy " + copy + " in ffprobe");
+        }
+    }
+
+    /** {@return where the value of the only segment Duration of a file lies} */
+    private static int durationOffset(byte[] file, double value) {
+        var wanted = new byte[11];
+        java.nio.ByteBuffer.wrap(wanted).putShort((short) 0x4489).put((byte) 0x88).putDouble(value);
+        for (var offset = 0; offset + wanted.length <= file.length; offset++) {
+            if (java.util.Arrays.equals(file, offset, offset + wanted.length, wanted, 0, wanted.length)) {
+                return offset + 3;
+            }
+        }
+        throw new AssertionError("no segment Duration of " + value);
+    }
+
+    @ParameterizedTest(name = "video {0} s late, sound {1} s late")
+    @org.junit.jupiter.params.provider.CsvSource({"0, 5", "5, 0", "5, 5", "5, 2"})
+    @DisplayName("a length stated without the start cuts neither pictures nor sound that begin late")
+    void statedLengthOfBoth(int videoDelay, int audioDelay) throws Exception {
+        var input = Fixtures.read(Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=25",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"), List.of("-t", "4", "-c:v", "libx264", "-bf",
+                "2", "-g", "25", "-c:a", "aac")));
+        var source = MuxSupport.demux(input);
+        var file = MuxSupport.toMemory(source.tracks(), source.order(), MatroskaMuxer::new);
+        var late = new ArrayList<Packet>();
+        for (var packet : source.order()) {
+            var track = source.tracks().stream().filter(each -> each.id() == packet.trackId()).findFirst().orElseThrow();
+            var delay = Rational.MICROSECONDS.rescale(1_000_000L * (track instanceof VideoTrack ? videoDelay : audioDelay),
+                    track.timeBase());
+            late.add(packet.withTiming(packet.pts() == Packet.NO_TIMESTAMP ? packet.pts() : packet.pts() + delay,
+                    packet.dts() == Packet.NO_TIMESTAMP ? packet.dts() : packet.dts() + delay, packet.duration()));
+        }
+        var shifted = MuxSupport.toMemory(source.tracks(), late, MatroskaMuxer::new);
+        java.nio.ByteBuffer.wrap(shifted).putDouble(durationOffset(shifted, MatroskaStructure.check(shifted).duration),
+                MatroskaStructure.check(file).duration);
+        for (var container : List.of(com.github.auties00.smalt.transcode.OutputContainer.MP4,
+                com.github.auties00.smalt.transcode.OutputContainer.MOV,
+                com.github.auties00.smalt.transcode.OutputContainer.FRAGMENTED_MP4,
+                com.github.auties00.smalt.transcode.OutputContainer.MATROSKA)) {
+            var copy = MediaSink.memory();
+            com.github.auties00.smalt.transcode.Transcoder.transcode(com.github.auties00.smalt.io.MediaSource.of(shifted),
+                    copy, com.github.auties00.smalt.transcode.TranscodeOptions.remux(container));
+            var probe = ContainerProbe.probe(MuxSupport.save("late-" + videoDelay + "-" + audioDelay + "-" + container + "."
+                    + container.extension(), copy.toByteArray()));
+            for (var stream : probe.streams()) {
+                var video = stream.fields().get("codec_type").equals("video");
+                var unit = stream.fields().get("time_base").split("/");
+                var packets = probe.packets().stream().filter(packet -> packet.stream() == stream.index()).toList();
+                var expected = source.order().stream().filter(packet -> source.tracks().stream()
+                        .anyMatch(track -> track.id() == packet.trackId() && track instanceof VideoTrack == video)).count();
+                assertEquals(expected, packets.size(), container + ": packets of " + stream.fields().get("codec_type"));
+                var first = packets.stream().mapToLong(ContainerProbe.ProbePacket::pts).min().orElseThrow();
+                assertEquals(video ? videoDelay : audioDelay, first * Double.parseDouble(unit[0])
+                        / Double.parseDouble(unit[1]), 0.03, container + ": start of " + stream.fields().get("codec_type"));
+            }
+        }
+    }
+
+    @ParameterizedTest(name = "{1}, {0} ms late")
+    @org.junit.jupiter.params.provider.CsvSource({"0, 2", "300, 2", "1500, 2", "2000, 2", "5000, 2", "300, 4", "2000, 4",
+            "5000, 4", "2000, 0"})
+    @DisplayName("pictures that begin later than the sound are shown at their times in a fragmented copy")
+    void latePicturesFragmented(int millis, int reordered) throws Exception {
+        var input = Fixtures.read(Fixtures.ffmpeg("mkv", List.of("-f", "lavfi", "-i", "testsrc2=size=64x48:rate=25",
+                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000"), List.of("-t", "6", "-c:v", "libx264", "-bf",
+                String.valueOf(reordered), "-b_strategy", "0", "-g", "50", "-c:a", "aac")));
+        var source = MuxSupport.demux(input);
+        var late = new ArrayList<Packet>();
+        var expected = new ArrayList<Long>();
+        for (var packet : source.order()) {
+            var track = source.tracks().stream().filter(each -> each.id() == packet.trackId()).findFirst().orElseThrow();
+            if (!(track instanceof VideoTrack)) {
+                late.add(packet);
+                continue;
+            }
+            var delay = Rational.MICROSECONDS.rescale(1_000L * millis, track.timeBase());
+            late.add(packet.withTiming(packet.pts() + delay, packet.dts() == Packet.NO_TIMESTAMP ? packet.dts()
+                    : packet.dts() + delay, packet.duration()));
+            expected.add(track.timeBase().toMicros(packet.pts() + delay));
+        }
+        expected.sort(null);
+        var copy = MediaSink.memory();
+        com.github.auties00.smalt.transcode.Transcoder.transcode(com.github.auties00.smalt.io.MediaSource.of(
+                MuxSupport.toMemory(source.tracks(), late, MatroskaMuxer::new)), copy, com.github.auties00.smalt.transcode
+                .TranscodeOptions.remux(com.github.auties00.smalt.transcode.OutputContainer.FRAGMENTED_MP4));
+        var probe = ContainerProbe.probe(MuxSupport.save("fragmented-late-" + millis + "-" + reordered + ".mp4",
+                copy.toByteArray()));
+        for (var stream : probe.streams()) {
+            if (stream.fields().get("codec_type").equals("video")) {
+                var unit = stream.fields().get("time_base").split("/");
+                var shown = probe.packets().stream().filter(packet -> packet.stream() == stream.index()).map(packet ->
+                        Math.round(packet.pts() * 1e6 * Integer.parseInt(unit[0]) / Integer.parseInt(unit[1]))).sorted().toList();
+                MuxSupport.assertTimesClose(expected, shown, 1_500);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("a live file cuts no packet in the middle by a length stated too short, and the last one by its own")
+    void liveRoundedLengths() throws Exception {
+        var source = MuxSupport.demux(Fixtures.read(Fixtures.tone("mka", 440, 48_000, 2, 1, List.of("-c:a", "aac"))));
+        var track = source.tracks().getFirst();
+        var shorter = Rational.MILLISECONDS.rescale(3, track.timeBase());
+        var packets = new ArrayList<Packet>();
+        for (var packet : source.order()) {
+            var whole = Rational.timeBaseOf(48_000).rescale(1024, track.timeBase());
+            packets.add(packet.withTiming(packet.pts(), packet.dts(), whole - shorter));
+        }
+        var file = MuxSupport.toMemory(source.tracks(), packets, sink -> new MatroskaMuxer(sink,
+                MatroskaMuxerOptions.builder().live(true).build()));
+        var read = MuxSupport.demux(file).order();
+        assertEquals(packets.size(), read.size());
+        for (var index = 0; index < read.size(); index++) {
+            assertEquals(index == read.size() - 1, read.get(index).sideData().discardEnd() > 0, "packet " + index);
+        }
+    }
+
+    static Stream<Arguments> soundCodecs() {
+        return Stream.of(Arguments.of("m4a", "aac"), Arguments.of("mp3", "libmp3lame"), Arguments.of("mka", "ac3"),
+                Arguments.of("mka", "eac3"), Arguments.of("ogg", "libopus"), Arguments.of("ogg", "libvorbis"),
+                Arguments.of("flac", "flac"), Arguments.of("wav", "pcm_s16le"));
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @MethodSource("soundCodecs")
+    @DisplayName("a length the file states without the start of the sound cuts nothing of it")
+    void statedLengthCutsNothing(String container, String codec) throws Exception {
+        var input = Fixtures.read(Fixtures.tone(container, 440, 48_000, 2, 1.5, List.of("-c:a", codec)));
+        var source = MuxSupport.demux(input);
+        var file = MuxSupport.toMemory(source.tracks(), source.order(), MatroskaMuxer::new);
+        var late = new ArrayList<Packet>();
+        var parsed = MuxSupport.demux(file);
+        for (var packet : parsed.order()) {
+            var second = Rational.MICROSECONDS.rescale(1_000_000, parsed.tracks().getFirst().timeBase());
+            late.add(packet.withTiming(packet.pts() + second, packet.dts() + second, packet.duration()));
+        }
+        // as mkvmerge writes sound that starts late: the segment states the length, and its times start a second later
+        var shifted = MuxSupport.toMemory(parsed.tracks(), late, MatroskaMuxer::new);
+        var length = MatroskaStructure.check(file).duration;
+        var at = durationOffset(shifted, MatroskaStructure.check(shifted).duration);
+        java.nio.ByteBuffer.wrap(shifted).putDouble(at, length);
+        try (var whole = com.github.auties00.smalt.container.Containers.openDemuxer(
+                com.github.auties00.smalt.io.MediaSource.of(shifted))) {
+            var track = whole.tracks().getFirst();
+            assertTrue(track.durationStated(), "a stated duration");
+            var packets = 0;
+            while (whole.read() != null) {
+                packets++;
+            }
+            assertEquals(late.size(), packets, "packets");
+            assertEquals(length / 1000 + 1, whole.durationMicros() / 1e6, 0.05, "the packets tell the end once read");
+        }
+        var copy = MediaSink.memory();
+        com.github.auties00.smalt.transcode.Transcoder.transcode(com.github.auties00.smalt.io.MediaSource.of(shifted), copy,
+                com.github.auties00.smalt.transcode.TranscodeOptions.remux(codec.equals("libvorbis")
+                        ? com.github.auties00.smalt.transcode.OutputContainer.MATROSKA
+                        : com.github.auties00.smalt.transcode.OutputContainer.MP4));
+        var probe = ContainerProbe.probe(MuxSupport.save("stated-" + codec + ".bin", copy.toByteArray()));
+        var unit = probe.streams().getFirst().fields().get("time_base").split("/");
+        var seconds = Double.parseDouble(unit[0]) / Double.parseDouble(unit[1]);
+        assertEquals(1.0, probe.packets().getFirst().pts() * seconds, 0.06, "start of the copy in ffprobe");
+        assertEquals(length / 1000 + 1, probe.packets().getLast().pts() * seconds, 0.16, "last packet of the copy in ffprobe");
+    }
+
     @ParameterizedTest(name = "{0} samples")
     @org.junit.jupiter.params.provider.ValueSource(ints = {1, 1000, 69_999, 70_000, 70_001})
     @DisplayName("ends the segment Duration on the last sample, finer than a millisecond, so no sample is cut")

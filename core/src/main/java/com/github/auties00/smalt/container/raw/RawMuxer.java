@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.container.ContainerFormat;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.internal.io.ByteWriter;
@@ -128,6 +129,11 @@ public final class RawMuxer implements Muxer {
      * packet without a duration is written.
      */
     private long packetDurations;
+
+    /**
+     * The time the track starts, in its time base, which the file does not store.
+     */
+    private long start;
 
     /**
      * The CRC-16 of the MP3 frames after the tag frame, as the LAME tag records it.
@@ -405,6 +411,9 @@ public final class RawMuxer implements Muxer {
                     reserveXing(packet.data());
                 }
                 if (xingPosition >= 0) {
+                    if (frameCount == 0) {
+                        start = PlayedLength.start(packet);
+                    }
                     recordFrame(packet.data());
                     packetDurations = packet.duration() > 0 && packetDurations >= 0
                             ? packetDurations + packet.duration() : -1;
@@ -530,8 +539,8 @@ public final class RawMuxer implements Muxer {
         var skip = audio.skipSamples();
         long content;
         var sampleBase = Rational.timeBaseOf(xingRate);
-        if (track.duration() >= 0) {
-            content = track.timeBase().rescale(track.duration(), sampleBase);
+        if (PlayedLength.end(track) >= 0) {
+            content = PlayedLength.of(track, start, sampleBase);
         } else if (packetDurations > 0) {
             content = track.timeBase().rescale(packetDurations, sampleBase) - skip;
         } else {
@@ -636,6 +645,7 @@ public final class RawMuxer implements Muxer {
         var minimumKbps = this.minimumKbps;
         var frameSamples = this.frameSamples;
         var packetDurations = this.packetDurations;
+        var start = this.start;
         var musicCrc = this.musicCrc;
         var track = this.track;
         var config = this.config;
@@ -662,6 +672,7 @@ public final class RawMuxer implements Muxer {
             this.minimumKbps = minimumKbps;
             this.frameSamples = frameSamples;
             this.packetDurations = packetDurations;
+            this.start = start;
             this.musicCrc = musicCrc;
             this.track = track;
             this.config = config;

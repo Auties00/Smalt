@@ -810,6 +810,27 @@ public final class AudioConfigs {
     }
 
     /**
+     * Returns the number of samples an ALAC packet holds: what its first element states when it is a partial frame, as
+     * the last one of a stream is, and otherwise the frame length of the stream.
+     *
+     * @param data the packet
+     * @param frameLength the frame length of the stream
+     * @return the samples per channel
+     */
+    public static int alacFrameSamples(byte[] data, int frameLength) {
+        // the element type (3 bits), its instance (4), 12 unused bits, the partial frame flag, the shift (2) and the
+        // escape flag come before the 32-bit sample count
+        if (data.length < 7 || (data[0] & 0xFF) >> 5 > 1 || (data[2] & 0x10) == 0) {
+            return frameLength;
+        }
+        var samples = 0L;
+        for (var bit = 23; bit < 55; bit++) {
+            samples = samples << 1 | data[bit >> 3] >> 7 - (bit & 7) & 1;
+        }
+        return samples > 0 && samples <= frameLength ? (int) samples : frameLength;
+    }
+
+    /**
      * Parses an {@code ALACSpecificConfig}, per Apple's ALAC magic cookie description.
      *
      * @param config the 24-byte configuration

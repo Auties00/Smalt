@@ -108,8 +108,7 @@ class AudioStreamGapTest {
         for (var index = 0; index < 5; index++) {
             expected.add((21 + index) + "x1024");
         }
-        // the last packet's declared 23 ms trims it to 1014 samples
-        expected.set(expected.size() - 1, "25x" + Rational.MILLISECONDS.rescale(23, Rational.timeBaseOf(44_100)));
+        // the last packet declares 23 ms for its 23.2: the ten samples that the rounding leaves out are sound, not padding
         assertEquals(expected, runs(decode(track, packets)));
     }
 
@@ -143,16 +142,19 @@ class AudioStreamGapTest {
     }
 
     @Test
-    @DisplayName("keeps the samples joined when the timestamps drift from them in every packet")
-    void drift() throws MediaException, InterruptedException {
-        // 960-sample packets whose container counts 1024 samples each, so every packet starts 64 samples late
+    @DisplayName("keeps the pauses of a stream whose packets all lie the same time apart")
+    void evenPauses() throws MediaException, InterruptedException {
+        // discontinuous transmission: 20 ms of sound every 400 ms, each packet said to last until the next
         var track = track(48_000, Rational.timeBaseOf(48_000));
         var packets = new ArrayList<Packet>();
         for (var index = 0; index < 10; index++) {
-            packets.add(packet(index + 1, 960, index * 1024L, 1024));
+            packets.add(packet(index + 1, 960, index * 19_200L, 19_200));
         }
         var expected = new ArrayList<String>();
         for (var index = 0; index < 10; index++) {
+            if (index > 0) {
+                expected.add("0x18240");
+            }
             expected.add((index + 1) + "x960");
         }
         assertEquals(expected, runs(decode(track, packets)));

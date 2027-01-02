@@ -11,6 +11,7 @@ import com.github.auties00.smalt.container.caf.CafMuxer;
 import com.github.auties00.smalt.container.dash.DashDemuxer;
 import com.github.auties00.smalt.container.flac.FlacDemuxer;
 import com.github.auties00.smalt.container.hls.HlsDemuxer;
+import com.github.auties00.smalt.container.internal.PresentationStart;
 import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.container.matroska.MatroskaDocType;
@@ -429,6 +430,28 @@ public final class Containers {
             }
         }
         return null;
+    }
+
+    /**
+     * Returns when the media of a file begins to play: the earliest presentation time of its video and audio, counted
+     * from time zero of the file as the timestamps of its packets, seeks and the ranges of a transcode are. It is zero
+     * in most files, and later in one whose media starts late, such as a segment of a stream.
+     *
+     * <p>Reads the index of an MP4 file, and the first packets of a file of any other container.
+     *
+     * @param source the file, read from offset zero; not closed
+     * @return the time in microseconds, or {@code 0} when the file holds no media with timestamps
+     * @throws IOException if reading the source fails
+     * @throws MediaException.Malformed if the input is corrupt
+     * @throws MediaException.Unsupported if the container is not recognized
+     * @throws MediaException.LimitExceeded if the input exceeds the default limits
+     * @throws MediaException if the content cannot be handled for another reason
+     * @throws InterruptedException if the thread is interrupted
+     */
+    public static long startMicros(MediaSource source) throws IOException, MediaException, InterruptedException {
+        try (var demuxer = openDemuxer(source)) {
+            return Math.max(0, PresentationStart.micros(demuxer));
+        }
     }
 
     /**

@@ -4,11 +4,10 @@ package com.github.auties00.smalt.audio;
  * Places the packets of an audio track that present samples on the track's timeline, deciding where a decode from the
  * start fills a gap between two packets with silence and where it joins their samples.
  *
- * <p>The state is what a later decision depends on: the end of the samples the last presenting packet presented, its
- * timestamp and declared duration, and whether the timestamps were seen to follow the codec's samples exactly or
- * within the rounding of millisecond timestamps. Positions count samples at the codec rate. A
- * {@link AudioStreamDecoder} decides with one instance, and a seek replays the decisions of a decode from the start
- * with another, fed the same packets, so that both agree on every gap.
+ * <p>The state is the end of the samples the last presenting packet presented, and whether the timestamps were seen to
+ * be less precise than the container states. Positions count samples at the codec
+ * rate. A {@link AudioStreamDecoder} decides with one instance, and a seek replays the decisions of a decode from the
+ * start with another, fed the same packets, so that both agree on every gap.
  *
  * <p>Instances are not thread-safe.
  */
@@ -19,6 +18,11 @@ final class PacketTimeline {
     static final long UNKNOWN = Long.MIN_VALUE;
 
     /**
+     * The small overlaps that show timestamps to be rounded; a single one may be a fault of its own.
+     */
+    private static final int COARSE_OVERLAPS = 2;
+
+    /**
      * The end, on the track's timeline, of the samples the last presenting packet presented, or {@link #UNKNOWN}
      * before the first one and after one that overlapped the samples before it by more than the rounding of the
      * timestamps.
@@ -26,137 +30,100 @@ final class PacketTimeline {
     private long presentedEnd = UNKNOWN;
 
     /**
-     * The timestamp of the last presenting packet, or {@link #UNKNOWN} when it had none.
+     * The largest difference between a packet's timestamp and the end of the samples before it that the precision the
+     * container states for its timestamps explains.
      */
-    private long presentedIndex = UNKNOWN;
+    private long tolerance;
 
     /**
-     * The declared duration of the last presenting packet, or -1 when it declared none.
+     * The largest difference that timestamps of a millisecond's precision explain, at least {@link #tolerance}.
      */
-    private long presentedDeclared = -1;
+    private long coarseTolerance;
 
     /**
-     * Whether a presenting packet started where the one before it ended, give or take {@link #jitterTolerance}.
+     * The number of packets that started a little before the end of the samples before them, up to
+     * {@value #COARSE_OVERLAPS}, which show the timestamps less precise than the container states.
      */
-    private boolean contiguous;
+    private int overlaps;
 
     /**
-     * Whether a presenting packet started exactly where the one before it ended, within {@link #gapTolerance}.
+     * Whether the last packet was one of {@link #overlaps}: its own timestamp is then too early, and with it the gap
+     * measured from it too long.
      */
-    private boolean exactTransition;
+    private boolean early;
 
     /**
-     * Whether a presenting packet started a little before or after the end of the one before it, or overlapped it.
+     * Whether a packet started where the one before it ended, within {@link #tolerance}, or the timestamps are known to
+     * be exact: until then a small gap may be the rounding of a file that holds the times of a coarser one.
      */
-    private boolean inexact;
+    private boolean exact;
 
     /**
-     * The index of the last placed packet after which the timeline treats gaps differently than before it,
-     * {@link #UNKNOWN} when none did, or {@link Long#MAX_VALUE} once a restart lost it.
+     * How far the samples joined since the last gap filled lie behind the timestamps, in samples: the sum of the small
+     * differences left out. Rounding keeps it within {@link #coarseTolerance}.
      */
-    private long changedAt = UNKNOWN;
+    private long behind;
 
     /**
-     * The largest difference between a packet's timestamp and the end of the samples before it that the rounding of
-     * the track's time base explains.
+     * The value {@link #exact} starts with.
      */
-    private long gapTolerance;
-
-    /**
-     * The largest difference that timestamps of a millisecond's precision explain, at least {@link #gapTolerance}.
-     */
-    private long jitterTolerance;
+    private final boolean trusted;
 
     /**
      * Constructs a timeline with no packet placed.
      *
-     * @param gapTolerance the rounding of the track's time base, in samples
-     * @param jitterTolerance the rounding of millisecond timestamps, in samples, at least {@code gapTolerance}
+     * @param tolerance the rounding of the timestamps by their stated precision, in samples
+     * @param coarseTolerance the rounding of millisecond timestamps, in samples, at least {@code tolerance}
+     * @param trusted whether the timestamps count samples, so that the smallest gap is one from the start
      */
-    PacketTimeline(long gapTolerance, long jitterTolerance) {
-        this.gapTolerance = gapTolerance;
-        this.jitterTolerance = jitterTolerance;
+    PacketTimeline(long tolerance, long coarseTolerance, boolean trusted) {
+        this.trusted = trusted;
+        this.exact = trusted;
+        this.tolerance = tolerance;
+        this.coarseTolerance = coarseTolerance;
     }
 
     /**
      * Places a packet that presents samples and returns the silence that fills the gap before it.
      *
-     * <p>A gap is filled only when it exceeds the rounding of the timestamps, {@link #gapTolerance} once packets were
-     * seen to follow each other exactly and none missed, {@link #jitterTolerance} otherwise, and the timestamps were
-     * shown to follow the codec's samples: an earlier packet started where the one before it ended, or the last
-     * presenting packet presented its declared duration. Smaller differences and overlaps mark the timestamps
-     * inexact and leave the samples joined. A packet that overlaps the samples before it by more than the rounding
-     * leaves the end unknown, so the packet after it follows it without a gap whatever its timestamp.
+     * <p>A gap is filled when it exceeds the rounding of the timestamps, from the second packet on: by the precision
+     * the container states, or by milliseconds until a packet followed the one before it exactly and once two started a
+     * little early, as no exact timestamp does. Smaller gaps and overlaps leave the samples joined, but they are added
+     * up: rounding cancels out, and a sum that exceeds that of millisecond timestamps, as of a recorder whose clock is
+     * slow, is filled. A packet that overlaps the samples before it by more than the rounding leaves the end unknown, so the packet
+     * after it follows it without a gap whatever its timestamp. Nothing else joins packets: a stream whose packets all
+     * lie the same time apart, longer than they last, is a stream of pauses, as a voice message coded with
+     * discontinuous transmission is.
      *
      * @param index the packet's timestamp in samples, or {@link #UNKNOWN} when it has none
      * @param skip the samples its discard start drops
-     * @param declared its declared duration in samples, or -1 when it declares none
      * @return the number of samples of silence before the packet's samples, 0 for none
      */
-    long place(long index, long skip, long declared) {
+    long place(long index, long skip) {
         if (index == UNKNOWN) {
-            presentedIndex = UNKNOWN;
-            presentedDeclared = declared;
             return 0;
         }
         var start = index + skip;
-        var before = flags();
-        var anchored = true;
-        var fill = 0L;
-        if (presentedEnd != UNKNOWN) {
-            var gap = start - presentedEnd;
-            if (Math.abs(gap) <= gapTolerance) {
-                exactTransition = true;
-                contiguous = true;
-            } else if (gap > (exactTransition && !inexact ? gapTolerance : jitterTolerance)) {
-                if (contiguous || presentedAsDeclared()) {
-                    fill = gap;
-                }
-            } else {
-                inexact = true;
-                contiguous |= Math.abs(gap) <= jitterTolerance;
-                anchored = gap >= -jitterTolerance;
-            }
+        var end = presentedEnd != UNKNOWN;
+        var gap = end ? start - presentedEnd : 0;
+        presentedEnd = gap >= -coarseTolerance ? start : UNKNOWN;
+        var afterEarly = early;
+        early = gap < -tolerance && gap >= -coarseTolerance;
+        if (early && overlaps < COARSE_OVERLAPS) {
+            overlaps++;
         }
-        presentedEnd = anchored ? start : UNKNOWN;
-        presentedIndex = index;
-        presentedDeclared = declared;
-        if (flags() != before && changedAt != Long.MAX_VALUE) {
-            changedAt = index;
+        var bound = overlaps == COARSE_OVERLAPS || afterEarly || !exact ? coarseTolerance : tolerance;
+        exact |= end && Math.abs(gap) <= tolerance;
+        if (gap > bound) {
+            return gap;
         }
-        return fill;
-    }
-
-    /**
-     * {@return the flags that decide how gaps are treated, as bits}
-     */
-    private int flags() {
-        return (contiguous ? 1 : 0) | (exactTransition ? 2 : 0) | (inexact ? 4 : 0);
-    }
-
-    /**
-     * Returns the index of the last placed packet after which the timeline treats gaps differently than before it.
-     * The flags only ever change one way until a restart, so a timeline that reached a later packet treats gaps as
-     * this one did after any packet past the returned index.
-     *
-     * @return the index, {@link #UNKNOWN} when no packet changed them, or {@link Long#MAX_VALUE} when a restart lost
-     * track of them
-     */
-    long changedAt() {
-        return changedAt;
-    }
-
-    /**
-     * Takes how another timeline treats gaps, for a timeline that has placed no packet yet and continues the track at
-     * a packet past {@link #changedAt()} of the other.
-     *
-     * @param other the timeline of a decode from the start of the track at or after that packet
-     */
-    void treatGapsAs(PacketTimeline other) {
-        contiguous = other.contiguous;
-        exactTransition = other.exactTransition;
-        inexact = other.inexact;
-        changedAt = other.changedAt;
+        behind = presentedEnd == UNKNOWN ? 0 : behind + gap;
+        if (behind <= coarseTolerance) {
+            return 0;
+        }
+        var sum = behind;
+        behind = 0;
+        return sum;
     }
 
     /**
@@ -171,32 +138,19 @@ final class PacketTimeline {
     }
 
     /**
-     * Returns whether the last presenting packet presented its declared duration, give or take the rounding of the
-     * timestamps.
-     *
-     * @return {@code true} when the packet had a timestamp and a duration and its samples filled it
-     */
-    private boolean presentedAsDeclared() {
-        return presentedIndex != UNKNOWN && presentedDeclared > 0
-                && Math.abs(presentedEnd - presentedIndex - presentedDeclared) <= jitterTolerance;
-    }
-
-    /**
      * Starts the timeline afresh, as a codec configuration change does, with the tolerances of the new codec rate.
      *
-     * @param gapTolerance the rounding of the track's time base, in samples
-     * @param jitterTolerance the rounding of millisecond timestamps, in samples
+     * @param tolerance the rounding of the timestamps by their stated precision, in samples
+     * @param coarseTolerance the rounding of millisecond timestamps, in samples
      */
-    void restart(long gapTolerance, long jitterTolerance) {
+    void restart(long tolerance, long coarseTolerance) {
         presentedEnd = UNKNOWN;
-        presentedIndex = UNKNOWN;
-        presentedDeclared = -1;
-        contiguous = false;
-        exactTransition = false;
-        inexact = false;
-        changedAt = Long.MAX_VALUE;
-        this.gapTolerance = gapTolerance;
-        this.jitterTolerance = jitterTolerance;
+        overlaps = 0;
+        early = false;
+        behind = 0;
+        exact = trusted;
+        this.tolerance = tolerance;
+        this.coarseTolerance = coarseTolerance;
     }
 
     /**
@@ -206,62 +160,57 @@ final class PacketTimeline {
      */
     void copyFrom(PacketTimeline other) {
         presentedEnd = other.presentedEnd;
-        presentedIndex = other.presentedIndex;
-        presentedDeclared = other.presentedDeclared;
-        contiguous = other.contiguous;
-        exactTransition = other.exactTransition;
-        inexact = other.inexact;
-        changedAt = other.changedAt;
-        gapTolerance = other.gapTolerance;
-        jitterTolerance = other.jitterTolerance;
+        tolerance = other.tolerance;
+        coarseTolerance = other.coarseTolerance;
+        overlaps = other.overlaps;
+        early = other.early;
+        behind = other.behind;
+        exact = other.exact;
     }
 
     /**
      * {@return a copy of this timeline}
      */
     PacketTimeline copy() {
-        var copy = new PacketTimeline(gapTolerance, jitterTolerance);
+        var copy = new PacketTimeline(tolerance, coarseTolerance, trusted);
         copy.copyFrom(this);
         return copy;
     }
 
     /**
-     * {@return the rounding of the track's time base, in samples}
+     * {@return the rounding of the timestamps by their stated precision, in samples}
      */
-    long gapTolerance() {
-        return gapTolerance;
+    long tolerance() {
+        return tolerance;
     }
 
     /**
      * {@return the rounding of millisecond timestamps, in samples}
      */
-    long jitterTolerance() {
-        return jitterTolerance;
+    long coarseTolerance() {
+        return coarseTolerance;
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>Two timelines are equal when they decide every later gap alike; {@link #changedAt()}, which records their
-     * history, is not compared.
+     * <p>Two timelines are equal when they decide every later gap alike.
      */
     @Override
     public boolean equals(Object object) {
         return object instanceof PacketTimeline other && presentedEnd == other.presentedEnd
-                && presentedIndex == other.presentedIndex && presentedDeclared == other.presentedDeclared
-                && contiguous == other.contiguous && exactTransition == other.exactTransition
-                && inexact == other.inexact && gapTolerance == other.gapTolerance
-                && jitterTolerance == other.jitterTolerance;
+                && overlaps == other.overlaps && early == other.early && behind == other.behind
+                && exact == other.exact && tolerance == other.tolerance
+                && coarseTolerance == other.coarseTolerance;
     }
 
     @Override
     public int hashCode() {
-        return Long.hashCode(presentedEnd) * 31 + Long.hashCode(presentedIndex);
+        return Long.hashCode(presentedEnd);
     }
 
     @Override
     public String toString() {
-        return "PacketTimeline[end=" + presentedEnd + ", index=" + presentedIndex + ", declared=" + presentedDeclared
-                + ", contiguous=" + contiguous + ", exact=" + exactTransition + ", inexact=" + inexact + "]";
+        return "PacketTimeline[end=" + presentedEnd + ", tolerance=" + tolerance + ", overlaps=" + overlaps + "]";
     }
 }

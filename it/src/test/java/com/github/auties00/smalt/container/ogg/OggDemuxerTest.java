@@ -417,7 +417,7 @@ class OggDemuxerTest {
                 var a = (AudioTrack) demuxer.tracks().get(0);
                 var b = (AudioTrack) demuxer.tracks().get(1);
                 assertEquals(48000, a.duration());
-                assertEquals(24000, b.duration());
+                assertEquals(48000 + 24000, b.duration(), "the time the second link ends");
                 assertEquals(1, b.layout().orElseThrow().channels());
                 assertEquals(1_500_000, demuxer.durationMicros());
                 var packets = new ArrayList<Packet>();
@@ -529,7 +529,9 @@ class OggDemuxerTest {
             assertTrue(packets.subList(0, packets.size() - 1).stream().allMatch(packet -> packet.sideData().isEmpty()));
             var track = track(data);
             assertEquals(0, track.skipSamples());
-            assertEquals(6 * 960 - 100 - 312, track.duration(), "the decoder drops the pre-skip from the stream's own samples");
+            var last = packets.getLast();
+            assertEquals(last.pts() + last.duration(), track.duration(), "the time the last packet ends");
+            assertEquals(1000 + 6 * 960 - 100 - 312, track.duration());
         }
 
         @Test
@@ -620,7 +622,8 @@ class OggDemuxerTest {
             System.arraycopy(second, 0, chained, first.length, second.length);
             try (var demuxer = new OggDemuxer(MediaSource.of(chained))) {
                 assertEquals(2, demuxer.tracks().size());
-                assertEquals(100L * 960 - 312, demuxer.tracks().get(1).duration());
+                // a duration is the time a track ends, and the second link starts where the first one ends
+                assertEquals(56_000L * 960 - 312 + 100 * 960 - 312, demuxer.tracks().get(1).duration());
             }
         }
     }

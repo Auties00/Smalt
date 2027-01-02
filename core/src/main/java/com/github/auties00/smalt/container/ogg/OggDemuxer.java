@@ -67,7 +67,7 @@ import java.util.Set;
  * key frame number plus the frames since that key frame, VP8 timestamps count frames from the frame number of
  * the granule position, and Speex timestamps count samples. A
  * track's {@code skipSamples} is non-zero only when a stream starts before granule zero, and its
- * {@code duration} is the exact number of samples (frames for Theora) a reader keeps after the
+ * {@code duration} is the exact sample (frame for Theora) a reader ends at, counted from time zero and after the
  * decoder's own priming removal and {@code skipSamples}.
  *
  * <p>Pages that fail their CRC, are truncated, or are separated by garbage are skipped by
@@ -526,6 +526,13 @@ public final class OggDemuxer implements Demuxer {
         var starts = new long[found.size()];
         for (var index = 1; index < found.size(); index++) {
             starts[index] = starts[index - 1] + Math.max(0, durations[index - 1]);
+            // the packets of a link are stamped on the timeline of the whole file, and so are the ends of its tracks
+            var moved = new ArrayList<Track>();
+            for (var track : linkTracks.get(index)) {
+                moved.add(endingLater(track, starts[index]));
+                result.set(result.indexOf(track), moved.getLast());
+            }
+            linkTracks.set(index, moved);
         }
         var total = starts[found.size() - 1] + Math.max(0, durations[found.size() - 1]);
         this.durationMicros = known && total > 0 ? total : -1;
@@ -591,7 +598,7 @@ public final class OggDemuxer implements Demuxer {
      * Describes a stream as a track.
      *
      * <p>The track's {@code skipSamples} comes from the stream's first timestamp whenever the stream is anchored; its
-     * duration, from the first timestamp to the time of the last granule position, only when that granule position is
+     * duration, the time of the last granule position, only when that granule position is
      * known, and neither when the stream would end before it starts.
      *
      * @param stream a stream whose headers are complete
@@ -606,14 +613,32 @@ public final class OggDemuxer implements Demuxer {
             var start = stream.firstTimestamp + mapping.decoderDelay();
             skip = Math.max(0, -start);
             if (lastGranule != -1) {
-                duration = mapping.granuleToTime(lastGranule) - Math.max(0, start);
-                if (duration < 0) {
+                duration = mapping.granuleToTime(lastGranule);
+                if (duration < Math.max(0, start)) {
                     duration = -1;
                     skip = 0;
                 }
             }
         }
         return withLanguage(mapping.track(stream.index, duration, skip), stream.skeletonLanguage());
+    }
+
+    /**
+     * {@return a track whose known end lies later}
+     *
+     * @param track the track to move
+     * @param micros how much later, in microseconds
+     */
+    private static Track endingLater(Track track, long micros) {
+        if (track.duration() < 0 || micros == 0) {
+            return track;
+        }
+        var end = track.duration() + Rational.MICROSECONDS.rescale(micros, track.timeBase());
+        return switch (track) {
+            case AudioTrack audio -> audio.toBuilder().duration(end).build();
+            case VideoTrack video -> video.toBuilder().duration(end).build();
+            case DataTrack data -> data.toBuilder().duration(end).build();
+        };
     }
 
     /**

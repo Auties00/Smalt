@@ -36,6 +36,11 @@ public final class DataTrack implements Track {
     private final long duration;
 
     /**
+     * Whether the duration is only what a header says.
+     */
+    private final boolean durationStated;
+
+    /**
      * The out-of-band configuration, or {@code null}.
      */
     private final byte[] codecConfig;
@@ -75,6 +80,7 @@ public final class DataTrack implements Track {
         this.codec = builder.codec;
         this.timeBase = builder.timeBase;
         this.duration = builder.duration;
+        this.durationStated = builder.durationStated;
         this.codecConfig = builder.codecConfig;
         this.language = builder.language != null ? builder.language : Languages.codeOfTag(builder.languageTag);
         this.languageTag = builder.languageTag;
@@ -108,6 +114,7 @@ public final class DataTrack implements Track {
         builder.codec = codec;
         builder.timeBase = timeBase;
         builder.duration = duration;
+        builder.durationStated = durationStated;
         builder.codecConfig = codecConfig;
         builder.language = language;
         builder.languageTag = languageTag;
@@ -141,6 +148,11 @@ public final class DataTrack implements Track {
     @Override
     public long duration() {
         return duration;
+    }
+
+    @Override
+    public boolean durationStated() {
+        return durationStated;
     }
 
     @Override
@@ -214,6 +226,7 @@ public final class DataTrack implements Track {
     public boolean equals(Object other) {
         return other == this || other instanceof DataTrack that
                 && id == that.id && codec == that.codec && timeBase.equals(that.timeBase) && duration == that.duration
+                && durationStated == that.durationStated
                 && Arrays.equals(codecConfig, that.codecConfig) && Objects.equals(language, that.language)
                 && Objects.equals(languageTag, that.languageTag)
                 && Objects.equals(handler, that.handler) && Objects.equals(format, that.format) && width == that.width && height == that.height;
@@ -226,7 +239,8 @@ public final class DataTrack implements Track {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(id, codec, timeBase, duration, Arrays.hashCode(codecConfig), language, languageTag, handler,
+        return Objects.hash(id, codec, timeBase, duration, durationStated,
+                Arrays.hashCode(codecConfig), language, languageTag, handler,
                 format, width, height);
     }
 
@@ -239,6 +253,7 @@ public final class DataTrack implements Track {
     @Override
     public String toString() {
         return "DataTrack[id=" + id + ", codec=" + codec + ", timeBase=" + timeBase + ", duration=" + duration
+                + (durationStated ? ", durationStated" : "")
                 + ", codecConfig=" + (codecConfig == null ? "none" : codecConfig.length + " bytes")
                 + ", language=" + language + ", languageTag=" + languageTag + ", handler=" + handler
                 + (format != null ? ", format=" + format : "")
@@ -270,6 +285,11 @@ public final class DataTrack implements Track {
          * The duration, or {@code -1}.
          */
         private long duration = -1;
+
+        /**
+         * Whether the duration is only what a header says.
+         */
+        private boolean durationStated;
 
         /**
          * The configuration, or {@code null}.
@@ -353,6 +373,18 @@ public final class DataTrack implements Track {
          */
         public Builder duration(long duration) {
             this.duration = duration;
+            return this;
+        }
+
+        /**
+         * Sets whether the duration is only what a header says, which ends nothing; {@code false} unless set.
+         *
+         * @param durationStated whether nothing is left out behind the duration
+         * @return this builder
+         * @see Track#durationStated()
+         */
+        public Builder durationStated(boolean durationStated) {
+            this.durationStated = durationStated;
             return this;
         }
 

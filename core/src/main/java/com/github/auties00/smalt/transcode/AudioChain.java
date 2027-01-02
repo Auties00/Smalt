@@ -12,7 +12,8 @@ import java.util.List;
  * Runs the sample steps of an encoded audio stream that change its timing or its content before the gain: the
  * removal of pauses, the tempo and pitch change, the filters and the fades.
  *
- * <p>The input is the kept samples, the first one at the start of the kept range; the output goes to a
+ * <p>The input is the kept samples, the first one at the start of the kept range unless {@link #startAt(long)} tells
+ * a later place; the output goes to a
  * {@link Receiver} in blocks, each valid during the call. Cuts are in input frames from the first kept sample, fade
  * times on the output timeline. An instance is not thread-safe.
  */
@@ -130,6 +131,21 @@ final class AudioChain {
             kept -= end - start;
         }
         return stretcher == null ? kept : stretcher.outputFrames(kept);
+    }
+
+    /**
+     * Makes the input start after the start of the kept range, before the first block. Cuts and fades keep their times.
+     *
+     * @param inputFrames the input frames between the start of the range and the first one received
+     * @return the output frames between the start of the output and the first one delivered
+     */
+    long startAt(long inputFrames) {
+        inputPosition = inputFrames;
+        outputPosition = outputFrames(inputFrames);
+        while (cutIndex < cuts.length && cuts[cutIndex + 1] <= inputFrames) {
+            cutIndex += 2;
+        }
+        return outputPosition;
     }
 
     /**

@@ -285,14 +285,15 @@ class FragmentedMp4MuxerTest {
         }
 
         @Test
-        @DisplayName("writes the same file to a streaming sink, without the mehd it cannot patch")
+        @DisplayName("writes the same file to a streaming sink, without the mehd and the edit it cannot patch")
         void streaming() throws Exception {
             var input = Fixtures.read(Fixtures.testVideo("mp4", 160, 120, 3, List.of("-c:v", "libx264", "-g", "30", "-an")));
             var source = MuxSupport.demux(input);
             var options = FragmentedMp4MuxerOptions.dashOnDemand().toBuilder().fragmentMicros(1_000_000).build();
             var memory = MuxSupport.toMemory(source.tracks(), source.order(), sink -> new FragmentedMp4Muxer(sink, options));
             var stream = MuxSupport.toStream(source.tracks(), source.order(), sink -> new FragmentedMp4Muxer(sink, options));
-            assertEquals(memory.length - 20, stream.length);
+            // the mehd, and the edit list that tells where the last picture ends, known only when the file is complete
+            assertEquals(memory.length - 20 - 44, stream.length);
             assertEquals(boxes(memory).stream().map(Box::type).toList(), boxes(stream).stream().map(Box::type).toList());
             assertEquals(source.order().size(), MuxSupport.demux(stream).order().size());
         }

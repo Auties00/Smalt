@@ -41,6 +41,11 @@ public final class AudioTrack implements Track {
     private final long duration;
 
     /**
+     * Whether the duration is only what a header says.
+     */
+    private final boolean durationStated;
+
+    /**
      * The out-of-band decoder configuration, or {@code null}.
      */
     private final byte[] codecConfig;
@@ -75,11 +80,17 @@ public final class AudioTrack implements Track {
      */
     private final long skipSamples;
 
+    /**
+     * The unit the container rounds timestamps to, or {@code null} for the time base.
+     */
+    private final Rational timestampPrecision;
+
     private AudioTrack(Builder builder) {
         this.id = builder.id;
         this.codec = builder.codec;
         this.timeBase = builder.timeBase;
         this.duration = builder.duration;
+        this.durationStated = builder.durationStated;
         this.codecConfig = builder.codecConfig;
         this.language = builder.language != null ? builder.language : Languages.codeOfTag(builder.languageTag);
         this.languageTag = builder.languageTag;
@@ -87,6 +98,7 @@ public final class AudioTrack implements Track {
         this.layout = builder.layout;
         this.bitsPerSample = builder.bitsPerSample;
         this.skipSamples = builder.skipSamples;
+        this.timestampPrecision = builder.timestampPrecision;
     }
 
     /**
@@ -113,6 +125,7 @@ public final class AudioTrack implements Track {
         builder.codec = codec;
         builder.timeBase = timeBase;
         builder.duration = duration;
+        builder.durationStated = durationStated;
         builder.codecConfig = codecConfig;
         builder.language = language;
         builder.languageTag = languageTag;
@@ -120,6 +133,7 @@ public final class AudioTrack implements Track {
         builder.layout = layout;
         builder.bitsPerSample = bitsPerSample;
         builder.skipSamples = skipSamples;
+        builder.timestampPrecision = timestampPrecision;
         return builder;
     }
 
@@ -146,6 +160,11 @@ public final class AudioTrack implements Track {
     @Override
     public long duration() {
         return duration;
+    }
+
+    @Override
+    public boolean durationStated() {
+        return durationStated;
     }
 
     @Override
@@ -204,6 +223,18 @@ public final class AudioTrack implements Track {
     }
 
     /**
+     * Returns the precision of the timestamps of the track's packets: the unit the container rounds them to, which is
+     * coarser than the {@link #timeBase()} they are given in when a demuxer turns stored times into samples, as that of
+     * Matroska does. Two consecutive packets may then seem to be up to two such units apart, or to overlap by as much,
+     * although their samples follow each other.
+     *
+     * @return the unit, {@link #timeBase()} unless the track was built with another
+     */
+    public Rational timestampPrecision() {
+        return timestampPrecision == null ? timeBase : timestampPrecision;
+    }
+
+    /**
      * Compares two tracks property by property, the configuration by content.
      *
      * @param other the object to compare with
@@ -213,10 +244,12 @@ public final class AudioTrack implements Track {
     public boolean equals(Object other) {
         return other == this || other instanceof AudioTrack that
                 && id == that.id && codec == that.codec && timeBase.equals(that.timeBase) && duration == that.duration
+                && durationStated == that.durationStated
                 && Arrays.equals(codecConfig, that.codecConfig) && Objects.equals(language, that.language)
                 && Objects.equals(languageTag, that.languageTag)
                 && sampleRate == that.sampleRate && Objects.equals(layout, that.layout)
-                && bitsPerSample == that.bitsPerSample && skipSamples == that.skipSamples;
+                && bitsPerSample == that.bitsPerSample && skipSamples == that.skipSamples
+                && timestampPrecision().equals(that.timestampPrecision());
     }
 
     /**
@@ -226,8 +259,9 @@ public final class AudioTrack implements Track {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(id, codec, timeBase, duration, Arrays.hashCode(codecConfig), language, languageTag, sampleRate, layout,
-                bitsPerSample, skipSamples);
+        return Objects.hash(id, codec, timeBase, duration, durationStated,
+                Arrays.hashCode(codecConfig), language, languageTag, sampleRate, layout,
+                bitsPerSample, skipSamples, timestampPrecision());
     }
 
     /**
@@ -239,9 +273,11 @@ public final class AudioTrack implements Track {
     @Override
     public String toString() {
         return "AudioTrack[id=" + id + ", codec=" + codec + ", timeBase=" + timeBase + ", duration=" + duration
+                + (durationStated ? ", durationStated" : "")
                 + ", codecConfig=" + (codecConfig == null ? "none" : codecConfig.length + " bytes")
                 + ", language=" + language + ", languageTag=" + languageTag + ", sampleRate=" + sampleRate + ", layout=" + layout
-                + ", bitsPerSample=" + bitsPerSample + ", skipSamples=" + skipSamples + "]";
+                + ", bitsPerSample=" + bitsPerSample + ", skipSamples=" + skipSamples
+                + (timestampPrecision == null ? "" : ", timestampPrecision=" + timestampPrecision) + "]";
     }
 
     /**
@@ -269,6 +305,11 @@ public final class AudioTrack implements Track {
          * The duration, or {@code -1}.
          */
         private long duration = -1;
+
+        /**
+         * Whether the duration is only what a header says.
+         */
+        private boolean durationStated;
 
         /**
          * The configuration, or {@code null}.
@@ -304,6 +345,11 @@ public final class AudioTrack implements Track {
          * The samples to skip.
          */
         private long skipSamples;
+
+        /**
+         * The precision of the timestamps, or {@code null} for the time base.
+         */
+        private Rational timestampPrecision;
 
         /**
          * Constructs a builder with every property unknown.
@@ -352,6 +398,18 @@ public final class AudioTrack implements Track {
          */
         public Builder duration(long duration) {
             this.duration = duration;
+            return this;
+        }
+
+        /**
+         * Sets whether the duration is only what a header says, which ends nothing; {@code false} unless set.
+         *
+         * @param durationStated whether nothing is left out behind the duration
+         * @return this builder
+         * @see Track#durationStated()
+         */
+        public Builder durationStated(boolean durationStated) {
+            this.durationStated = durationStated;
             return this;
         }
 
@@ -434,6 +492,17 @@ public final class AudioTrack implements Track {
          */
         public Builder skipSamples(long skipSamples) {
             this.skipSamples = skipSamples;
+            return this;
+        }
+
+        /**
+         * Sets the precision of the packets' timestamps; see {@link AudioTrack#timestampPrecision()}.
+         *
+         * @param timestampPrecision the unit the container rounds timestamps to, or {@code null} for the time base
+         * @return this builder
+         */
+        public Builder timestampPrecision(Rational timestampPrecision) {
+            this.timestampPrecision = timestampPrecision;
             return this;
         }
 

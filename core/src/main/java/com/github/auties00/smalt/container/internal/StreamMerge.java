@@ -201,7 +201,7 @@ public final class StreamMerge implements AutoCloseable {
             for (var position = 0; position < inner.size(); position++) {
                 var track = inner.get(position);
                 innerIds[index][position] = track.id();
-                tracks.add(renumber(track, tracks.size() + 1, stream.language()));
+                tracks.add(renumber(track, tracks.size() + 1, stream.language(), stream.offsetMicros()));
                 offsetList.add(Rational.MICROSECONDS.rescale(stream.offsetMicros(), track.timeBase()));
                 streamList.add(index);
             }
@@ -233,17 +233,20 @@ public final class StreamMerge implements AutoCloseable {
      * @param track the track to renumber
      * @param id the identifier
      * @param language the ISO 639-2 language, or {@code null}
+     * @param offsetMicros how much later the packets of the track are stamped, in microseconds
      * @return the track
      */
-    private static Track renumber(Track track, int id, String language) {
+    private static Track renumber(Track track, int id, String language, long offsetMicros) {
+        var end = track.duration() < 0 ? Track.UNKNOWN_DURATION
+                : Math.max(0, track.duration() + Rational.MICROSECONDS.rescale(offsetMicros, track.timeBase()));
         var keep = language == null || track.language().filter(code -> !code.equals("und")).isPresent();
         return switch (track) {
-            case VideoTrack video -> keep ? video.toBuilder().id(id).build()
-                    : video.toBuilder().id(id).language(language).build();
-            case AudioTrack audio -> keep ? audio.toBuilder().id(id).build()
-                    : audio.toBuilder().id(id).language(language).build();
-            case DataTrack data -> keep ? data.toBuilder().id(id).build()
-                    : data.toBuilder().id(id).language(language).build();
+            case VideoTrack video -> keep ? video.toBuilder().id(id).duration(end).build()
+                    : video.toBuilder().id(id).duration(end).language(language).build();
+            case AudioTrack audio -> keep ? audio.toBuilder().id(id).duration(end).build()
+                    : audio.toBuilder().id(id).duration(end).language(language).build();
+            case DataTrack data -> keep ? data.toBuilder().id(id).duration(end).build()
+                    : data.toBuilder().id(id).duration(end).language(language).build();
         };
     }
 

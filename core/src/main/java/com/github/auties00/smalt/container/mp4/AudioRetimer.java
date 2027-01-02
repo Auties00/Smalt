@@ -129,7 +129,9 @@ final class AudioRetimer {
             }
         }
         var declared = packet.duration() > 0 ? track.timeBase().rescale(packet.duration(), target) : 0;
-        var duration = samples <= 0 ? declared : declared > 0 && declared < samples - tolerance ? declared : samples;
+        // a length that is only stated leaves out nothing the packet holds
+        var cut = declared > 0 && declared < samples - tolerance && !(track.durationStated() && lossless());
+        var duration = samples <= 0 || cut ? declared : samples;
         next = timestamp + duration;
         var sideData = packet.sideData();
         if (sideData.discardStart() != 0 || sideData.discardEnd() != 0) {
@@ -137,6 +139,13 @@ final class AudioRetimer {
                     track.timeBase().rescale(sideData.discardEnd(), target)).build();
         }
         return new Packet(trackId, packet.data(), timestamp, timestamp, duration, packet.flags(), sideData);
+    }
+
+    /**
+     * {@return whether the codec is one whose packets hold no padding}
+     */
+    private boolean lossless() {
+        return track.codec() == Codec.FLAC || track.codec() == Codec.ALAC;
     }
 
     /**
@@ -179,7 +188,7 @@ final class AudioRetimer {
                 yield header == null || header.sampleRate() <= 0 ? 0 : (long) header.samplesPerFrame() * rate / header.sampleRate();
             }
             case FLAC -> AudioConfigs.flacFrameSamples(data);
-            case ALAC -> alacFrameLength;
+            case ALAC -> alacFrameLength == 0 ? 0 : AudioConfigs.alacFrameSamples(data, alacFrameLength);
             case AC3, EAC3 -> dolbySamples(data);
             case AMR_NB, AMR_WB -> {
                 var wideband = track.codec() == Codec.AMR_WB;

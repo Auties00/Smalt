@@ -1,10 +1,7 @@
-package com.github.auties00.smalt.audio;
+package com.github.auties00.smalt.internal.codec;
 
+import com.github.auties00.smalt.audio.ChannelLayout;
 import com.github.auties00.smalt.exception.MediaException;
-import com.github.auties00.smalt.internal.codec.Ac3Configs;
-import com.github.auties00.smalt.internal.codec.AmrConfigs;
-import com.github.auties00.smalt.internal.codec.AudioConfigs;
-import com.github.auties00.smalt.internal.codec.VorbisSetup;
 import com.github.auties00.smalt.internal.header.MpegAudioHeader;
 import com.github.auties00.smalt.internal.header.XiphLacing;
 import com.github.auties00.smalt.track.AudioTrack;
@@ -35,16 +32,16 @@ import com.github.auties00.smalt.track.Packet;
  *
  * <p>Instances are not thread-safe.
  */
-final class PacketSamples {
+public final class PacketSamples {
     /**
      * The count of a packet whose samples the header does not tell.
      */
-    static final long UNKNOWN = -1;
+    public static final long UNKNOWN = -1;
 
     /**
      * The count of a packet the codec rejects as corrupt, which presents nothing.
      */
-    static final long REJECTED = -2;
+    public static final long REJECTED = -2;
 
     /**
      * The codec rate the counts are at.
@@ -140,7 +137,7 @@ final class PacketSamples {
      * @param rate the rate the codec decodes the track at, in hertz
      * @return the counter, or {@code null}
      */
-    static PacketSamples of(AudioTrack track, int rate) {
+    public static PacketSamples of(AudioTrack track, int rate) {
         return switch (track.codec()) {
             case MP3 -> new PacketSamples(rate, null, null, 0, 0);
             case AAC -> aac(track, rate);
@@ -158,7 +155,7 @@ final class PacketSamples {
      * @param rate the rate the codec decodes the track at, in hertz
      * @return the counter, or {@code null} when the codec's framing does not tell the counts
      */
-    static PacketSamples nominal(AudioTrack track, int rate) {
+    public static PacketSamples nominal(AudioTrack track, int rate) {
         var exact = of(track, rate);
         if (exact != null) {
             return exact;
@@ -212,6 +209,36 @@ final class PacketSamples {
             }
         }
         return counter;
+    }
+
+    /**
+     * Returns how many samples a packet lasts by the configuration and the framing of its codec, which the first
+     * packet a decoder takes may fall short of: a decoder that looks ahead, as the dynamic range control of xHE-AAC
+     * does, gives the rest when its stream ends.
+     *
+     * @param track the audio track of the packet
+     * @param rate the rate the codec decodes the track at, in hertz
+     * @param packet a packet of it, whose framing is read where the configuration does not tell
+     * @return the samples per channel at {@code rate}, or {@link #UNKNOWN}
+     */
+    public static long lasting(AudioTrack track, int rate, Packet packet) {
+        if (track.codec() == Codec.AAC && track.codecConfig().isPresent()) {
+            try {
+                var aac = AudioConfigs.parseAac(track.codecConfig().get());
+                if (aac.objectType() == 42) {
+                    return aac.outputRate() == rate && aac.sampleRate() > 0
+                            ? (long) aac.frameLength() * aac.outputRate() / aac.sampleRate() : UNKNOWN;
+                }
+            } catch (MediaException.Malformed exception) {
+                return UNKNOWN;
+            }
+        }
+        if (track.codec() == Codec.VORBIS) {
+            // the first packet decodes to nothing
+            return UNKNOWN;
+        }
+        var counter = nominal(track, rate);
+        return counter == null ? UNKNOWN : counter.count(packet);
     }
 
     /**
@@ -283,7 +310,7 @@ final class PacketSamples {
     /**
      * {@return whether the counts depend on the packets' bytes, rather than being the same for every packet}
      */
-    boolean readsData() {
+    public boolean readsData() {
         return frameLength == 0;
     }
 
@@ -365,7 +392,7 @@ final class PacketSamples {
     /**
      * {@return whether the counter tells when the codec rejects a packet}
      */
-    boolean predictsRejection() {
+    public boolean predictsRejection() {
         return frameLength == 0 && !flac && nominal == 0;
     }
 
@@ -376,7 +403,7 @@ final class PacketSamples {
      * @return the number of samples per channel at the codec rate, 0 when the codec takes the packet and decodes it
      * to nothing, {@link #REJECTED} when the codec rejects it, or {@link #UNKNOWN} when the header does not tell
      */
-    long count(Packet packet) {
+    public long count(Packet packet) {
         if (frameLength > 0) {
             return frameLength;
         }
@@ -440,7 +467,7 @@ final class PacketSamples {
      * The most bytes of main data before a Layer III frame its bit reservoir reaches back to: 511 for MPEG-1, which
      * covers the 255 of MPEG-2 and 2.5 (ISO/IEC 11172-3 clause 2.4.1.7, {@code main_data_begin}).
      */
-    static final int MP3_RESERVOIR = 511;
+    public static final int MP3_RESERVOIR = 511;
 
     /**
      * Returns the number of Layer III frames an MP3 packet holds, as its decoder walks them.
@@ -448,7 +475,7 @@ final class PacketSamples {
      * @param data the packet bytes
      * @return the number of frames
      */
-    static int mp3Frames(byte[] data) {
+    public static int mp3Frames(byte[] data) {
         var frames = 0;
         for (var offset = 0; data.length - offset >= MpegAudioHeader.SIZE; frames++) {
             var header = MpegAudioHeader.read(data, offset);
@@ -468,7 +495,7 @@ final class PacketSamples {
      * @param data the packet bytes
      * @return the number of bytes
      */
-    static long mp3MainData(byte[] data) {
+    public static long mp3MainData(byte[] data) {
         var total = 0L;
         for (var offset = 0; data.length - offset >= MpegAudioHeader.SIZE; ) {
             var header = MpegAudioHeader.read(data, offset);
@@ -488,7 +515,7 @@ final class PacketSamples {
     /**
      * {@return the state the next count depends on}
      */
-    long state() {
+    public long state() {
         return previousBlock;
     }
 
@@ -497,7 +524,7 @@ final class PacketSamples {
      *
      * @param state a value {@link #state()} returned
      */
-    void restore(long state) {
+    public void restore(long state) {
         previousBlock = (int) state;
     }
 }

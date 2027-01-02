@@ -2,6 +2,7 @@ package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.mp4.Mp4Muxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.io.IoSupplier;
 import com.github.auties00.smalt.internal.tags.TagCarry;
@@ -62,6 +63,11 @@ final class OutputMuxer implements AutoCloseable {
 
     private int reserved;
     private int declared;
+
+    /**
+     * Whether no packet was written.
+     */
+    private boolean empty = true;
 
     /**
      * Whether the tracks were added to the muxer.
@@ -201,6 +207,22 @@ final class OutputMuxer implements AutoCloseable {
     }
 
     /**
+     * {@return whether the finished file holds a track}
+     *
+     * @param trackId the identifier of a declared track
+     */
+    boolean holds(int trackId) {
+        return !(muxer instanceof Mp4Muxer mp4) || mp4.holds(trackId);
+    }
+
+    /**
+     * {@return whether no packet was written}
+     */
+    boolean isEmpty() {
+        return empty;
+    }
+
+    /**
      * Writes a packet of a declared or reserved track.
      *
      * @param packet the packet, addressed to its output track
@@ -214,6 +236,7 @@ final class OutputMuxer implements AutoCloseable {
      */
     void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
+        empty = false;
         if (started) {
             muxer.writePacket(packet);
             return;

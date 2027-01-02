@@ -58,6 +58,16 @@ class Mp4AudioEditGapTest {
 
     /** {@value #MEDIA} frames of mono PCM in one chunk, presented by {@code edts}. */
     static byte[] pcmFile(byte[] edts, long movieDuration) {
+        return pcmFile(edts, movieDuration, RATE);
+    }
+
+    /** The same file with edits and movie duration in ticks of a movie timescale. */
+    static byte[] pcmFile(byte[] edts, long movieDuration, int movieTimescale) {
+        return pcmFile(edts, movieDuration, movieTimescale, MEDIA, 1);
+    }
+
+    /** The same file with the sample durations of a time-to-sample table, given as its counts and durations. */
+    static byte[] pcmFile(byte[] edts, long movieDuration, int movieTimescale, long... durations) {
         var media = new byte[MEDIA * 2];
         for (var index = 0; index < MEDIA; index++) {
             media[index * 2] = (byte) (index + 1);
@@ -65,9 +75,9 @@ class Mp4AudioEditGapTest {
         }
         var trak = box("trak", tkhd(1, 0, 0, MATRIX), edts,
                 box("mdia", mdhd(RATE, MEDIA), hdlr("soun"), box("minf", full("smhd", 0, 0, u32(0)),
-                        box("stbl", stsd(audioEntry("sowt", 1, RATE)), table("stts", 0, 2, MEDIA, 1),
+                        box("stbl", stsd(audioEntry("sowt", 1, RATE)), table("stts", 0, 2, durations),
                                 table("stsc", 0, 3, 1, MEDIA, 1), stszCount(2, MEDIA), table("stco", 0, 1, DATA_START)))));
-        return file(media, mvhd(RATE, movieDuration), trak);
+        return file(media, mvhd(movieTimescale, movieDuration), trak);
     }
 
     /** Appends the media samples {@code from} to {@code to} (exclusive) to a sample list. */

@@ -195,12 +195,18 @@ final class Prober {
         var statistics = TrackStatistics.of(demuxer);
         var streams = new ArrayList<StreamInfo>(tracks.size());
         var longest = -1L;
+        var earliest = Long.MAX_VALUE;
         for (var index = 0; index < tracks.size(); index++) {
             var track = tracks.get(index);
             var duration = track.duration() >= 0 ? safeMicros(track.timeBase(), track.duration()) : -1;
             var frames = statistics != null ? statistics.sampleCount().applyAsLong(track.id()) : -1;
             var bytes = statistics != null ? statistics.sampleBytes().applyAsLong(track.id()) : -1;
-            var bitRate = bytes >= 0 && duration > 0 ? bytes * 8_000_000L / duration : -1;
+            var start = statistics != null ? statistics.startMicros().applyAsLong(track.id()) : 0;
+            var played = duration - Math.max(0, start);
+            if (played > 0) {
+                earliest = Math.min(earliest, Math.max(0, start));
+            }
+            var bitRate = bytes >= 0 && played > 0 ? bytes * 8_000_000L / played : -1;
             var fields = new StreamFields(index, track.id(), track.language().orElse(null), duration, -1, frames,
                     TagNames.normalize(demuxer.trackMetadata(track.id())), Set.copyOf(demuxer.trackDisposition(track.id())));
             streams.add(switch (track) {
@@ -217,7 +223,8 @@ final class Prober {
             });
         }
         var duration = demuxer.durationMicros() >= 0 ? demuxer.durationMicros() : longest;
-        var bitRate = size >= 0 && duration > 0 ? size * 8_000_000L / duration : -1;
+        var played = duration - (earliest == Long.MAX_VALUE ? 0 : earliest);
+        var bitRate = size >= 0 && played > 0 ? size * 8_000_000L / played : -1;
         var metadata = demuxer.metadata();
         if (demuxer.format() == ContainerFormat.WAV) {
             var renamed = new LinkedHashMap<String, String>();

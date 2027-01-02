@@ -19,6 +19,8 @@ import java.util.TreeMap;
  *       remove encoder padding exactly. Track-level priming stays in
  *       {@link AudioTrack#skipSamples()}, and codecs that signal priming in band (the Opus
  *       pre-skip) handle it themselves.</li>
+ *   <li>{@link #timestampDelay()}: how much later than its sound the packet is stamped, which a decoder takes off and a
+ *       copy into a container of exact times does, too.</li>
  *   <li>{@link #newCodecConfig()}: a decoder configuration that replaces
  *       {@link Track#codecConfig()} from this packet on, in the same canonical form.</li>
  *   <li>{@link #newTrack()}: a description of the track that replaces the one the demuxer declared from this
@@ -43,7 +45,7 @@ public final class PacketSideData {
     /**
      * The side data of a packet that carries none.
      */
-    public static final PacketSideData NONE = new PacketSideData(0, 0, null, null, null, null, null, Map.of());
+    public static final PacketSideData NONE = new PacketSideData(0, 0, 0, null, null, null, null, null, Map.of());
 
     /**
      * The decoded output to drop from the start of the packet, in track time-base units.
@@ -54,6 +56,11 @@ public final class PacketSideData {
      * The decoded output to drop from the end of the packet, in track time-base units.
      */
     private final long discardEnd;
+
+    /**
+     * How much later than its sound the packet is stamped, in track time-base units.
+     */
+    private final long timestampDelay;
 
     /**
      * The replacement decoder configuration, or {@code null}.
@@ -90,6 +97,7 @@ public final class PacketSideData {
      *
      * @param discardStart the output to drop from the start
      * @param discardEnd the output to drop from the end
+     * @param timestampDelay how much later than its sound the packet is stamped
      * @param newCodecConfig the replacement configuration, or {@code null}
      * @param newTrack the replacement track description, or {@code null}
      * @param hdr10Plus the HDR10+ message, or {@code null}
@@ -97,11 +105,12 @@ public final class PacketSideData {
      * @param encryption the encryption of the data, or {@code null}
      * @param extra the other payloads, unmodifiable
      */
-    private PacketSideData(long discardStart, long discardEnd, byte[] newCodecConfig, Track newTrack,
-                           byte[] hdr10Plus, byte[] alphaFrame, SampleEncryption encryption,
+    private PacketSideData(long discardStart, long discardEnd, long timestampDelay, byte[] newCodecConfig,
+                           Track newTrack, byte[] hdr10Plus, byte[] alphaFrame, SampleEncryption encryption,
                            Map<String, byte[]> extra) {
         this.discardStart = discardStart;
         this.discardEnd = discardEnd;
+        this.timestampDelay = timestampDelay;
         this.newCodecConfig = newCodecConfig;
         this.newTrack = newTrack;
         this.hdr10Plus = hdr10Plus;
@@ -128,6 +137,7 @@ public final class PacketSideData {
         var builder = new Builder();
         builder.discardStart = discardStart;
         builder.discardEnd = discardEnd;
+        builder.timestampDelay = timestampDelay;
         builder.newCodecConfig = newCodecConfig;
         builder.newTrack = newTrack;
         builder.hdr10Plus = hdr10Plus;
@@ -153,6 +163,17 @@ public final class PacketSideData {
      */
     public long discardEnd() {
         return discardEnd;
+    }
+
+    /**
+     * Returns how much later than its sound the packet is stamped: some writers of Matroska stamp a Vorbis packet with
+     * the end of the sound it completes, or a short block behind a long one too late. The packet's timestamps are those
+     * the file states; the sound starts this much before them.
+     *
+     * @return the delay in track time-base units, non-negative, 0 for a timestamp that names the start
+     */
+    public long timestampDelay() {
+        return timestampDelay;
     }
 
     /**
@@ -238,7 +259,7 @@ public final class PacketSideData {
      * @return whether every entry is absent or zero
      */
     public boolean isEmpty() {
-        return discardStart == 0 && discardEnd == 0 && newCodecConfig == null && newTrack == null && hdr10Plus == null
+        return discardStart == 0 && discardEnd == 0 && timestampDelay == 0 && newCodecConfig == null && newTrack == null && hdr10Plus == null
                 && alphaFrame == null && encryption == null && extra.isEmpty();
     }
 
@@ -257,6 +278,7 @@ public final class PacketSideData {
             return false;
         }
         if (discardStart != that.discardStart || discardEnd != that.discardEnd
+                || timestampDelay != that.timestampDelay
                 || !Arrays.equals(newCodecConfig, that.newCodecConfig) || !Objects.equals(newTrack, that.newTrack)
                 || !Arrays.equals(hdr10Plus, that.hdr10Plus)
                 || !Arrays.equals(alphaFrame, that.alphaFrame) || !Objects.equals(encryption, that.encryption)
@@ -279,6 +301,7 @@ public final class PacketSideData {
     @Override
     public int hashCode() {
         var hash = Long.hashCode(discardStart) * 31 + Long.hashCode(discardEnd);
+        hash = hash * 31 + Long.hashCode(timestampDelay);
         hash = hash * 31 + Arrays.hashCode(newCodecConfig);
         hash = hash * 31 + Objects.hashCode(newTrack);
         hash = hash * 31 + Arrays.hashCode(hdr10Plus);
@@ -299,6 +322,9 @@ public final class PacketSideData {
     public String toString() {
         var text = new StringBuilder("PacketSideData[discardStart=").append(discardStart)
                 .append(", discardEnd=").append(discardEnd);
+        if (timestampDelay != 0) {
+            text.append(", timestampDelay=").append(timestampDelay);
+        }
         if (newCodecConfig != null) {
             text.append(", newCodecConfig=").append(newCodecConfig.length).append(" bytes");
         }
@@ -335,6 +361,11 @@ public final class PacketSideData {
          * The output to drop from the end.
          */
         private long discardEnd;
+
+        /**
+         * How much later than its sound the packet is stamped.
+         */
+        private long timestampDelay;
 
         /**
          * The replacement configuration, or {@code null}.
@@ -388,6 +419,21 @@ public final class PacketSideData {
             }
             this.discardStart = discardStart;
             this.discardEnd = discardEnd;
+            return this;
+        }
+
+        /**
+         * Sets how much later than its sound the packet is stamped; see {@link PacketSideData#timestampDelay()}.
+         *
+         * @param timestampDelay the delay in track time-base units; non-negative
+         * @return this builder
+         * @throws IllegalArgumentException if the delay is negative
+         */
+        public Builder timestampDelay(long timestampDelay) {
+            if (timestampDelay < 0) {
+                throw new IllegalArgumentException("negative timestamp delay: " + timestampDelay);
+            }
+            this.timestampDelay = timestampDelay;
             return this;
         }
 
@@ -472,12 +518,12 @@ public final class PacketSideData {
          * @return {@link #NONE} when nothing was set, otherwise new side data
          */
         public PacketSideData build() {
-            if (discardStart == 0 && discardEnd == 0 && newCodecConfig == null && newTrack == null && hdr10Plus == null
-                    && alphaFrame == null && encryption == null && extra.isEmpty()) {
+            if (discardStart == 0 && discardEnd == 0 && timestampDelay == 0 && newCodecConfig == null && newTrack == null
+                    && hdr10Plus == null && alphaFrame == null && encryption == null && extra.isEmpty()) {
                 return NONE;
             }
             var entries = extra.isEmpty() ? Map.<String, byte[]>of() : Collections.unmodifiableMap(new TreeMap<>(extra));
-            return new PacketSideData(discardStart, discardEnd, newCodecConfig, newTrack, hdr10Plus, alphaFrame,
+            return new PacketSideData(discardStart, discardEnd, timestampDelay, newCodecConfig, newTrack, hdr10Plus, alphaFrame,
                     encryption, entries);
         }
     }

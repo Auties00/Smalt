@@ -10,7 +10,8 @@ import java.util.Objects;
  *
  * @param container      the file written
  * @param durationMicros the presentation duration of the output in microseconds
- * @param streams        the output streams, in output track order
+ * @param streams        the output streams the file holds, in output track order; sound of which the kept range has
+ *                       nothing is in no MP4 file, and not listed
  * @param remuxed        whether every stream was copied
  */
 public record TranscodeResult(OutputContainer container, long durationMicros, List<TranscodedStream> streams,

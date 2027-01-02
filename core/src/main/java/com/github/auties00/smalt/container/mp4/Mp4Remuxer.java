@@ -6,6 +6,7 @@ import com.github.auties00.smalt.container.Demuxer;
 import com.github.auties00.smalt.container.DemuxerOptions;
 import com.github.auties00.smalt.container.internal.RawVideoTags;
 import com.github.auties00.smalt.exception.MediaException;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
 import com.github.auties00.smalt.internal.io.LocalSource;
 import com.github.auties00.smalt.internal.io.SinkRollback;
 import com.github.auties00.smalt.internal.tags.TagCarry;
@@ -971,7 +972,7 @@ public final class Mp4Remuxer {
             }
             Packet repaired;
             if (copy.retimer != null) {
-                repaired = copy.retimer.retime(packet, copy.output.id());
+                repaired = copy.retimer.retime(PacketTimes.exact(packet), copy.output.id());
             } else {
                 var dts = repairDts(copy, packet.dts());
                 var pts = repairPts(copy, packet.pts(), dts);

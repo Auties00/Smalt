@@ -37,6 +37,11 @@ public final class VideoTrack implements Track {
     private final long duration;
 
     /**
+     * Whether the duration is only what a header says.
+     */
+    private final boolean durationStated;
+
+    /**
      * The out-of-band decoder configuration, or {@code null}.
      */
     private final byte[] codecConfig;
@@ -121,6 +126,7 @@ public final class VideoTrack implements Track {
         this.codec = builder.codec;
         this.timeBase = builder.timeBase;
         this.duration = builder.duration;
+        this.durationStated = builder.durationStated;
         this.codecConfig = builder.codecConfig;
         this.language = builder.language != null ? builder.language : Languages.codeOfTag(builder.languageTag);
         this.languageTag = builder.languageTag;
@@ -165,6 +171,7 @@ public final class VideoTrack implements Track {
         builder.codec = codec;
         builder.timeBase = timeBase;
         builder.duration = duration;
+        builder.durationStated = durationStated;
         builder.codecConfig = codecConfig;
         builder.language = language;
         builder.languageTag = languageTag;
@@ -207,6 +214,11 @@ public final class VideoTrack implements Track {
     @Override
     public long duration() {
         return duration;
+    }
+
+    @Override
+    public boolean durationStated() {
+        return durationStated;
     }
 
     @Override
@@ -380,6 +392,7 @@ public final class VideoTrack implements Track {
     public boolean equals(Object other) {
         return other == this || other instanceof VideoTrack that
                 && id == that.id && codec == that.codec && timeBase.equals(that.timeBase) && duration == that.duration
+                && durationStated == that.durationStated
                 && Arrays.equals(codecConfig, that.codecConfig) && Objects.equals(language, that.language)
                 && Objects.equals(languageTag, that.languageTag)
                 && width == that.width && height == that.height && orientation == that.orientation
@@ -397,7 +410,8 @@ public final class VideoTrack implements Track {
      */
     @Override
     public int hashCode() {
-        return Objects.hash(id, codec, timeBase, duration, Arrays.hashCode(codecConfig), language, languageTag, width, height,
+        return Objects.hash(id, codec, timeBase, duration, durationStated,
+                Arrays.hashCode(codecConfig), language, languageTag, width, height,
                 orientation, frameRate, color, sampleAspectRatio, interlacing, spherical, stereoMode, alpha,
                 dolbyVision, crop, stereoVideo);
     }
@@ -411,6 +425,7 @@ public final class VideoTrack implements Track {
     @Override
     public String toString() {
         return "VideoTrack[id=" + id + ", codec=" + codec + ", timeBase=" + timeBase + ", duration=" + duration
+                + (durationStated ? ", durationStated" : "")
                 + ", codecConfig=" + (codecConfig == null ? "none" : codecConfig.length + " bytes")
                 + ", language=" + language + ", languageTag=" + languageTag + ", width=" + width + ", height=" + height
                 + ", orientation=" + orientation + ", frameRate=" + frameRate + ", color=" + color
@@ -444,6 +459,11 @@ public final class VideoTrack implements Track {
          * The duration, or {@code -1}.
          */
         private long duration = -1;
+
+        /**
+         * Whether the duration is only what a header says.
+         */
+        private boolean durationStated;
 
         /**
          * The configuration, or {@code null}.
@@ -572,6 +592,18 @@ public final class VideoTrack implements Track {
          */
         public Builder duration(long duration) {
             this.duration = duration;
+            return this;
+        }
+
+        /**
+         * Sets whether the duration is only what a header says, which ends nothing; {@code false} unless set.
+         *
+         * @param durationStated whether nothing is left out behind the duration
+         * @return this builder
+         * @see Track#durationStated()
+         */
+        public Builder durationStated(boolean durationStated) {
+            this.durationStated = durationStated;
             return this;
         }
 

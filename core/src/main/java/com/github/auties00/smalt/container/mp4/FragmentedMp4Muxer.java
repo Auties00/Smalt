@@ -4,6 +4,7 @@ import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.EventMessage;
 import com.github.auties00.smalt.container.Muxer;
 import com.github.auties00.smalt.container.ProtectionSystem;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.container.internal.TakenBackSegments;
@@ -181,6 +182,16 @@ public final class FragmentedMp4Muxer implements Muxer {
      * The fragment size at which a fragment is cut whatever its duration or the next key frame.
      */
     private static final long MAX_FRAGMENT_BYTES = 64L << 20;
+
+    /**
+     * The most pictures that H.264, HEVC and VVC decode before one that is shown ahead of them.
+     */
+    private static final int MAX_REORDERED = 16;
+
+    /**
+     * The time from which on the first picture of a track lies behind the delay of any reordering.
+     */
+    private static final long EARLY_MICROS = 2_000_000;
 
     /**
      * The sample flags of a sync sample: {@code sample_depends_on = 2}.
@@ -852,6 +863,13 @@ public final class FragmentedMp4Muxer implements Muxer {
         if (pendingBytes + sample.data.length > MAX_FRAGMENT_BYTES) {
             return true;
         }
+        if (!initialized) {
+            for (var other : tracks) {
+                if (other.delayOpen(other == track ? sample : null)) {
+                    return false;
+                }
+            }
+        }
         var longEnough = micros - fragmentStartMicros >= options.fragmentMicros();
         if (options.keyframeAligned() && reference.video) {
             return longEnough && track == reference && sample.key;
@@ -1330,7 +1348,9 @@ public final class FragmentedMp4Muxer implements Muxer {
         }
         TrackGroup.writeAll(writer, media.groups);
         var mediaTime = track.mediaTime();
-        if (mediaTime > 0) {
+        // the pictures behind the end of a track that has one are hidden by an edit alone
+        var ends = patchable && media.kind() == TrackKind.VIDEO && PlayedLength.end(media.track) > 0;
+        if (mediaTime > 0 || ends) {
             writer.begin(BoxTypes.EDTS);
             writer.beginFull(BoxTypes.ELST, 1, 0);
             writer.u32(1);
@@ -2083,11 +2103,14 @@ public final class FragmentedMp4Muxer implements Muxer {
         for (var track : tracks) {
             var media = track.media;
             var presented = Math.max(track.presentationEnd - track.mediaTime(), 0);
-            var declared = media.track.duration();
-            if (declared > 0) {
-                presented = Math.min(presented, media.toMedia(declared));
+            var declared = PlayedLength.end(media.track);
+            var whole = declared <= 0
+                    || media.toMedia(declared) + media.toMedia(PlayedLength.rounding(media.track)) >= presented;
+            if (!whole) {
+                presented = media.toMedia(declared);
             }
-            var movie = Mp4Track.rescale(presented, media.timescale, movieTimescale);
+            var movie = whole ? Mp4Muxer.TrackPlan.covering(presented, media.timescale, movieTimescale)
+                    : Mp4Track.rescale(presented, media.timescale, movieTimescale);
             longest = Math.max(longest, movie);
             longestMicros = Math.max(longestMicros, media.toMicros(presented));
             if (track.elstOffset >= 0) {
@@ -2331,6 +2354,11 @@ public final class FragmentedMp4Muxer implements Muxer {
         long presentationEnd;
 
         /**
+         * The composition time of the sample presented last, or {@link Long#MIN_VALUE} before the first fragment.
+         */
+        private long latest = Long.MIN_VALUE;
+
+        /**
          * The absolute offset of the edit list duration, or {@code -1}.
          */
         long elstOffset = -1;
@@ -2388,13 +2416,56 @@ public final class FragmentedMp4Muxer implements Muxer {
                     return video ? 0 : media.priming();
                 }
                 var first = pending.isEmpty() ? null : pending.getFirst();
-                map(first == null ? lastDts : first.dts, first == null ? lastPts : first.pts);
+                if (video && ptsOnly && first == null) {
+                    // its first picture caused the cut and waits for the next fragment, which tells the delay
+                    return 0;
+                }
+                if (ptsOnly && first != null) {
+                    // the header comes before the first fragment of this track: its pictures are decoded before they
+                    // are shown by as much as they are reordered, which those that came so far tell
+                    var delay = reordering();
+                    if (first.pts >= delay) {
+                        // no edit is needed, and the first fragment tells the delay exactly
+                        return 0;
+                    }
+                    reorderDelay = delay;
+                    map(first.pts - delay, first.pts);
+                } else {
+                    map(first == null ? lastDts : first.dts, first == null ? lastPts : first.pts);
+                }
             }
             if (negativeOffsets) {
                 return 0;
             }
             var lead = start - firstDecode;
             return video ? lead : Math.max(media.priming(), lead);
+        }
+
+        /**
+         * {@return whether the header has to wait for more pictures of this track: it has no decoding times, begins so early
+         * that the header may need an edit for the delay of its pictures, and too few came to tell that delay}
+         *
+         * @param next the sample of this track about to be added, or {@code null} when it is one of another track
+         */
+        boolean delayOpen(Sample next) {
+            if (!video || !ptsOnly || !seen || mapped || pending.size() > MAX_REORDERED
+                    || next != null && next.key && !pending.isEmpty()) {
+                return false;
+            }
+            var first = pending.isEmpty() ? lastPts : pending.getFirst().pts;
+            return media.toMicros(first) < EARLY_MICROS;
+        }
+
+        /**
+         * {@return how much later than its turn in decoding order a picture of the samples waiting is shown at most}
+         */
+        private long reordering() {
+            var shown = pending.stream().mapToLong(sample -> sample.pts).sorted().toArray();
+            var delay = 0L;
+            for (var index = 0; index < shown.length; index++) {
+                delay = Math.max(delay, shown[index] - pending.get(index).pts);
+            }
+            return delay;
         }
 
         /**
@@ -2502,8 +2573,7 @@ public final class FragmentedMp4Muxer implements Muxer {
                 for (var index = 0; index + 1 < count; index++) {
                     durations[index] = decode[index + 1] - decode[index];
                 }
-                durations[count - 1] = nextPts != Packet.NO_TIMESTAMP && nextPts > decode[count - 1]
-                        ? nextPts - decode[count - 1] : finalDuration(pending.getLast(), count > 1 ? durations[count - 2] : 0);
+                durations[count - 1] = stepAfter(nextPts, decode[count - 1], count > 1 ? durations[count - 2] : 0);
                 if (!mapped) {
                     for (var index = 0; index < count; index++) {
                         reorderDelay = Math.max(reorderDelay, decode[index] - pending.get(index).pts);
@@ -2542,10 +2612,44 @@ public final class FragmentedMp4Muxer implements Muxer {
                 var offset = samples[index].pts - decode[index] - originOffset;
                 offsets[index] = (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, offset));
                 decode[index] = Math.max(0, decode[index] - firstDecode + start);
-                presentationEnd = Math.max(presentationEnd, decode[index] + offsets[index] + durations[index]);
+                var shown = decode[index] + offsets[index];
+                if (shown >= latest) {
+                    // the step to the next sample decoded takes in a pause between pictures presented before this one
+                    latest = shown;
+                    presentationEnd = shown + (samples[index].declared > 0 ? samples[index].declared
+                            : Math.min(durations[index], durations[count - 1] > 0 ? durations[count - 1] : Long.MAX_VALUE));
+                }
             }
             lastDuration = durations[count - 1];
             return new Run(this, samples, decode, durations, offsets);
+        }
+
+        /**
+         * Returns the duration of the last sample of a fragment of a track without decoding times: the step to the
+         * earliest presentation time after it. In a track that reorders pictures the next sample may be a key frame
+         * that pictures presented before it follow, so its time does not tell that step; the picture presented last
+         * then lasts what its packet declares, or else the previous step.
+         *
+         * @param nextPts the presentation time of the track's next sample, or {@link Packet#NO_TIMESTAMP}
+         * @param lastTime the latest presentation time of the fragment
+         * @param previous the duration of the previous sample, or {@code 0}
+         * @return the duration
+         */
+        private long stepAfter(long nextPts, long lastTime, long previous) {
+            var shown = pending.getLast();
+            var reorders = reorderDelay > 0;
+            for (var sample : pending) {
+                if (sample.pts == lastTime) {
+                    reorders |= sample != pending.getLast();
+                    shown = sample;
+                }
+            }
+            if (nextPts == Packet.NO_TIMESTAMP || nextPts <= lastTime) {
+                return finalDuration(shown, previous);
+            }
+            var step = nextPts - lastTime;
+            var own = reorders ? finalDuration(shown, previous) : 0;
+            return own > 0 ? Math.min(step, own) : step;
         }
 
         /**
@@ -2597,6 +2701,7 @@ public final class FragmentedMp4Muxer implements Muxer {
             var lastDuration = this.lastDuration;
             var lastDeclared = this.lastDeclared;
             var presentationEnd = this.presentationEnd;
+            var latest = this.latest;
             var elstOffset = this.elstOffset;
             var randomAccess = this.randomAccess;
             var randomAccessCount = this.randomAccessCount;
@@ -2624,6 +2729,7 @@ public final class FragmentedMp4Muxer implements Muxer {
                 this.lastDuration = lastDuration;
                 this.lastDeclared = lastDeclared;
                 this.presentationEnd = presentationEnd;
+                this.latest = latest;
                 this.elstOffset = elstOffset;
                 // a random access point is only appended, so what follows the saved count was zero before
                 Arrays.fill(randomAccess, 3 * randomAccessCount, randomAccess.length, 0);

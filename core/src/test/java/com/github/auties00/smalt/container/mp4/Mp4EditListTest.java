@@ -132,11 +132,23 @@ class Mp4EditListTest {
         @Test
         @DisplayName("keeps the timestamp shift of a single media edit after empty edits")
         void simpleEditUnchanged() {
-            var demuxed = Mp4EdgeCaseTest.demux(videoFile(elst(300, -1, 1, 1100, 100, 1)));
+            var demuxed = Mp4EdgeCaseTest.demux(videoFile(elst(300, -1, 1, 1200, 100, 1)));
             var first = demuxed.order().getFirst();
             assertEquals(300, first.pts());
             assertEquals(DISPLAY.length, demuxed.order().size());
             assertTrue(demuxed.order().stream().noneMatch(packet -> packet.flags().contains(PacketFlag.DISCARD)));
+        }
+
+        @Test
+        @DisplayName("hides the pictures that start at or after the end of a single media edit")
+        void picturesBehindTheEnd() throws Exception {
+            var file = videoFile(elst(300, -1, 1, 1000, 100, 1));
+            var demuxed = Mp4EdgeCaseTest.demux(file);
+            assertEquals(DISPLAY.length, demuxed.order().size());
+            for (var packet : demuxed.order()) {
+                assertEquals(packet.pts() >= 1300, packet.flags().contains(PacketFlag.DISCARD), packet.toString());
+            }
+            assertEquals(1300, demuxed.tracks().getFirst().duration());
         }
 
         @ParameterizedTest(name = "{0}")

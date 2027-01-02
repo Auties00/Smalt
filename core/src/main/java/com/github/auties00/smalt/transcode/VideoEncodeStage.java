@@ -257,6 +257,11 @@ final class VideoEncodeStage implements Stage {
     private Picture pending;
 
     /**
+     * When {@link #pending} ends by its own duration, in the input's time base.
+     */
+    private long pendingEnd;
+
+    /**
      * The scan of {@link #pending}.
      */
     private FieldOrder pendingScan = FieldOrder.PROGRESSIVE;
@@ -300,6 +305,11 @@ final class VideoEncodeStage implements Stage {
     private long outputEnd;
 
     private boolean emitted;
+
+    /**
+     * Whether the last packets received gave no frame, as those of a damaged stream.
+     */
+    private boolean undecoded;
 
     /**
      * The last timestamp given to the encoder, or {@link Long#MIN_VALUE}.
@@ -423,6 +433,7 @@ final class VideoEncodeStage implements Stage {
      * @param packet the packet, in decoding order
      */
     void notePacket(Packet packet) {
+        undecoded = true;
         discarded.note(packet);
         if (reordered != null) {
             reordered.note(packet);
@@ -509,6 +520,7 @@ final class VideoEncodeStage implements Stage {
             return;
         }
         cancellation.check();
+        undecoded = false;
         var pts = reordered != null ? reordered.presentation(frame.pts()) : frame.pts();
         if (pts != Packet.NO_TIMESTAMP && discarded.drop(pts)) {
             return;
@@ -527,6 +539,7 @@ final class VideoEncodeStage implements Stage {
         var scan = scanOf(frame);
         if (pts < start) {
             pending = PictureCopy.copy(frame.picture(), pending);
+            pendingEnd = pts + (frame.duration() > 0 ? frame.duration() : nominalDuration);
             pendingScan = scan;
             pendingSide = frame.sideData();
             return;
@@ -704,6 +717,11 @@ final class VideoEncodeStage implements Stage {
             decoder.finish();
             acceptFrames();
         }
+        if (pending != null && source != null && source.duration() >= 0 && start > 0
+                && start >= Math.max(source.duration(), source.durationStated() ? pendingEnd : 0)) {
+            // the last picture ends before the kept range begins
+            pending = null;
+        }
         if (pending != null) {
             var duration = end >= 0 ? end - start : nominalDuration;
             shownSide = pendingSide;
@@ -711,6 +729,9 @@ final class VideoEncodeStage implements Stage {
             pending = null;
         }
         if (!emitted) {
+            if (!undecoded && (start > 0 || end >= 0)) {
+                throw new EmptyRangeException("no picture of the input is shown", sourceTrackId());
+            }
             throw new MediaException.Malformed("the video track has no decodable frame in the kept range");
         }
         head.finish(end >= 0 ? (end - start) * scale : outputEnd);

@@ -6,6 +6,7 @@ import com.github.auties00.smalt.audio.SampleFormat;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.Rational;
 
 import java.util.Arrays;
 
@@ -55,9 +56,14 @@ final class SegmentedAudioDecoder implements AutoCloseable {
     private long skip;
 
     /**
-     * The number of frames output.
+     * The output time reached: the number of frames output, and those the time before the first one would hold.
      */
     private long produced;
+
+    /**
+     * The presentation time of the first frame output in microseconds, or -1 while unknown.
+     */
+    private long firstStart = -1;
 
     /**
      * Constructs a decoder.
@@ -98,6 +104,19 @@ final class SegmentedAudioDecoder implements AutoCloseable {
      */
     void decode(Packet packet) throws MediaException, InterruptedException {
         current.decode(packet);
+        if (firstStart < 0 && draining == null && pendingBoundaryMicros < 0) {
+            firstStart = current.startMicros();
+            if (firstStart > 0) {
+                produced += Rational.MICROSECONDS.rescale(firstStart, Rational.timeBaseOf(current.sampleRate()));
+            }
+        }
+    }
+
+    /**
+     * {@return the presentation time of the first frame output in microseconds, or -1 while unknown}
+     */
+    long startMicros() {
+        return firstStart;
     }
 
     /**

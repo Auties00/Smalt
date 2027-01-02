@@ -6,7 +6,7 @@ metadata compatible_brands="iso5iso6mp41"
 metadata encoder="Lavf61.7.100"
 metadata major_brand="iso5"
 metadata minor_version="512"
-track 1 VIDEO H264 timebase=1/15360 duration=30720 config=40:a59e7e8a
+track 1 VIDEO H264 timebase=1/15360 duration=32768 config=40:a59e7e8a
   video 160x120 orientation=NORMAL rate=15/1 sar=1/1
 track 2 AUDIO AAC timebase=1/48000 duration=102400 config=5:f8778250
   audio rate=48000 bits=0 skip=0 layout=[FRONT_CENTER]

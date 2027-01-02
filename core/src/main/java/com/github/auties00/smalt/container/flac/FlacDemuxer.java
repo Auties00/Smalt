@@ -182,11 +182,6 @@ public final class FlacDemuxer implements Demuxer {
          */
         private long nextPts;
 
-        /**
-         * The number of samples returned so far.
-         */
-        private long samplesRead;
-
         @Override
         public void copyFrom(State from) {
             current.copyFrom(from.current);
@@ -194,7 +189,6 @@ public final class FlacDemuxer implements Demuxer {
             frameStart = from.frameStart;
             hasFrame = from.hasFrame;
             nextPts = from.nextPts;
-            samplesRead = from.samplesRead;
         }
     }
 
@@ -398,6 +392,7 @@ public final class FlacDemuxer implements Demuxer {
         var timeBase = Rational.timeBaseOf(rate);
         this.durationMicros = duration >= 0 ? timeBase.toMicros(duration) : -1;
         this.tracks = List.of(AudioTrack.builder().codec(Codec.FLAC).timeBase(timeBase).duration(duration)
+                .durationStated(duration >= 0)
                 .codecConfig(config)
                 .sampleRate(rate)
                 .layout(ChannelLayout.defaultFor(channels))
@@ -437,7 +432,8 @@ public final class FlacDemuxer implements Demuxer {
 
     @Override
     public long durationMicros() {
-        return durationMicros;
+        // frames behind the count of the STREAMINFO are sound as well
+        return durationMicros < 0 ? -1 : Math.max(durationMicros, tracks.getFirst().timeBase().toMicros(state.nextPts));
     }
 
     @Override
@@ -581,10 +577,6 @@ public final class FlacDemuxer implements Demuxer {
         var rate = tracks.getFirst() instanceof AudioTrack audio ? audio.sampleRate() : 0;
         var target = micros <= 0 || rate <= 0 ? 0 : micros > Long.MAX_VALUE / rate
                 ? Long.MAX_VALUE / 4 : micros * rate / 1_000_000;
-        if (streamInfo != null && streamInfo.totalSamples() > 0 && target >= streamInfo.totalSamples()) {
-            state.hasFrame = false;
-            return;
-        }
         var low = firstFrame;
         if (seekSamples != null) {
             for (var index = seekSamples.length - 1; index >= 0; index--) {
@@ -621,7 +613,6 @@ public final class FlacDemuxer implements Demuxer {
             state.current.copyFrom(candidate);
         }
         state.nextPts = frameSample(state.current);
-        state.samplesRead = state.nextPts;
         state.hasFrame = true;
     }
 
@@ -802,12 +793,6 @@ public final class FlacDemuxer implements Demuxer {
                         + streamInfo.maxBlockSize());
             }
         }
-        if (streamInfo != null) {
-            if (streamInfo.totalSamples() > 0 && state.samplesRead + blockSize > streamInfo.totalSamples()) {
-                throw new MediaException.Malformed("FLAC stream holds more than the " + streamInfo.totalSamples()
-                        + " samples STREAMINFO declares");
-            }
-        }
         if (hasNext && blockSize < 16) {
             throw new MediaException.Malformed("FLAC block size " + blockSize + " below 16 outside the last frame");
         }
@@ -815,7 +800,6 @@ public final class FlacDemuxer implements Demuxer {
         var payload = Arrays.copyOfRange(data, offset, offset + (int) size);
         var packet = new Packet(0, payload, state.nextPts, state.nextPts, blockSize, true);
         state.nextPts += blockSize;
-        state.samplesRead += blockSize;
         if (hasNext) {
             state.frameStart = end;
             state.current.copyFrom(candidate);

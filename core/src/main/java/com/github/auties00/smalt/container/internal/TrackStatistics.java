@@ -13,8 +13,9 @@ import java.io.IOException;
  * @param sampleCount the number of samples of a track, by track identifier, or {@code -1} when unknown
  * @param sampleBytes the total size in bytes of the samples of a track, by track identifier, or {@code -1}
  *                    when unknown
+ * @param startMicros the time a track starts in microseconds, by track identifier, or {@code -1} when unknown
  */
-public record TrackStatistics(Total sampleCount, Total sampleBytes) {
+public record TrackStatistics(Total sampleCount, Total sampleBytes, Total startMicros) {
     /**
      * Gives a total of a track, which the demuxer may read from its source.
      */
@@ -40,7 +41,7 @@ public record TrackStatistics(Total sampleCount, Total sampleBytes) {
      */
     public static TrackStatistics of(Demuxer demuxer) {
         return switch (demuxer) {
-            case Mp4Demuxer mp4 -> new TrackStatistics(mp4::sampleCount, mp4::sampleBytes);
+            case Mp4Demuxer mp4 -> new TrackStatistics(mp4::sampleCount, mp4::sampleBytes, mp4::trackStartMicros);
             default -> null;
         };
     }

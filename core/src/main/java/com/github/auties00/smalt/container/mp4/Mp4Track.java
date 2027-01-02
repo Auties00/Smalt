@@ -31,7 +31,7 @@ import java.util.Set;
  * Accumulates what the demuxer learns about one {@code trak}: its header fields, edit list, sample
  * descriptions and sample index, and the fragment defaults of its {@code trex}.
  *
- * <p>Once every box is parsed, {@link #resolveTiming(long, String, MediaLimits)} turns the edit
+ * <p>Once every box is parsed, {@link #resolveTiming(long, String, int, boolean, MediaLimits)} turns the edit
  * list into the presentation timeline the demuxer follows, and {@link #toTrack()} builds the
  * public {@link Track}.
  *
@@ -42,12 +42,19 @@ import java.util.Set;
  * so the first presented picture has timestamp {@code delay} and pictures decoded only as
  * references have negative timestamps. Audio timestamps are shifted by {@code delay} only: the
  * media time becomes {@link AudioTrack#skipSamples()}, the number of leading decoded samples to
- * discard, so the first sample kept has the timestamp of the first packet; a final edit of
- * duration zero, which a fragmented movie uses because its length is unknown when the
- * {@code moov} is written, extends to the end of the media. Without an edit list, an iTunes
- * {@code iTunSMPB} tag supplies the skip and, through its original sample count, the duration.
+ * discard, so the first sample kept has the timestamp of the first packet, also where the
+ * packets join a stream after its start, whose first output a decoder cannot tell anyway. Without an edit
+ * list, an iTunes {@code iTunSMPB} tag supplies the skip and, through its original sample count,
+ * the duration.
  * Opus signals the same priming in band through its pre-skip, so only the part of the media time
  * beyond the pre-skip is reported.
+ *
+ * <p>The last edit extends to the end of the media when its duration is zero, which a fragmented movie uses because
+ * its length is unknown when the {@code moov} is written; when it reaches into the last sample of the {@code moov} and
+ * movie fragments follow, since the {@code moov} then describes its own samples only; and when it ends less than
+ * one tick of the movie timescale from the end of the media, which its duration cannot tell apart. A picture or data
+ * sample presented at or after the end of the last edit carries the discard flag. {@link #duration} is the time the
+ * presentation ends, counted from its time zero, so it includes the time before a track that starts late.
  *
  * <p>Any other edit list (several media edits, an empty edit after a media edit, a dwell edit of
  * media rate zero) is expanded into a presentation index (ISO/IEC 14496-12 clause 8.6.6): each
@@ -330,9 +337,46 @@ final class Mp4Track {
     long skipSamples;
 
     /**
-     * The presentation duration in media timescale units, or {@code -1} when unknown.
+     * The time the presentation ends, counted from its time zero, in media timescale units, or {@code -1} when
+     * unknown.
      */
     long duration;
+
+    /**
+     * The duration the media header declares for a track without an edit list, in media timescale units, or 0.
+     */
+    private long leastDuration;
+
+    /**
+     * The movie timescale, whose ticks the durations of the edit list count.
+     */
+    private long movieTimescale;
+
+    /**
+     * Whether the track was described before every movie fragment was indexed, so that its public duration is unknown.
+     */
+    private boolean partial;
+
+    /**
+     * The amount a simple edit list adds to a media time to place it in the presentation. It differs from
+     * {@link #shift} for audio, whose first packet has the timestamp of the first sample kept.
+     */
+    long presentationShift;
+
+    /**
+     * How much later than its sound the first sample of an audio track is stamped ({@link #loneDelay()}).
+     */
+    long firstDelay;
+
+    /**
+     * The media time a simple edit list ends at, or {@link Long#MAX_VALUE} when it plays to the end of the media.
+     */
+    long editEnd = Long.MAX_VALUE;
+
+    /**
+     * Whether {@link #duration} ends nothing ({@link com.github.auties00.smalt.track.Track#durationStated()}).
+     */
+    private boolean durationStated;
 
     /**
      * Whether {@link #duration} was measured from the indexed samples rather than declared by
@@ -507,12 +551,14 @@ final class Mp4Track {
      *
      * @param movieTimescale the movie timescale that edit durations use
      * @param gapless the iTunes gapless tag of the movie, or {@code null}
+     * @param movieSamples the number of leading samples the {@code moov} itself describes
+     * @param partial whether movie fragments not indexed yet may follow
      * @param limits the limits bounding the size of a presentation index
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the presentation index exceeds the limits
      */
-    void resolveTiming(long movieTimescale, String gapless, MediaLimits limits) throws MediaException.Malformed,
-            MediaException.LimitExceeded {
+    void resolveTiming(long movieTimescale, String gapless, int movieSamples, boolean partial, MediaLimits limits)
+            throws MediaException.Malformed, MediaException.LimitExceeded {
         var minimumOffset = 0;
         for (var index = 0; index < samples.count; index++) {
             minimumOffset = Math.min(minimumOffset, samples.ctsOffsets[index]);
@@ -520,15 +566,17 @@ final class Mp4Track {
         compositionShift = -(long) minimumOffset;
         mediaCompositionShift = compositionShift;
         media = samples;
+        this.movieTimescale = movieTimescale;
+        this.partial = partial;
         if (!hasSimpleEdits() && movieTimescale > 0) {
-            expand(movieTimescale, limits);
+            expand(movieTimescale, movieSamples, limits);
             return;
         }
         var delay = 0L;
         var mediaTime = 0L;
         var totalEdits = 0L;
         var found = false;
-        var openEnded = false;
+        var last = false;
         if (hasEdits() && movieTimescale > 0) {
             for (var index = 0; index < editDurations.length; index++) {
                 totalEdits = saturatingAdd(totalEdits, editDurations[index]);
@@ -540,34 +588,50 @@ final class Mp4Track {
                 } else if (editRates[index] != 0) {
                     mediaTime = editMediaTimes[index];
                     found = true;
-                    openEnded = editDurations[index] == 0 && index == editDurations.length - 1;
+                    last = index == editDurations.length - 1;
                 }
             }
             delay = rescale(delay, movieTimescale, timescale);
             duration = rescale(totalEdits, movieTimescale, timescale);
-            if (openEnded && samples.count > 0) {
-                // ISO/IEC 14496-12 8.6.6: in a fragmented movie an edit of duration zero spans every fragment
-                duration = saturatingAdd(delay, Math.max(0, mediaEnd() - mediaTime));
-                durationFromSamples = true;
+            if (last && handler != BoxTypes.PICT && handler != BoxTypes.AUXV) {
+                var end = saturatingAdd(mediaTime, duration - delay);
+                if (samples.count > 0 && playsToEnd(end, editDurations[editDurations.length - 1],
+                        movieSamples, partial)) {
+                    duration = saturatingAdd(delay, Math.max(0, mediaEnd() - mediaTime));
+                    durationFromSamples = true;
+                } else if (editDurations[editDurations.length - 1] > 0) {
+                    editEnd = end;
+                }
             }
         } else {
             var declared = mediaDuration > 0 && mediaDuration != 0xFFFFFFFFL ? mediaDuration : 0;
-            duration = Math.max(declared, samples.totalDuration());
-            durationFromSamples = samples.totalDuration() > declared;
+            var end = mediaEnd();
+            duration = Math.max(declared, end);
+            leastDuration = declared;
+            durationFromSamples = partial || end > declared;
         }
+        // no edit ends inside the media, so nothing but its own times tells where the sound ends
+        durationStated = entry.kind() == TrackKind.AUDIO && !partial && media != null && (!found || last && editEnd == Long.MAX_VALUE)
+                && inexact();
+        presentationShift = delay - mediaTime;
         if (entry.kind() == TrackKind.AUDIO) {
-            shift = delay;
+            // the edit begins at a composition time, which counts an offset that all sound shares
+            var counted = found ? Math.min(mediaTime, sharedOffset()) : 0;
+            shift = delay - counted;
+            var opus = entry.codec() == Codec.OPUS;
             var sampleRate = entry.sampleRate() > 0 ? entry.sampleRate() : timescale;
-            var skip = found ? rescale(mediaTime, timescale, sampleRate) : 0;
+            var skip = found ? rescale(mediaTime - counted, timescale, sampleRate) : 0;
             if (!found && gapless != null) {
                 skip = parseGaplessField(gapless, 1);
                 var length = parseGaplessField(gapless, 3);
                 if (length > 0) {
-                    duration = rescale(length, sampleRate, timescale);
+                    duration = Math.max(0, firstPts()) + rescale(length, sampleRate, timescale);
                     durationFromSamples = false;
+                    this.partial = false;
+                    durationStated = false;
                 }
             }
-            var preSkip = entry.codec() == Codec.OPUS ? AudioConfigs.opusPreSkip(entry.config()) : -1;
+            var preSkip = opus ? AudioConfigs.opusPreSkip(entry.config()) : -1;
             if (preSkip >= 0) {
                 skip = Math.max(0, skip - rescale(preSkip, 48000, sampleRate));
             }
@@ -578,24 +642,166 @@ final class Mp4Track {
     }
 
     /**
-     * Returns the end of the last media sample.
+     * Returns how much later than its sound the first sample of an audio track is stamped. Some writers give the first
+     * sample alone a composition offset, which puts it over the second one, although sound is played in decoding
+     * order. An offset that the samples share is the time the sound plays at.
      *
-     * @return the decoding time after the last sample, in media timescale units
+     * @return the delay in media timescale units, 0 unless the whole sample table shows that the first sample stands
+     * alone
      */
-    private long mediaEnd() {
-        return samples.count == 0 ? 0
-                : samples.dts[samples.count - 1] + Integer.toUnsignedLong(samples.durations[samples.count - 1]);
+    long loneDelay() {
+        if (kind() != TrackKind.AUDIO || partial || samples.count < 2) {
+            return 0;
+        }
+        var offset = samples.ctsOffsets[1];
+        for (var index = 2; index < samples.count; index++) {
+            if (samples.ctsOffsets[index] != offset) {
+                return 0;
+            }
+        }
+        var delay = (long) samples.ctsOffsets[0] - offset;
+        return Math.max(0, delay);
+    }
+
+    /**
+     * {@return the composition offset that every sample has at least, in media timescale units, 0 when one has none}
+     */
+    private long sharedOffset() {
+        var shared = samples.count == 0 ? 0 : Integer.MAX_VALUE;
+        for (var index = 0; index < samples.count; index++) {
+            shared = Math.min(shared, samples.ctsOffsets[index]);
+        }
+        return Math.max(0, shared);
+    }
+
+    /**
+     * Returns whether the last edit, a media edit, plays to the end of the media whatever duration it declares.
+     *
+     * @param end the media time the edit ends at by its duration
+     * @param declared the duration of the edit, in movie timescale units
+     * @param movieSamples the number of leading samples the {@code moov} itself describes
+     * @param partial whether movie fragments not indexed yet may follow
+     * @return {@code true} when the duration does not tell the end
+     */
+    private boolean playsToEnd(long end, long declared, int movieSamples, boolean partial) {
+        if (declared == 0) {
+            // ISO/IEC 14496-12 8.6.6: in a fragmented movie an edit of duration zero spans every fragment
+            return true;
+        }
+        if (movieSamples > 0 && (partial || movieSamples < samples.count)) {
+            // ISO/IEC 14496-12 8.8.1: the moov of a fragmented movie gives the durations of its own samples only, which
+            // the edit covers when it reaches into the last of them
+            var last = Long.MIN_VALUE;
+            for (var index = 0; index < movieSamples; index++) {
+                last = Math.max(last, media.pts(index));
+            }
+            return end > last;
+        }
+        return !partial && withinTick(end - mediaEnd());
+    }
+
+    /**
+     * {@return whether a difference between two media times is less than one tick of the movie timescale}
+     *
+     * @param difference the difference, in media timescale units
+     */
+    private boolean withinTick(long difference) {
+        var distance = Math.abs(difference);
+        return distance < timescale && distance * movieTimescale < timescale;
+    }
+
+    /**
+     * {@return the presentation time of the earliest media sample, or 0 without samples}
+     */
+    private long firstPts() {
+        var first = Long.MAX_VALUE;
+        for (var index = 0; index < media.count; index++) {
+            first = Math.min(first, media.pts(index));
+        }
+        return media.count == 0 ? 0 : first;
+    }
+
+    /**
+     * {@return the media time the presentation of the indexed media samples ends at}
+     */
+    long mediaEnd() {
+        return presentedEnd(media.count);
+    }
+
+    /**
+     * {@return whether a sample of {@link #samples} is not presented: one its edit list decodes only for others, or one
+     * that starts at or after the end of a simple edit list, which {@link #duration} trims in audio when it is known}
+     *
+     * @param index the sample index
+     */
+    boolean isHidden(int index) {
+        return samples.isDiscarded(index) || editEnd != Long.MAX_VALUE && samples.pts(index) >= editEnd
+                && (partial || kind() != TrackKind.AUDIO);
+    }
+
+    /**
+     * Returns how much of the end of an audio sample lies behind the end of a simple edit list, when the public track
+     * cannot tell: its duration is unknown, or the codec is lossless, whose decoder takes an end for a rounded one
+     * unless the packet says what to drop.
+     *
+     * @param index the sample index
+     * @return the part to drop in media timescale units, or 0 for none
+     */
+    long hiddenEnd(int index) {
+        var lossless = entry.codec() == Codec.FLAC || entry.codec() == Codec.ALAC;
+        if (!partial && !lossless || editEnd == Long.MAX_VALUE || kind() != TrackKind.AUDIO
+                || samples.pts(index) >= editEnd) {
+            return 0;
+        }
+        var beyond = samples.pts(index) + Integer.toUnsignedLong(samples.durations[index]) - editEnd;
+        return beyond > 0 && !withinTick(beyond) ? beyond : 0;
+    }
+
+    /**
+     * Returns the media time the presentation of the leading media samples ends at. The duration of a sample is the
+     * step to the next one in decoding order, so a picture presented last but decoded before others takes that of the
+     * last one decoded where it is shorter, or a pause between two pictures before it would count as its own.
+     *
+     * @param count the number of leading samples
+     * @return the end, in media timescale units
+     */
+    private long presentedEnd(int count) {
+        if (count == 0) {
+            return 0;
+        }
+        var latest = 0;
+        for (var index = 1; index < count; index++) {
+            if (media.pts(index) >= media.pts(latest)) {
+                latest = index;
+            }
+        }
+        var length = Integer.toUnsignedLong(media.durations[latest]);
+        var last = Integer.toUnsignedLong(media.durations[count - 1]);
+        return media.pts(latest) + (last > 0 ? Math.min(length, last) : length);
+    }
+
+    /**
+     * Takes the samples indexed since {@link #resolveTiming(long, String, int, boolean, MediaLimits)} into account.
+     *
+     * @return the time the presentation ends, in media timescale units, or {@code -1} when unknown
+     */
+    long measuredDuration() {
+        if (!partial || !durationFromSamples && !withinTick(editEnd - mediaEnd())) {
+            return duration;
+        }
+        return Math.max(leastDuration, mediaEnd() + presentationShift);
     }
 
     /**
      * Replaces {@link #samples} with the presentation index of a multi-segment edit list.
      *
      * @param movieTimescale the movie timescale that edit durations use
+     * @param movieSamples the number of leading samples the {@code moov} itself describes
      * @param limits the limits bounding the size of the index
      * @throws MediaException.Malformed if the input is corrupt
      * @throws MediaException.LimitExceeded if the index exceeds the limits
      */
-    private void expand(long movieTimescale, MediaLimits limits) throws MediaException.Malformed,
+    private void expand(long movieTimescale, int movieSamples, MediaLimits limits) throws MediaException.Malformed,
             MediaException.LimitExceeded {
         var source = samples;
         var count = source.count;
@@ -626,6 +832,7 @@ final class Mp4Track {
         Arrays.fill(presented, -1);
         var mediaEnd = mediaEnd();
         var elapsed = 0L;
+        var openEnd = -1L;
         var lastDecoded = -1;
         var lastDts = Long.MIN_VALUE;
         for (var edit = 0; edit < editDurations.length; edit++) {
@@ -637,11 +844,10 @@ final class Mp4Track {
                 continue;
             }
             var length = end - start;
-            if (editDurations[edit] == 0 && edit == editDurations.length - 1) {
-                // ISO/IEC 14496-12 8.6.6: in a fragmented movie an edit of duration zero spans every fragment
+            if (edit == editDurations.length - 1 && editRates[edit] != 0
+                    && playsToEnd(mediaTime + length, editDurations[edit], movieSamples, false)) {
                 length = Math.max(0, mediaEnd - mediaTime);
-                end = saturatingAdd(start, length);
-                elapsed = saturatingAdd(elapsed, rescale(length, timescale, movieTimescale));
+                openEnd = saturatingAdd(start, length);
             }
             if (length <= 0) {
                 continue;
@@ -737,7 +943,7 @@ final class Mp4Track {
         shift = 0;
         compositionShift = 0;
         skipSamples = 0;
-        duration = rescale(elapsed, movieTimescale, timescale);
+        duration = openEnd >= 0 ? openEnd : rescale(elapsed, movieTimescale, timescale);
         durationFromSamples = false;
     }
 
@@ -1077,6 +1283,7 @@ final class Mp4Track {
      * @return the track
      */
     private Track toTrack(SampleEntry entry, byte[] codecConfig, long skipSamples) {
+        var duration = partial ? -1 : this.duration;
         var timeBase = new Rational(1, timescale);
         var config = Optional.ofNullable(codecConfig);
         var lang = Optional.ofNullable(language);
@@ -1127,6 +1334,8 @@ final class Mp4Track {
                     .layout(entry.layout())
                     .bitsPerSample(entry.bitsPerSample())
                     .skipSamples(skipSamples)
+                    .timestampPrecision(roundsTimes(entry) ? new Rational(1, 1000) : null)
+                    .durationStated(durationStated)
                     .build();
             case DATA -> {
                 var data = DataTrack.builder().id(id).codec(entry.codec()).timeBase(timeBase).duration(duration)
@@ -1150,6 +1359,114 @@ final class Mp4Track {
                 yield data.build();
             }
         };
+    }
+
+    /**
+     * Returns whether the times of the audio samples were rounded to milliseconds before they were stored, as a copy
+     * from a file that stores milliseconds leaves them, although the media timescale is finer, so that small gaps
+     * between them are no pauses. The whole table has to show it: every sample starts within a millisecond of where
+     * frames of one length put it, counted anew after each pause, and at least two last something else than a frame
+     * does, one of them less, which a file with small pauses alone never states.
+     *
+     * @param entry the description of the samples
+     * @return {@code true} when the table shows the rounding
+     */
+    private boolean roundsTimes(SampleEntry entry) {
+        var table = media != null ? media : samples;
+        var frame = frameTicks(entry);
+        if (timescale <= 1000 || frame <= 0) {
+            return false;
+        }
+        var unit = timescale / 1000.0;
+        var early = 0.0;
+        var late = 0.0;
+        var offset = 0.0;
+        var deviations = 0;
+        var shorter = false;
+        for (var index = 0; index < table.count - 1; index++) {
+            var difference = Integer.toUnsignedLong(table.durations[index]) - frame;
+            if (difference > 2 * unit) {
+                offset = early = late = 0;
+                continue;
+            }
+            offset += difference;
+            early = Math.min(early, offset);
+            late = Math.max(late, offset);
+            // two times, each off by less than a unit, and a tick
+            if (late - early > 2 * unit + 1) {
+                return false;
+            }
+            if (Math.abs(difference) > 1) {
+                deviations++;
+                shorter |= difference < 0;
+            }
+        }
+        var last = table.count == 0 ? 0 : frame - Integer.toUnsignedLong(table.durations[table.count - 1]);
+        if (last > 1 && last <= 2 * unit) {
+            deviations++;
+            shorter = true;
+        }
+        // rounding moves nearly every time, a pause and a short sample only their own
+        return deviations > 1 && shorter && 2 * deviations > table.count;
+    }
+
+    /**
+     * Returns whether a sample before the last is said to last up to two milliseconds more or less than the frame it
+     * holds, which shows that the times of the table are not exact; the end they add up to then only informs.
+     *
+     * @return {@code true} when the table contradicts the codec
+     */
+    private boolean inexact() {
+        var frame = frameTicks(entry);
+        if (frame <= 0) {
+            return false;
+        }
+        for (var index = 0; index < media.count - 1; index++) {
+            var difference = Math.abs(Integer.toUnsignedLong(media.durations[index]) - frame);
+            if (difference > 1 && difference * 500 <= timescale) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * {@return the length of the frames of a codec whose frames all have one, in media timescale units, or 0}
+     *
+     * @param entry the description of the samples
+     */
+    private double frameTicks(SampleEntry entry) {
+        var rate = (long) entry.sampleRate();
+        var frames = 0L;
+        try {
+            switch (entry.codec()) {
+                case AAC -> {
+                    if (entry.config() != null) {
+                        var aac = AudioConfigs.parseAac(entry.config());
+                        rate = aac.sampleRate();
+                        frames = aac.frameLength();
+                    }
+                }
+                case MP3 -> frames = rate >= 32_000 ? 1152 : 576;
+                case MP2 -> frames = 1152;
+                case AC3, EAC3 -> frames = 1536;
+                case AMR_NB, AMR_WB -> frames = rate / 50;
+                case ALAC -> frames = entry.config() == null ? 0
+                        : AudioConfigs.parseAlac(AudioConfigs.alacConfig(entry.config())).frameLength();
+                case FLAC -> {
+                    var config = entry.config();
+                    // the smallest and the largest block size of the stream, equal where every frame has it
+                    if (config != null && config.length >= 12 && config[8] == config[10] && config[9] == config[11]) {
+                        frames = (config[8] & 0xFF) << 8 | config[9] & 0xFF;
+                    }
+                }
+                default -> {
+                }
+            }
+        } catch (MediaException exception) {
+            return 0;
+        }
+        return rate <= 0 || frames <= 0 ? 0 : frames * (double) timescale / rate;
     }
 
     /**

@@ -10,6 +10,8 @@ import com.github.auties00.smalt.container.internal.WaveFormat;
 import com.github.auties00.smalt.image.ColorInfo;
 import com.github.auties00.smalt.image.ColorRange;
 import com.github.auties00.smalt.image.TransferCharacteristics;
+import com.github.auties00.smalt.container.internal.PlayedLength;
+import com.github.auties00.smalt.internal.codec.PacketSamples;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
 import com.github.auties00.smalt.internal.codec.CodecConfigs;
 import com.github.auties00.smalt.internal.codec.DolbyVisionConfigs;
@@ -182,17 +184,19 @@ import java.util.Set;
  * writes a packet more than a second older than the newest one without waiting for such a track. A
  * subtitle or data track, whose packets are sparse, holds the others back for at most a second. Over
  * 64 MiB of queued packets the oldest is written whatever the other tracks hold.
- * Blocks store presentation timestamps in segment ticks; an Opus block is stamped with its
- * presentation timestamp plus the pre-skip, as the {@code CodecDelay} semantics require, and an
- * Opus or AAC packet whose {@link Packet#duration()} is shorter than its coded duration gets a
- * {@code BlockGroup} with the difference as {@code DiscardPadding}; an AAC track declares its
- * frame duration as {@code DefaultDuration}, which a reader needs to apply the padding. When the
- * first packets reaching the output have negative timestamps, every timestamp is shifted so the
- * earliest is zero. A video packet with an HDR10+ message or an alpha frame also gets a {@code BlockGroup}, with a
- * {@code ReferenceBlock} pointing at the track's previous block when it is not a key frame. Every
- * other packet becomes a {@code SimpleBlock}, flagged as a key frame when it is one (audio packets
- * always are), without lacing. A packet flagged {@link PacketFlag#DISCARD} gets the invisible flag,
- * so a reader decodes it without presenting it.
+ * Blocks store presentation timestamps in segment ticks; a reader takes the {@code CodecDelay} off
+ * them, so the packets of an Opus track that start before zero by their pre-skip, as those of Ogg do, get it
+ * back, while those that start at zero or later, as those of an encoder or of another Matroska file do, are
+ * stamped as they are. An Opus, AAC, MP2, MP3, Vorbis, AC-3 or E-AC-3
+ * packet whose {@link Packet#duration()} is shorter than its coded duration, when it is the last of its track or says
+ * so itself ({@link com.github.auties00.smalt.track.PacketSideData#discardEnd()}), gets a {@code BlockGroup} with the
+ * difference as {@code DiscardPadding}; an AAC track declares its frame duration as {@code DefaultDuration}, which a
+ * reader needs to apply the padding. When the first packets reaching the output have negative timestamps, every
+ * timestamp is shifted so the earliest is zero. A video packet with an HDR10+ message or an alpha frame also gets a
+ * {@code BlockGroup}, with a {@code ReferenceBlock} pointing at the track's previous block when it is not a key
+ * frame. Every other packet becomes a {@code SimpleBlock}, flagged as a key frame when it is one (audio packets
+ * always are), without lacing. A packet flagged {@link PacketFlag#DISCARD} gets the invisible flag, so a reader
+ * decodes it without presenting it.
  *
  * <p>A track stores one {@code CodecPrivate}, so a packet that changes the codec configuration is
  * written in band where the codec allows it: from an H.264 or HEVC packet that changes the
@@ -999,8 +1003,9 @@ public final class MatroskaMuxer implements Muxer {
                 state.encoder.check(state.blockData(packet), packet.size(), packet.trackId());
             }
         }
+        state.settleLead(packet);
         var micros = state.orderMicros(packet);
-        state.queue.add(new Queued(packet, micros));
+        state.queue.add(new Queued(packet, micros, state.discardPadding(packet)));
         if (state.late) {
             // a track declared after the header learns from its first packet what the header learns from the others'
             state.late = false;
@@ -1353,12 +1358,20 @@ public final class MatroskaMuxer implements Muxer {
                     return;
                 }
             }
+            // a length shorter than what the packet codes ends the sound where it is the last one, and is the
+            // rounding of its container where another follows; only what a packet says itself to drop counts anywhere
+            var ends = head.padding > 0 && head.packet.sideData().discardEnd() == 0;
+            if (ends && !all && oldest.queue.size() == 1 && queuedBytes <= MAX_QUEUED_BYTES
+                    && (!options.live() || newestMicros - head.micros <= MAX_INTERLEAVE_MICROS)) {
+                return;
+            }
             if (!started) {
                 writeHeader();
             }
             oldest.queue.removeFirst();
             queuedBytes -= head.packet.size();
-            writeBlock(oldest, head.packet);
+            writeBlock(oldest, head.packet, ends && (!oldest.queue.isEmpty() || !all && !options.live()) ? 0
+                    : head.padding);
         }
     }
 
@@ -1551,8 +1564,9 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param state the packet's track
      * @param packet the packet to write, on the track's time base
+     * @param padding its {@code DiscardPadding} in nanoseconds, or 0
      */
-    private void writeBlock(TrackState state, Packet packet) throws IOException, MediaException.Malformed {
+    private void writeBlock(TrackState state, Packet packet, long padding) throws IOException, MediaException.Malformed {
         var raw = state.rawTicks(packet);
         var previousTicks = state.lastTicks;
         var ticks = raw == Long.MIN_VALUE ? state.lastTicks : Math.max(0, saturatingAdd(raw, shiftTicks));
@@ -1568,7 +1582,6 @@ public final class MatroskaMuxer implements Muxer {
             return;
         }
         var relative = ticks - clusterTicks;
-        var padding = state.discardPadding(packet);
         var hdr10Plus = state.video ? packet.sideData().hdr10Plus().orElse(null) : null;
         var alpha = state.alpha ? packet.sideData().alphaFrame().orElse(null) : null;
         var trailer = groupTrailer(key, previousTicks - ticks, padding, hdr10Plus, alpha);
@@ -1808,8 +1821,9 @@ public final class MatroskaMuxer implements Muxer {
      *
      * @param packet the packet waiting for its turn in decoding order
      * @param micros its decoding time in microseconds, the interleaving key
+     * @param padding the {@code DiscardPadding} its length makes, in nanoseconds, or 0
      */
-    private record Queued(Packet packet, long micros) {
+    private record Queued(Packet packet, long micros, long padding) {
     }
 
     /**
@@ -1948,6 +1962,18 @@ public final class MatroskaMuxer implements Muxer {
         long preSkip;
 
         /**
+         * The part of the pre-skip the timestamps of the packets have taken off already, which the blocks get back: as
+         * far as the first packet starts before zero. {@link Long#MIN_VALUE} before the first packet.
+         */
+        long lead = Long.MIN_VALUE;
+
+        /**
+         * Counts the samples the packets code, or {@code null} for Opus and AAC, which count their own, and for a codec
+         * whose packets do not tell.
+         */
+        PacketSamples samples;
+
+        /**
          * The number of samples every packet of an AAC track decodes to, at {@link #aacOutputRate},
          * or {@code 0} for another codec.
          */
@@ -2029,6 +2055,8 @@ public final class MatroskaMuxer implements Muxer {
             var latestConfig = this.latestConfig;
             var inBandSets = this.inBandSets;
             var inBandLengthSize = this.inBandLengthSize;
+            var lead = this.lead;
+            var counted = samples == null ? 0 : samples.state();
             var lastTicks = this.lastTicks;
             var lastMicros = this.lastMicros;
             var cuedInCluster = this.cuedInCluster;
@@ -2047,6 +2075,10 @@ public final class MatroskaMuxer implements Muxer {
                 this.inBandSets = inBandSets;
                 this.inBandLengthSize = inBandLengthSize;
                 this.lastTicks = lastTicks;
+                this.lead = lead;
+                if (samples != null) {
+                    samples.restore(counted);
+                }
                 this.lastMicros = lastMicros;
                 this.cuedInCluster = cuedInCluster;
                 this.hdr10PlusMapping = hdr10PlusMapping;
@@ -2153,6 +2185,10 @@ public final class MatroskaMuxer implements Muxer {
             }
             var audio = (AudioTrack) track;
             sampleRate = audio.sampleRate();
+            samples = switch (codec) {
+                case MP2, MP3, VORBIS, AC3, EAC3 -> sampleRate > 0 ? PacketSamples.nominal(audio, (int) sampleRate) : null;
+                default -> null;
+            };
             channels = audio.layout().map(layout -> layout.channels()).orElse(0);
             switch (codec) {
                 case OPUS -> {
@@ -2815,16 +2851,28 @@ public final class MatroskaMuxer implements Muxer {
                 return ticks + durationTicks(packet);
             }
             var timeBase = track.timeBase();
-            var end = ((double) time + preSkip + packet.duration()) * timeBase.numerator() * segmentBase.denominator()
+            var end = ((double) time + Math.max(0, lead) + packet.duration()) * timeBase.numerator() * segmentBase.denominator()
                     / ((double) timeBase.denominator() * segmentBase.numerator()) + shift;
             return Double.isFinite(end) ? Math.max(end, ticks) : ticks + durationTicks(packet);
+        }
+
+        /**
+         * Learns from the first packet of the track whether its timestamps have taken the pre-skip off.
+         *
+         * @param packet a packet of this track, in the order they are written
+         */
+        void settleLead(Packet packet) {
+            var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+            if (lead == Long.MIN_VALUE && time != Packet.NO_TIMESTAMP) {
+                lead = time >= 0 ? 0 : Math.min(preSkip, time == Long.MIN_VALUE + 1 ? Long.MAX_VALUE : -time);
+            }
         }
 
         /**
          * Returns the block timestamp of a packet in segment ticks, before the global shift.
          *
          * @param packet a packet of this track
-         * @return the presentation timestamp plus the Opus pre-skip, or {@link Long#MIN_VALUE} when the packet has no
+         * @return the presentation timestamp plus the {@link #lead}, or {@link Long#MIN_VALUE} when the packet has no
          * timestamp
          */
         long rawTicks(Packet packet) {
@@ -2833,7 +2881,7 @@ public final class MatroskaMuxer implements Muxer {
                 return Long.MIN_VALUE;
             }
             try {
-                return track.timeBase().rescale(saturatingAdd(time, preSkip), segmentBase);
+                return track.timeBase().rescale(saturatingAdd(time, Math.max(0, lead)), segmentBase);
             } catch (ArithmeticException exception) {
                 return time < 0 ? Long.MIN_VALUE + 1 : Long.MAX_VALUE / 2;
             }
@@ -2857,8 +2905,8 @@ public final class MatroskaMuxer implements Muxer {
         }
 
         /**
-         * Returns the {@code DiscardPadding} of an Opus or AAC packet whose duration is shorter
-         * than its coded duration.
+         * Returns the {@code DiscardPadding} of an audio packet whose duration is shorter
+         * than its coded duration, for the codecs whose packets tell the latter.
          *
          * <p>A duration equal to the coded duration rounded to the track's time base, as a time
          * base coarser than one sample gives every packet, is not shortened.
@@ -2868,11 +2916,20 @@ public final class MatroskaMuxer implements Muxer {
          */
         long discardPadding(Packet packet) {
             if (packet.duration() <= 0) {
+                if (samples != null) {
+                    samples.count(packet);
+                }
                 return 0;
             }
             long coded;
             Rational base;
-            if (track.codec() == Codec.OPUS) {
+            if (samples != null) {
+                coded = samples.count(packet);
+                base = Rational.timeBaseOf(sampleRate);
+                if (coded <= 0) {
+                    return 0;
+                }
+            } else if (track.codec() == Codec.OPUS) {
                 coded = opusSamples(packet.data());
                 base = OPUS_RATE;
             } else if (aacFrameSamples > 0) {
@@ -2888,6 +2945,11 @@ public final class MatroskaMuxer implements Muxer {
                 }
                 kept = track.timeBase().rescale(packet.duration(), base);
             } catch (ArithmeticException exception) {
+                return 0;
+            }
+            if (packet.sideData().discardEnd() == 0 && packet.duration() + PlayedLength.rounding(track)
+                    >= base.rescale(coded, track.timeBase())) {
+                // a duration that the container of the input rounded leaves nothing out
                 return 0;
             }
             return coded > kept ? base.rescale(coded - kept, NANOSECONDS) : 0;

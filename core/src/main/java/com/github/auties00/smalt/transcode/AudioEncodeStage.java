@@ -32,7 +32,9 @@ import java.io.IOException;
  * Decodes one audio track and encodes it again.
  *
  * <p>An {@link AudioStreamDecoder} turns the packets into exactly the samples a player outputs,
- * mixed and resampled to the encoder's input format. The stage drops the samples before the start
+ * mixed and resampled to the encoder's input format. Sound that begins after the start of the kept range begins as
+ * much later in the output: its packets carry the delay in their timestamps, and no silence is put in. The stage drops
+ * the samples before the start
  * of the kept range, stops after the end, runs the {@link AudioChain} (pause removal, tempo and pitch, filters,
  * fades), applies the gain, and encodes. With a loudness
  * normalization, {@link #normalize(Demuxer, LoudnessNormalization, Cancellation)} first decodes the
@@ -162,7 +164,23 @@ final class AudioEncodeStage implements Stage {
     /**
      * The number of samples to keep, or {@link Long#MAX_VALUE} for all.
      */
-    private final long keep;
+    private long keep;
+
+    /**
+     * Whether the time of the first sample was compared with the start of the kept range.
+     */
+    private boolean placed;
+
+    /**
+     * Whether the decoder starts at the start of the kept range by itself, after a seek.
+     */
+    private boolean seeked;
+
+    /**
+     * The output samples between the start of the output and the first one encoded, for sound that begins after the
+     * start of the kept range.
+     */
+    private long late;
 
     /**
      * The number of samples encoded.
@@ -421,6 +439,39 @@ final class AudioEncodeStage implements Stage {
     void startAfterSeek(AudioStreamDecoder.Timing timing) {
         decoder.current().startAt(startMicros, timing);
         dropRemaining = 0;
+        seeked = true;
+    }
+
+    /**
+     * Returns where the first sample a decoder outputs lies in the kept range.
+     *
+     * @param decoder the decoder, which received a packet that presents samples
+     * @return the distance from the start of the range in samples, negative before it
+     */
+    private long position(SegmentedAudioDecoder decoder) {
+        return Rational.MICROSECONDS.rescale(decoder.startMicros(), Rational.timeBaseOf(encoder.sampleRate())) - dropAtStart;
+    }
+
+    /**
+     * Places the output by the time of the first sample, once it is known: the samples before the start of the range
+     * are dropped, and sound that begins after it keeps its distance, which the timestamps of the packets carry.
+     */
+    private void place() {
+        if (placed || decoder.startMicros() < 0) {
+            return;
+        }
+        placed = true;
+        var position = position(decoder);
+        if (!seeked) {
+            dropRemaining = Math.max(0, -position);
+        }
+        if (position > 0) {
+            if (keep != Long.MAX_VALUE) {
+                keep = Math.max(0, keep - position);
+                done = keep == 0;
+            }
+            late = chain == null ? position : chain.startAt(position);
+        }
     }
 
     /**
@@ -457,7 +508,9 @@ final class AudioEncodeStage implements Stage {
             }
             var planes = new float[encoder.layout().channels()][BLOCK_FRAMES];
             var drop = dropAtStart;
+            var keep = this.keep;
             var kept = 0L;
+            var located = false;
             var ended = false;
             while (!ended) {
                 cancellation.check();
@@ -469,6 +522,17 @@ final class AudioEncodeStage implements Stage {
                     measuring.decode(packet);
                 } else {
                     continue;
+                }
+                if (!located && measuring.startMicros() >= 0) {
+                    located = true;
+                    var position = position(measuring);
+                    drop = Math.max(0, -position);
+                    if (position > 0) {
+                        keep = keep == Long.MAX_VALUE ? keep : Math.max(0, keep - position);
+                        if (measuringChain != null) {
+                            measuringChain.startAt(position);
+                        }
+                    }
                 }
                 int frames;
                 while (kept < keep && (frames = measuring.read(planes, 0, BLOCK_FRAMES)) > 0) {
@@ -520,6 +584,7 @@ final class AudioEncodeStage implements Stage {
             return;
         }
         decoder.decode(packet);
+        place();
         drain();
     }
 
@@ -648,7 +713,8 @@ final class AudioEncodeStage implements Stage {
     private void write(Packet packet) throws IOException, MediaException.Malformed, MediaException.Unsupported,
             MediaException.LimitExceeded, MediaException.CapacityExceeded, InterruptedException {
         if (packet != null) {
-            output.write(packet);
+            output.write(late == 0 ? packet : packet.withTiming(packet.pts() + late,
+                    packet.dts() == Packet.NO_TIMESTAMP ? Packet.NO_TIMESTAMP : packet.dts() + late, packet.duration()));
         }
     }
 
@@ -711,6 +777,11 @@ final class AudioEncodeStage implements Stage {
         } else if (limiter != null) {
             encodeProcessed(limiter.flush(processed.planes(), 0));
         }
+        if (written == 0 && (dropAtStart > 0 || keep != Long.MAX_VALUE)) {
+            // no sound plays in the kept range: the encoder's padding is none either
+            done = true;
+            return;
+        }
         encoder.finish();
         writePackets();
         write(tail.finish(written + encoder.delay()));
@@ -728,7 +799,7 @@ final class AudioEncodeStage implements Stage {
 
     @Override
     public long positionMicros() {
-        return Rational.timeBaseOf(encoder.sampleRate()).toMicros(written);
+        return Rational.timeBaseOf(encoder.sampleRate()).toMicros(late + written);
     }
 
     @Override

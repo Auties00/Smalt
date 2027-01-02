@@ -2,6 +2,7 @@ package com.github.auties00.smalt.container.ogg;
 
 import com.github.auties00.smalt.MediaLimits;
 import com.github.auties00.smalt.container.Muxer;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.container.internal.ConfigChanges;
 import com.github.auties00.smalt.container.internal.MuxerCheckpoints;
 import com.github.auties00.smalt.exception.MediaException;
@@ -605,6 +606,9 @@ public final class OggMuxer implements Muxer {
             }
         }
         start();
+        if (!stream.placed) {
+            stream.place(PlayedLength.start(packet), streams.size() > 1);
+        }
         stream.add(packet, samples);
     }
 
@@ -1100,6 +1104,21 @@ public final class OggMuxer implements Muxer {
         private long encodedGranule;
 
         /**
+         * Whether the first data packet was placed.
+         */
+        private boolean placed;
+
+        /**
+         * The time of the first data packet in the track's time base.
+         */
+        private long trackStart;
+
+        /**
+         * The samples the granule positions count before the first data packet.
+         */
+        private long granuleStart;
+
+        /**
          * The identification header.
          */
         private byte[] head;
@@ -1537,6 +1556,23 @@ public final class OggMuxer implements Muxer {
         }
 
         /**
+         * Places the first data packet: a stream beside others starts as late as its first packet says, one alone at
+         * zero.
+         *
+         * @param start the time of the packet in the track's time base
+         * @param kept whether the granule positions carry the start
+         */
+        private void place(long start, boolean kept) {
+            placed = true;
+            trackStart = start;
+            if (kept && !vp8) {
+                granuleStart = track.timeBase().rescale(start, timeBase);
+                granule += granuleStart;
+                encodedGranule = granule;
+            }
+        }
+
+        /**
          * Adds a data packet.
          *
          * @param packet the audio packet
@@ -1679,10 +1715,11 @@ public final class OggMuxer implements Muxer {
                 return;
             }
             var target = granule;
-            if (track.duration() >= 0) {
-                target = preSkip + track.timeBase().rescale(track.duration(), timeBase);
-            } else if (lastPacketTrim > 0) {
-                target = granule - lastPacketTrim;
+            if (PlayedLength.end(track) >= 0) {
+                target = preSkip + granuleStart + PlayedLength.of(track, trackStart, timeBase);
+            }
+            if (lastPacketTrim > 0) {
+                target = Math.min(target, granule - lastPacketTrim);
             }
             var finalGranule = Math.max(granuleBeforePending, Math.min(granule, target));
             pending[pendingStart + 5] |= OggPageReader.FLAG_EOS;
@@ -1705,6 +1742,9 @@ public final class OggMuxer implements Muxer {
             var lastKeyframe = this.lastKeyframe;
             var encodedGranule = this.encodedGranule;
             var granule = this.granule;
+            var placed = this.placed;
+            var trackStart = this.trackStart;
+            var granuleStart = this.granuleStart;
             var head = this.head;
             var headContent = head != null ? head.clone() : null;
             var headPageContent = headPage != null ? headPage.clone() : null;
@@ -1741,6 +1781,9 @@ public final class OggMuxer implements Muxer {
                 this.lastKeyframe = lastKeyframe;
                 this.encodedGranule = encodedGranule;
                 this.granule = granule;
+                this.placed = placed;
+                this.trackStart = trackStart;
+                this.granuleStart = granuleStart;
                 this.head = head;
                 if (headContent != null) {
                     System.arraycopy(headContent, 0, head, 0, headContent.length);

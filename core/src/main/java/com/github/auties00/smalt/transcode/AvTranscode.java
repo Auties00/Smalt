@@ -1,6 +1,8 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.MediaLimits;
+import com.github.auties00.smalt.container.internal.PresentationStart;
+import com.github.auties00.smalt.container.matroska.MatroskaDemuxer;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.container.Attachment;
 import com.github.auties00.smalt.audio.AudioDecoders;
@@ -444,7 +446,7 @@ final class AvTranscode {
             trimSilence(trim, demuxer);
         }
         for (var output : outputs) {
-            output.plan(tracks, demuxer.durationMicros());
+            output.plan(tracks, inputEnd(demuxer));
         }
         var single = outputs.getFirst();
         if (plain() && outputs.size() == 1 && single.remuxable(format)) {
@@ -556,6 +558,94 @@ final class AvTranscode {
             fanOuts.forEach(fanOut -> closing.add(fanOut::close));
             closeQuietly(closing, primary);
         }
+    }
+
+    /**
+     * Returns when the input ends. A length that is only stated is enough to tell how far a job is, but not to place a
+     * fade at the end, which silences what comes after it: for one the last packets are read.
+     *
+     * @param demuxer the demuxer of the job
+     * @return the end in microseconds, or {@code -1} when unknown
+     */
+    private long inputEnd(Demuxer demuxer) throws IOException, MediaException, InterruptedException {
+        var stated = demuxer.durationMicros();
+        if (stated < 0 || forwardOnly() || demuxer.tracks().stream().noneMatch(Track::durationStated)
+                || outputs.stream().noneMatch(output -> output.options.audio().fades().stream()
+                .anyMatch(Fade::endsWithOutput) || output.options.video().fades().stream()
+                .anyMatch(Fade::endsWithOutput))) {
+            return stated;
+        }
+        return readEnd(stated);
+    }
+
+    /**
+     * Reads the input from a stated end on, to learn whether its packets go on behind it.
+     *
+     * @param stated the stated end in microseconds
+     * @return the end in microseconds
+     */
+    private long readEnd(long stated) throws IOException, MediaException, InterruptedException {
+        try (var ending = openDemuxer()) {
+            ending.seek(stated);
+            var packet = ending.read();
+            while (packet != null) {
+                packet = ending.read();
+            }
+            return ending.durationMicros();
+        }
+    }
+
+    /**
+     * {@return when the last of some tracks ends, in microseconds, or -1 when unknown}
+     *
+     * @param demuxer a demuxer of the input, left at an unspecified position
+     * @param selected the identifiers of the tracks
+     */
+    private static long end(Demuxer demuxer, Set<Integer> selected) throws IOException, MediaException,
+            InterruptedException {
+        var stated = demuxer.durationMicros();
+        if (stated >= 0 && demuxer.tracks().stream().anyMatch(Track::durationStated)) {
+            // what is stated is told apart from what is there by the packets
+            demuxer.seek(stated);
+            var packet = demuxer.read();
+            while (packet != null) {
+                packet = demuxer.read();
+            }
+        }
+        var end = -1L;
+        for (var track : demuxer.tracks()) {
+            if (selected.contains(track.id())) {
+                end = Math.max(end, demuxer instanceof MatroskaDemuxer matroska ? matroska.trackEndMicros(track.id())
+                        : track.durationMicros().orElse(-1));
+            }
+        }
+        return end >= 0 ? end : demuxer.durationMicros();
+    }
+
+    /**
+     * Returns the failure of a range in which a stream holds nothing, which tells where the media of the input lies.
+     *
+     * @param what what is missing
+     * @param selected the identifiers of the tracks that show nothing in the range
+     * @return the exception to throw
+     */
+    private IllegalArgumentException emptyRange(String what, Set<Integer> selected) throws IOException, MediaException, InterruptedException {
+        var message = new StringBuilder(what).append(" in the kept range, from ").append(shared.startMicros())
+                .append(" us").append(shared.effectiveEndMicros() < 0 ? " on" : " to " + shared.effectiveEndMicros()
+                + " us").append("; times count from time zero of the input");
+        if (!forwardOnly()) {
+            try (var demuxer = openDemuxer()) {
+                var begins = PresentationStart.micros(demuxer, selected);
+                var ends = end(demuxer, selected);
+                if (begins >= 0) {
+                    message.append(", whose selected tracks begin at ").append(begins).append(" us");
+                    if (ends >= 0) {
+                        message.append(" and end at ").append(ends).append(" us");
+                    }
+                }
+            }
+        }
+        return new IllegalArgumentException(message.toString());
     }
 
     /**
@@ -714,6 +804,7 @@ final class AvTranscode {
         var options = (layout != null && inputs.get(inputOf(track.id())).isConcatenation()
                 ? AudioStreamDecoderOptions.of(track.sampleRate(), layout).toBuilder()
                 : AudioStreamDecoderOptions.builder()).limits(shared.limits()).build();
+        var late = 0L;
         long total;
         int rate;
         List<com.github.auties00.smalt.audio.loudness.SilenceRange> ranges;
@@ -737,6 +828,7 @@ final class AvTranscode {
             var keep = end < 0 ? Long.MAX_VALUE : Rational.MICROSECONDS.rescale(end - start, samples);
             var planes = new float[decoder.current().layout().channels()][SILENCE_BLOCK_FRAMES];
             var kept = 0L;
+            var located = false;
             var ended = false;
             while (!ended && kept < keep) {
                 cancellation.check();
@@ -748,6 +840,14 @@ final class AvTranscode {
                     decoder.decode(packet);
                 } else {
                     continue;
+                }
+                if (!located && decoder.startMicros() >= 0) {
+                    located = true;
+                    var position = Rational.MICROSECONDS.rescale(decoder.startMicros(), samples)
+                            - Rational.MICROSECONDS.rescale(start, samples);
+                    drop = Math.max(0, -position);
+                    late = Math.max(0, position);
+                    keep = keep == Long.MAX_VALUE ? keep : Math.max(0, keep - late);
                 }
                 int frames;
                 while (kept < keep && (frames = decoder.read(planes, 0, SILENCE_BLOCK_FRAMES)) > 0) {
@@ -797,15 +897,18 @@ final class AvTranscode {
                 if (length > maxPause) {
                     var cutStart = range.startFrame() + maxPause / 2;
                     var cutEnd = range.endFrame() - (maxPause - maxPause / 2);
-                    removed.add(samples.toMicros(cutStart - firstKept));
-                    removed.add(samples.toMicros(cutEnd - firstKept));
+                    var from = firstKept > 0 ? firstKept : -late;
+                    removed.add(samples.toMicros(cutStart - from));
+                    removed.add(samples.toMicros(cutEnd - from));
                 }
             }
         }
         var originalStart = start;
-        start = originalStart + samples.toMicros(firstKept);
+        if (firstKept > 0) {
+            start = originalStart + samples.toMicros(late + firstKept);
+        }
         if (lastKept < total) {
-            end = originalStart + samples.toMicros(lastKept);
+            end = originalStart + samples.toMicros(late + lastKept);
         }
         cuts = removed.stream().mapToLong(Long::longValue).toArray();
     }
@@ -1375,7 +1478,7 @@ final class AvTranscode {
                 stages.add(plan.embedded() ? new CaptionStage(new CaptionExtractor(video), stage) : stage);
             }
             for (var track : data) {
-                stages.add(new CopyStage(track, muxer.reserve(), muxer, start, end));
+                stages.add(new CopyStage(track, muxer.reserve(), muxer, start, end, false, true));
             }
         }
 
@@ -1515,13 +1618,25 @@ final class AvTranscode {
                 InterruptedException {
             for (var stage : stages) {
                 cancellation.check();
-                stage.finish();
+                try {
+                    stage.finish();
+                } catch (EmptyRangeException exception) {
+                    throw emptyRange(exception.getMessage(), Set.of(exception.trackId()));
+                }
+            }
+            if (muxer.isEmpty() && (shared.startMicros() > 0 || shared.effectiveEndMicros() >= 0)) {
+                var selected = new HashSet<Integer>();
+                stages.forEach(stage -> selected.add(stage.sourceTrackId()));
+                throw emptyRange("nothing of the input plays", selected);
             }
             muxer.finish();
             var results = new ArrayList<TranscodedStream>();
             var remuxed = true;
             for (var stage : stages) {
                 var result = stage.result();
+                if (!muxer.holds(result.track().id())) {
+                    continue;
+                }
                 var id = result.sourceTrackId();
                 results.add(new TranscodedStream(inputOf(id), originalId(id), result.track(), result.copied()));
                 remuxed &= result.copied();
@@ -2092,7 +2207,8 @@ final class AvTranscode {
         private Stage createVideoStage(VideoPlan plan, int outputId, OutputMuxer muxer, List<Track> tracks)
                 throws IOException, MediaException, Cancellation.Canceled, InterruptedException {
             if (plan.copy()) {
-                return new CopyStage(plan.track(), outputId, muxer, start, end);
+                return new CopyStage(plan.track(), outputId, muxer, start, end, false,
+                        options.container().format() != ContainerFormat.MPEG_TS);
             }
             var settings = options.video();
             var burnIn = settings.subtitleBurnIn().orElse(null);
@@ -2222,7 +2338,8 @@ final class AvTranscode {
                 var format = options.container().format();
                 var track = format == ContainerFormat.MATROSKA || format == ContainerFormat.MP4
                         || format == ContainerFormat.OGG ? TagCarry.withoutEmbeddedTags(plan.track()) : plan.track();
-                return new CopyStage(track, outputId, muxer, start, end);
+                return new CopyStage(track, outputId, muxer, start, end, format != ContainerFormat.MATROSKA
+                        || track.codec() != Codec.VORBIS, true);
             }
             var timing = new AudioEncodeStage.Timing(speed.toDouble(), cuts, expected, !uniformAudio(plan.track()));
             return new AudioEncodeStage(plan.track(), plan.codec(), options.audio(), timing, outputId, muxer,

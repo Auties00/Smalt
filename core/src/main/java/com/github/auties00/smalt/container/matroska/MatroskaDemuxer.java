@@ -18,6 +18,9 @@ import com.github.auties00.smalt.container.internal.SeekFilter;
 import com.github.auties00.smalt.container.internal.TimecodeTags;
 import com.github.auties00.smalt.container.internal.SeekIndex;
 import com.github.auties00.smalt.container.internal.SeekTimes;
+import com.github.auties00.smalt.internal.codec.PacketSamples;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
+import com.github.auties00.smalt.internal.codec.VorbisBlocks;
 import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.internal.io.ForwardOnlySource;
 import com.github.auties00.smalt.internal.io.ReaderCalls;
@@ -33,6 +36,7 @@ import com.github.auties00.smalt.io.DataReferenceResolver;
 import com.github.auties00.smalt.io.MediaSource;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
+import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
 import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.PacketSideData;
@@ -262,6 +266,11 @@ public final class MatroskaDemuxer implements Demuxer {
     private static final int MAX_PEEKED_FRAMES = 512;
 
     /**
+     * The largest number of frames of a Vorbis track examined to find out what its timestamps name.
+     */
+    private static final int MAX_VORBIS_FRAMES = 96;
+
+    /**
      * The largest number of elements a scan for the next cluster walks.
      */
     private static final int MAX_SCANNED_ELEMENTS = 1 << 16;
@@ -331,6 +340,16 @@ public final class MatroskaDemuxer implements Demuxer {
      * The parsed track entries keyed by track number.
      */
     private final Map<Long, MatroskaTrackEntry> byNumber;
+
+    /**
+     * The numbers {@link State#vorbis} holds of each track.
+     */
+    private static final int VORBIS_FIELDS = 3;
+
+    /**
+     * The number of Vorbis tracks with a place in {@link State#vorbis}.
+     */
+    private int vorbisTracks;
 
     /**
      * The container-level metadata tags.
@@ -442,6 +461,25 @@ public final class MatroskaDemuxer implements Demuxer {
          */
         private SeekFilter filter;
 
+        /**
+         * The last packet read of each Vorbis track, {@link #VORBIS_FIELDS} numbers from that of its
+         * {@link MatroskaTrackEntry#vorbisSlot} on: its block size, or -1 before the first packet, the time its sound
+         * starts at in samples, or {@link Packet#NO_TIMESTAMP}, and how long it lasts, or -1 when the packet before
+         * it is not known.
+         */
+        private long[] vorbis = new long[0];
+
+        /**
+         * Whether reading began behind the first cluster, where the packet before the first one is not known.
+         */
+        private boolean jumped;
+
+        /**
+         * The Vorbis packet whose block may be stamped late, held in {@link #queue} until the next packet of its track
+         * tells, or {@code null}.
+         */
+        private LateVorbis late;
+
         @Override
         public void copyFrom(State from) {
             frameBytes = from.frameBytes;
@@ -452,6 +490,12 @@ public final class MatroskaDemuxer implements Demuxer {
             queue.copyFrom(from.queue);
             finished = from.finished;
             filter = from.filter;
+            if (vorbis.length != from.vorbis.length) {
+                vorbis = new long[from.vorbis.length];
+            }
+            System.arraycopy(from.vorbis, 0, vorbis, 0, vorbis.length);
+            jumped = from.jumped;
+            late = from.late;
         }
     }
 
@@ -798,6 +842,11 @@ public final class MatroskaDemuxer implements Demuxer {
                 publicTracks.set(index, AacExtensions.refine(audio, peekFirstFrame(audio.id())));
             }
         }
+        for (var track : publicTracks) {
+            if (track.codec() == Codec.VORBIS) {
+                settleVorbisTimes(byNumber.get((long) track.id()));
+            }
+        }
         this.rawTracks = Collections.unmodifiableList(publicTracks);
         var built = options.virtualTimeline() ? MatroskaTimeline.build(this, options) : null;
         this.timeline = built;
@@ -850,9 +899,10 @@ public final class MatroskaDemuxer implements Demuxer {
             var duration = nanos < 0 ? Packet.UNKNOWN_DURATION
                     : MatroskaTrackEntry.NANOSECONDS.rescale(nanos, track.timeBase());
             result.add(switch (track) {
-                case VideoTrack video -> video.toBuilder().duration(duration).build();
-                case AudioTrack audio -> audio.toBuilder().duration(duration).build();
-                case com.github.auties00.smalt.track.DataTrack data -> data.toBuilder().duration(duration).build();
+                case VideoTrack video -> video.toBuilder().duration(duration).durationStated(false).build();
+                case AudioTrack audio -> audio.toBuilder().duration(duration).durationStated(false).build();
+                case DataTrack data -> data.toBuilder().duration(duration).durationStated(false)
+                        .build();
             });
         }
         return Collections.unmodifiableList(result);
@@ -878,6 +928,90 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     /**
+     * Finds out whether the blocks of a Vorbis track are stamped with the end of the sound their packet completes
+     * instead of its start, as some writers do. The two differ where short and long blocks change, by half the
+     * difference of their lengths, which looks like a pause before a long block and an overlap behind it. Two
+     * changes that fit the end, before one that fits the start, tell the former from a real pause. The frames read
+     * ahead for it are kept in {@link State#queue}, each with
+     * the {@linkplain PacketSideData#timestampDelay() delay} of its stamp; the stamps stay those of the file.
+     *
+     * @param entry the track
+     */
+    private void settleVorbisTimes(MatroskaTrackEntry entry) throws IOException, MediaException.Malformed,
+            MediaException.MissingKey, MediaException.LimitExceeded, InterruptedException {
+        var blocks = entry.vorbisBlocks();
+        if (blocks == null || entry.timeBase.denominator() > Integer.MAX_VALUE) {
+            return;
+        }
+        var rounding = entry.timeBase.denominator() / 1000 + 2;
+        var frames = new ArrayList<Packet>();
+        var fits = 0;
+        var seen = 0;
+        var times = new long[3];
+        var sizes = new int[3];
+        while (seen < MAX_VORBIS_FRAMES && fits < 2) {
+            frames.clear();
+            for (var packet : state.queue) {
+                if (packet.trackId() == entry.number) {
+                    frames.add(packet);
+                }
+            }
+            for (; seen < frames.size() && fits < 2; seen++) {
+                System.arraycopy(times, 1, times, 0, 2);
+                System.arraycopy(sizes, 1, sizes, 0, 2);
+                times[2] = frames.get(seen).pts();
+                sizes[2] = blocks.block(frames.get(seen).data());
+                if (seen < 2 || times[1] == Packet.NO_TIMESTAMP || times[2] == Packet.NO_TIMESTAMP) {
+                    continue;
+                }
+                var before = VorbisBlocks.duration(sizes[0], sizes[1]);
+                var own = VorbisBlocks.duration(sizes[1], sizes[2]);
+                var step = times[2] - times[1];
+                if (Math.abs(own - before) <= 2 * rounding) {
+                    continue;
+                }
+                if (Math.abs(step - before) <= rounding) {
+                    return;
+                }
+                if (Math.abs(step - own) <= rounding) {
+                    fits++;
+                }
+            }
+            if (fits < 2 && !readAhead()) {
+                break;
+            }
+        }
+        if (fits < 2) {
+            return;
+        }
+        entry.stampsEnds = true;
+        state.late = null;
+        var queued = new ArrayList<Packet>();
+        state.queue.forEach(queued::add);
+        state.queue.clear();
+        var previous = 0;
+        for (var packet : queued) {
+            if (packet.trackId() == entry.number) {
+                var block = blocks.block(packet.data());
+                packet = endStamped(packet, previous == 0 ? 0 : VorbisBlocks.duration(previous, block));
+                previous = block;
+            }
+            state.queue.add(packet);
+        }
+    }
+
+    /**
+     * {@return a packet stamped with the end of its sound that says so}
+     *
+     * @param packet the packet, in samples
+     * @param samples how long it lasts
+     */
+    private static Packet endStamped(Packet packet, long samples) {
+        return packet.pts() == Packet.NO_TIMESTAMP || samples <= 0 ? packet : packet.withSideData(packet.sideData()
+                .toBuilder().timestampDelay(samples).build());
+    }
+
+    /**
      * Reads ahead to the first frame of a track, keeping every frame read in {@link State#queue} for
      * {@link #read()}.
      *
@@ -892,13 +1026,26 @@ public final class MatroskaDemuxer implements Demuxer {
                     return packet.data();
                 }
             }
-            if (state.finished || state.queue.size() >= MAX_PEEKED_FRAMES) {
+            if (!readAhead()) {
                 return null;
             }
-            if (!step()) {
-                state.finished = true;
-            }
         }
+    }
+
+    /**
+     * Reads the next element of the segment, whose frames join {@link State#queue}.
+     *
+     * @return {@code false} when the segment ended or the queue holds as many frames as may be read ahead
+     */
+    private boolean readAhead() throws IOException, MediaException.Malformed, MediaException.MissingKey,
+            MediaException.LimitExceeded, InterruptedException {
+        if (state.finished || state.queue.size() >= MAX_PEEKED_FRAMES) {
+            return false;
+        }
+        if (!step()) {
+            state.finished = true;
+        }
+        return true;
     }
 
     /**
@@ -1667,14 +1814,66 @@ public final class MatroskaDemuxer implements Demuxer {
         return metadata;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>It is the duration the segment states, which some writers count from the first packet instead of time zero,
+     * until the packets read go on behind it; once they were read to the end from the start, it is where they end.
+     */
     @Override
     public long durationMicros() {
-        return durationMicros;
+        if (timeline != null) {
+            return durationMicros;
+        }
+        MatroskaTrackEntry last = null;
+        for (var track : rawTracks) {
+            var entry = byNumber.get((long) track.id());
+            if (!(track instanceof DataTrack) && entry != null && entry.readEnd >= 0 && (last == null
+                    || entry.timeBase.toMicros(entry.readEnd) > last.timeBase.toMicros(last.readEnd))) {
+                last = entry;
+            }
+        }
+        return settled(durationMicros, last);
     }
 
-    @Override
-    public Map<String, String> trackMetadata(int trackId) {
-        return trackTags.getOrDefault(trackId, Map.of());
+    /**
+     * Returns when a track ends, counted from time zero as the timestamps of its packets are: as the file states it,
+     * until the packets read go on behind that, and where they end once they were read to the end from the start.
+     *
+     * @param trackId the identifier of a track of {@link #tracks()}
+     * @return the time in microseconds, or {@code -1} when the file states none and it is not known yet
+     * @throws IllegalArgumentException if there is no such track
+     */
+    public long trackEndMicros(int trackId) {
+        for (var track : tracks) {
+            if (track.id() == trackId) {
+                var stated = track.duration() < 0 ? -1 : track.timeBase().toMicros(track.duration());
+                var entry = byNumber.get((long) trackId);
+                return timeline != null ? stated : settled(stated, entry);
+            }
+        }
+        throw new IllegalArgumentException("no track " + trackId);
+    }
+
+    /**
+     * {@return the end of a track that counts, of the one the file states and that of the packets read, in
+     * microseconds}
+     *
+     * @param stated the stated end in microseconds, or -1
+     * @param entry the track
+     */
+    private long settled(long stated, MatroskaTrackEntry entry) {
+        if (entry == null || entry.readEnd < 0) {
+            return stated;
+        }
+        var least = entry.timeBase.toMicros(entry.readEnd);
+        var most = entry.timeBase.toMicros(entry.readEnd + entry.readSlack);
+        // the blocks are stamped in whole units, so that two of them say nothing against a finer statement
+        var rounding = 2 * Math.max(1000, segmentBase.toMicros(1));
+        if (stated > most + rounding && state.finished && !state.jumped || stated < least - rounding) {
+            return most;
+        }
+        return stated;
     }
 
     /**
@@ -1756,6 +1955,11 @@ public final class MatroskaDemuxer implements Demuxer {
     @Override
     public List<Attachment> attachments() {
         return attachments;
+    }
+
+    @Override
+    public Map<String, String> trackMetadata(int trackId) {
+        return trackTags.getOrDefault(trackId, Map.of());
     }
 
     @Override
@@ -1882,11 +2086,18 @@ public final class MatroskaDemuxer implements Demuxer {
     private Packet nextPacket() throws IOException, MediaException.Malformed, MediaException.MissingKey,
             MediaException.LimitExceeded, InterruptedException {
         while (true) {
+            if (state.late != null && state.queue.peek() == state.late.packet() && readAhead()) {
+                continue;
+            }
             var packet = state.queue.poll();
             if (packet != null) {
                 var entry = byNumber.get((long) packet.trackId());
                 if (entry != null && entry.codec == Codec.WEBVTT) {
                     packet = WebVttSamples.fromMatroska(packet, entry.codecId.startsWith("D_WEBVTT"));
+                }
+                if (entry != null && packet.pts() != Packet.NO_TIMESTAMP
+                        && !packet.flags().contains(PacketFlag.DISCARD)) {
+                    entry.read(PacketTimes.start(packet), packet.duration());
                 }
                 return packet;
             }
@@ -1968,6 +2179,9 @@ public final class MatroskaDemuxer implements Demuxer {
         state.inCluster = false;
         state.clusterEnd = -1;
         state.clusterTimestamp = 0;
+        java.util.Arrays.fill(state.vorbis, -1);
+        state.jumped = false;
+        state.late = null;
         state.finished = firstCluster < 0;
         if (!state.finished) {
             reader.seek(firstCluster);
@@ -2011,6 +2225,9 @@ public final class MatroskaDemuxer implements Demuxer {
         state.inCluster = false;
         state.clusterEnd = -1;
         state.clusterTimestamp = 0;
+        java.util.Arrays.fill(state.vorbis, -1);
+        state.jumped = position != firstCluster;
+        state.late = null;
         if (position < 0) {
             state.finished = true;
             state.filter = null;
@@ -2708,6 +2925,26 @@ public final class MatroskaDemuxer implements Demuxer {
     }
 
     /**
+     * {@return how long the samples a frame codes last in the track's time base, or -1 when its bytes do not tell}
+     *
+     * @param entry the track
+     * @param packet the frame
+     */
+    private long codedSamples(MatroskaTrackEntry entry, Packet packet) {
+        if (entry.codec == Codec.VORBIS) {
+            return -1;
+        }
+        for (var track : rawTracks == null ? List.<Track>of() : rawTracks) {
+            if (track.id() == entry.number && track instanceof AudioTrack audio && audio.sampleRate() > 0) {
+                var counter = PacketSamples.nominal(audio, audio.sampleRate());
+                var samples = counter == null ? -1 : counter.count(packet);
+                return samples <= 0 ? -1 : Rational.timeBaseOf(audio.sampleRate()).rescale(samples, entry.timeBase);
+            }
+        }
+        return entry.codec == Codec.OPUS ? OPUS_RATE.rescale(opusSamples(packet.data()), entry.timeBase) : -1;
+    }
+
+    /**
      * Shortens the duration of the last queued frame by a {@code DiscardPadding}.
      *
      * @param paddingNanos the padding in nanoseconds; positive
@@ -2715,7 +2952,17 @@ public final class MatroskaDemuxer implements Demuxer {
     private void trimLast(long paddingNanos) {
         var last = unpacked.getLast();
         var entry = byNumber.get((long) last.trackId());
-        if (last.duration() <= 0 || entry == null) {
+        if (entry == null) {
+            return;
+        }
+        // the padding counts from what the packet codes: a block may state no duration, or one that is without the
+        // padding
+        var coded = entry.vorbisSlot >= 0 && entry.vorbisSlot < state.vorbis.length && state.vorbis[entry.vorbisSlot + 2] > 0
+                ? state.vorbis[entry.vorbisSlot + 2] : codedSamples(entry, last);
+        if (coded > 0) {
+            last = last.withTiming(last.pts(), last.dts(), coded);
+        }
+        if (last.duration() <= 0) {
             return;
         }
         var padding = MatroskaTrackEntry.NANOSECONDS.rescale(paddingNanos, entry.timeBase);
@@ -2750,8 +2997,9 @@ public final class MatroskaDemuxer implements Demuxer {
         var timestamp = state.clusterTimestamp + layout.relativeTimestamp();
         var frames = layout.frameCount();
         var encoded = entry.encodesFrames();
-        // the samples of the earlier frames of an Opus lace, which time the later frames when no duration is declared
-        var laceSamples = entry.codec == Codec.OPUS ? 0L : -1L;
+        // the samples of the earlier frames of an Opus or Vorbis lace, which time the later frames when no duration is
+        // declared
+        var laceSamples = entry.codec == Codec.OPUS || entry.codec == Codec.VORBIS ? 0L : -1L;
         for (var index = 0; index < frames; index++) {
             var offset = layout.frameOffset(index);
             var length = layout.frameLength(index);
@@ -2759,7 +3007,8 @@ public final class MatroskaDemuxer implements Demuxer {
             queueFrame(entry, data, timestamp, index, frames, blockDuration, keyframe,
                     simple ? layout.flags() : layout.flags() & INVISIBLE, laceSamples);
             if (laceSamples >= 0) {
-                laceSamples += opusSamples(data);
+                var samples = entry.codec == Codec.VORBIS ? placeVorbis(entry, data, frames) : opusSamples(data);
+                laceSamples = samples < 0 ? -1 : laceSamples + samples;
             }
         }
     }
@@ -2800,6 +3049,92 @@ public final class MatroskaDemuxer implements Demuxer {
         var data = new byte[(int) (size - length - 3)];
         reader.readFully(data, 0, data.length);
         queueFrame(entry, data, state.clusterTimestamp + relative, 0, 1, -1, (flags & 0x80) != 0, flags, -1);
+        if (entry.codec == Codec.VORBIS) {
+            placeVorbis(entry, data, 1);
+        }
+    }
+
+    /**
+     * A Vorbis packet with a short block behind a long one whose stamp is late by half the difference of the two, as
+     * some versions of ffmpeg stamp it, or behind a pause of that length.
+     *
+     * @param packet the packet, as its block stamps it
+     * @param track the track number
+     * @param start the time its sound starts at without a pause
+     * @param samples how long it lasts
+     */
+    private record LateVorbis(Packet packet, long track, long start, long samples) {
+    }
+
+    /**
+     * Notes the Vorbis packet queued last and makes it say how late it is stamped where the blocks of the track are
+     * stamped with ends, or where its stamp alone is late: the packet after it then starts where it would without the
+     * delay, and after a real pause as much later as this one.
+     *
+     * @param entry the packet's track
+     * @param data the packet
+     * @param frames the number of frames in its block
+     * @return the samples the packet lasts, or -1 when they are not known
+     */
+    private long placeVorbis(MatroskaTrackEntry entry, byte[] data, int frames) {
+        var blocks = entry.vorbisBlocks();
+        if (blocks == null) {
+            return -1;
+        }
+        if (entry.vorbisSlot < 0) {
+            entry.vorbisSlot = vorbisTracks++ * VORBIS_FIELDS;
+        }
+        var slot = entry.vorbisSlot;
+        if (slot >= state.vorbis.length) {
+            var known = state.vorbis.length;
+            state.vorbis = java.util.Arrays.copyOf(state.vorbis, slot + VORBIS_FIELDS);
+            java.util.Arrays.fill(state.vorbis, known, state.vorbis.length, -1);
+        }
+        var previousBlock = (int) state.vorbis[slot];
+        var previousStart = state.vorbis[slot + 1];
+        var previousSamples = state.vorbis[slot + 2];
+        var first = previousBlock < 0;
+        var block = blocks.block(data);
+        var samples = block == 0 || first && state.jumped ? -1 : VorbisBlocks.duration(first ? 0 : previousBlock, block);
+        var packet = unpacked.getLast();
+        if (entry.stampsEnds && frames == 1 && (!first || state.jumped)) {
+            packet = endStamped(packet, samples >= 0 ? samples : VorbisBlocks.duration(block, block));
+            unpacked.set(unpacked.size() - 1, packet);
+        }
+        var start = PacketTimes.start(packet);
+        var rounding = entry.timeBase.denominator() / 1000 + 2;
+        if (state.late != null && state.late.track() == entry.number) {
+            var late = state.late;
+            state.late = null;
+            if (start != Packet.NO_TIMESTAMP && Math.abs(start - late.start() - late.samples()) <= 2 * rounding) {
+                restamp(late);
+            }
+        } else if (!entry.stampsEnds && frames == 1 && !first && previousSamples >= 0 && samples >= 0
+                && start != Packet.NO_TIMESTAMP && previousStart != Packet.NO_TIMESTAMP && previousBlock > block) {
+            var expected = previousStart + previousSamples;
+            if (Math.abs(start - expected - (previousBlock - block) / 4) <= rounding) {
+                state.late = new LateVorbis(packet, entry.number, expected, samples);
+            }
+        }
+        state.vorbis[slot] = block;
+        state.vorbis[slot + 1] = start;
+        state.vorbis[slot + 2] = samples;
+        return samples;
+    }
+
+    /**
+     * Makes a packet in the queue say how much later than its sound it is stamped.
+     *
+     * @param late the packet and the time
+     */
+    private void restamp(LateVorbis late) {
+        var queued = new ArrayList<Packet>();
+        state.queue.forEach(queued::add);
+        state.queue.clear();
+        for (var packet : queued) {
+            state.queue.add(packet == late.packet() ? packet.withSideData(packet.sideData().toBuilder()
+                    .timestampDelay(Math.max(0, packet.pts() - late.start())).build()) : packet);
+        }
     }
 
     /**
@@ -2810,7 +3145,7 @@ public final class MatroskaDemuxer implements Demuxer {
      * frame of a lace takes the block timestamp plus its offset in the lace, computed from the
      * frame duration: the track's {@code DefaultDuration}, or the {@code BlockDuration} divided
      * among the frames. Without either, the duration of an Opus frame comes from its TOC, a later
-     * frame of an Opus lace takes the block timestamp plus the durations of the frames before it,
+     * frame of an Opus or Vorbis lace takes the block timestamp plus the durations of the frames before it,
      * and a later frame of another codec gets no timestamp.
      *
      * @param entry the frame's track
@@ -2821,8 +3156,8 @@ public final class MatroskaDemuxer implements Demuxer {
      * @param blockDuration the {@code BlockDuration} in segment time base units, or {@code -1}
      * @param keyframe whether the block is a key frame
      * @param blockFlags the flags byte of a {@code SimpleBlock}, or the invisible bit of a {@code Block}
-     * @param laceSamples the 48 kHz samples of the frames before this one in an Opus lace, or {@code -1} for
-     * another codec
+     * @param laceSamples the samples of the frames before this one in an Opus (48 kHz) or Vorbis lace, or
+     * {@code -1} when they are not known
      */
     private void queueFrame(MatroskaTrackEntry entry, byte[] data, long timestamp, int index, int frames, long blockDuration,
                             boolean keyframe, int blockFlags, long laceSamples) {
@@ -2840,7 +3175,8 @@ public final class MatroskaDemuxer implements Demuxer {
             pts = start;
         } else {
             pts = frameDuration >= 0 ? start + Math.round(index * frameDuration)
-                    : laceSamples >= 0 ? start + OPUS_RATE.rescale(laceSamples, base) : Packet.NO_TIMESTAMP;
+                    : laceSamples < 0 ? Packet.NO_TIMESTAMP
+                    : start + (entry.codec == Codec.OPUS ? OPUS_RATE.rescale(laceSamples, base) : laceSamples);
         }
         long duration;
         if (frames == 1 && blockDuration >= 0) {

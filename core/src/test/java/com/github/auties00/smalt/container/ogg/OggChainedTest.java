@@ -477,7 +477,9 @@ class OggChainedTest {
                 assertEquals(269_980_500, demuxer.durationMicros());
                 for (var index = 0; index < 3; index++) {
                     assertEquals("large " + index, demuxer.links().get(index).metadata().get("TITLE"));
-                    assertEquals(new int[]{2000, 1500, 1000}[index] * 2880L - 312, demuxer.tracks().get(index).duration());
+                    // a track ends on the timeline its packets are stamped on, that of the whole chain
+                    assertEquals(new int[]{2000, 3500, 4500}[index] * 2880L - 312 * (index + 1),
+                            demuxer.tracks().get(index).duration());
                 }
             }
         }

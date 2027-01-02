@@ -332,7 +332,7 @@ class FlacDemuxerTest {
 
         @Test
         @DisplayName("rejects frames of STREAMINFO's format that break its bounds")
-        void streamInfoBounds() throws IOException {
+        void streamInfoBounds() throws IOException, MediaException, InterruptedException {
             var file = Fixtures.read(fixture(44100, 1, List.of("-frame_size", "1024")));
             // STREAMINFO body starts at 8: max block size at 10..11, max frame size at 15..17
             var smallMaxBlock = file.clone();
@@ -352,7 +352,8 @@ class FlacDemuxerTest {
             shortTotal[23] = 0;
             shortTotal[24] = 0;
             shortTotal[25] = 100;
-            assertThrows(MediaException.Malformed.class, () -> packets(MediaSource.of(shortTotal)));
+            // the count only informs, as ffmpeg and flac take it: every frame is read
+            assertEquals(packets(MediaSource.of(file)).size(), packets(MediaSource.of(shortTotal)).size());
         }
 
         @Test

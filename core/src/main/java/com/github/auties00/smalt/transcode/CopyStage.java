@@ -1,12 +1,17 @@
 package com.github.auties00.smalt.transcode;
 
 import com.github.auties00.smalt.audio.ChannelLayout;
+import com.github.auties00.smalt.container.internal.PlayedLength;
 import com.github.auties00.smalt.exception.MediaException;
 import com.github.auties00.smalt.internal.codec.AudioConfigs;
+import com.github.auties00.smalt.internal.codec.PacketTimes;
+import com.github.auties00.smalt.internal.codec.ReferencePictures;
+import com.github.auties00.smalt.internal.io.Backlog;
 import com.github.auties00.smalt.track.AudioTrack;
 import com.github.auties00.smalt.track.Codec;
 import com.github.auties00.smalt.track.DataTrack;
 import com.github.auties00.smalt.track.Packet;
+import com.github.auties00.smalt.track.PacketFlag;
 import com.github.auties00.smalt.track.Rational;
 import com.github.auties00.smalt.track.Track;
 import com.github.auties00.smalt.track.VideoTrack;
@@ -51,6 +56,16 @@ final class CopyStage implements Stage {
     private final boolean video;
 
     /**
+     * Whether audio packets are stamped with the start of their sound.
+     */
+    private final boolean exact;
+
+    /**
+     * Whether the output can carry a picture without showing it.
+     */
+    private final boolean hides;
+
+    /**
      * Whether the track is a data track (timed metadata), whose packets are copied as they are timed.
      */
     private final boolean data;
@@ -66,9 +81,21 @@ final class CopyStage implements Stage {
     private final long end;
 
     /**
+     * The time the input track ends in its time base, or {@code -1} when it is unknown or rounded.
+     */
+    private final long sourceEnd;
+
+    /**
      * The video packets of the group of pictures that may hold the start, in decoding order.
      */
     private final List<Packet> group;
+
+    /**
+     * The hidden video packets that no presented one followed yet; those left at the end are not copied.
+     */
+    private final HiddenPackets hidden = new HiddenPackets();
+
+    private final Backlog<Packet> released = new Backlog<>();
 
     /**
      * Whether packets are being written.
@@ -94,6 +121,12 @@ final class CopyStage implements Stage {
     private long priming = Long.MIN_VALUE;
 
     /**
+     * What the packets of a cut copy take off besides the start of the range: the priming, or 0 for an Opus track that
+     * begins after that start. {@link Long#MIN_VALUE} before the first packet of a cut copy.
+     */
+    private long cutPriming = Long.MIN_VALUE;
+
+    /**
      * The bytes of one PCM sample frame (every channel), or {@code 0} for a coded format.
      */
     private final int pcmFrameBytes;
@@ -111,16 +144,26 @@ final class CopyStage implements Stage {
      * @param output the muxer receiving the packets
      * @param startMicros the start of the kept range, in microseconds
      * @param endMicros the end of the kept range in microseconds, or {@code -1} for the end of the track
+     * @param exact whether the output gets the times the sound of the packets starts at, rather than those the input
+     * states
+     * @param hides whether the output can carry a picture without showing it, as an edit list makes an MP4 file do; one
+     * that cannot, as a transport stream, shows the hidden pictures that others are decoded from, and the rest is
+     * left out
      */
-    CopyStage(Track source, int outputId, OutputMuxer output, long startMicros, long endMicros) throws IOException,
-            MediaException, InterruptedException {
+    CopyStage(Track source, int outputId, OutputMuxer output, long startMicros, long endMicros, boolean exact,
+              boolean hides)
+            throws IOException, MediaException, InterruptedException {
         this.source = source;
         this.output = output;
+        this.exact = exact;
+        this.hides = hides;
         this.video = source instanceof VideoTrack;
         this.data = source instanceof DataTrack;
         var timeBase = source.timeBase();
         this.start = Rational.MICROSECONDS.rescale(startMicros, timeBase);
         this.end = endMicros < 0 ? -1 : Rational.MICROSECONDS.rescale(endMicros, timeBase);
+        this.sourceEnd = source instanceof AudioTrack audio && audio.timestampPrecision().equals(timeBase)
+                ? PlayedLength.end(source) : -1;
         this.group = new ArrayList<>();
         this.started = start <= 0 && video;
         this.pcmFrameBytes = source instanceof AudioTrack audio ? pcmFrameBytes(audio) : 0;
@@ -139,16 +182,18 @@ final class CopyStage implements Stage {
      */
     private static Track outputTrack(Track source, int outputId, long start, long end) {
         var duration = end >= 0 ? end - start : source.duration() >= 0 && start > 0 ? Math.max(0, source.duration() - start) : source.duration();
+        // the end of a range is one, whatever the input states
+        var stated = end < 0 && source.durationStated();
         return switch (source) {
-            case VideoTrack track -> track.toBuilder().id(outputId).duration(duration).build();
+            case VideoTrack track -> track.toBuilder().id(outputId).duration(duration).durationStated(stated).build();
             case AudioTrack track -> {
-                var builder = track.toBuilder().id(outputId).duration(duration);
+                var builder = track.toBuilder().id(outputId).duration(duration).durationStated(stated);
                 if (start > 0) {
                     builder.skipSamples(0);
                 }
                 yield builder.build();
             }
-            case DataTrack track -> track.toBuilder().id(outputId).duration(duration).build();
+            case DataTrack track -> track.toBuilder().id(outputId).duration(duration).durationStated(stated).build();
             default -> throw new IllegalArgumentException("cannot copy a " + source.codec().displayName() + " track");
         };
     }
@@ -165,10 +210,25 @@ final class CopyStage implements Stage {
             return;
         }
         if (video) {
-            acceptVideo(packet);
+            if (!hides && !packet.keyframe() && isHidden(packet) && ReferencePictures.unreferenced(source, packet)) {
+                // the output would show it, and nothing needs it
+                return;
+            }
+            if (hidden.pass(packet, PlayedLength.end(source))) {
+                hidden.release(released);
+                while (!released.isEmpty() && !done) {
+                    acceptVideo(released.poll());
+                }
+                if (!done) {
+                    acceptVideo(packet);
+                }
+            }
         } else if (data) {
             acceptData(packet);
         } else {
+            if (exact) {
+                packet = PacketTimes.exact(packet);
+            }
             if (held != null) {
                 var duration = held.duration();
                 if (duration <= 0 && held.pts() != Packet.NO_TIMESTAMP && packet.pts() != Packet.NO_TIMESTAMP
@@ -179,6 +239,16 @@ final class CopyStage implements Stage {
             }
             held = packet;
         }
+    }
+
+    /**
+     * {@return whether the input does not show a picture: it says so, or the picture lies before time zero}
+     *
+     * @param packet a video packet of the copied track
+     */
+    private static boolean isHidden(Packet packet) {
+        return packet.flags().contains(PacketFlag.DISCARD)
+                || packet.pts() != Packet.NO_TIMESTAMP && packet.pts() < 0;
     }
 
     /**
@@ -237,6 +307,19 @@ final class CopyStage implements Stage {
             flushGroup();
         }
         writeVideo(packet);
+    }
+
+    /**
+     * {@return whether a picture of the held group is shown at or after the start of the kept range}
+     */
+    private boolean reachesStart() {
+        for (var packet : group) {
+            var time = packet.pts() != Packet.NO_TIMESTAMP ? packet.pts() : packet.dts();
+            if (time == Packet.NO_TIMESTAMP || time + Math.max(1, packet.duration()) > start) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -314,6 +397,14 @@ final class CopyStage implements Stage {
         if (end >= 0 && presentationEnd > end) {
             duration = end - presentationStart;
             done = true;
+        } else if (sourceEnd > 0 && presentationStart >= sourceEnd) {
+            // behind the end nothing is heard, also of a packet said to last no time; the one before it is the last
+            done = true;
+            return;
+        } else if (sourceEnd >= 0 && presentationEnd > sourceEnd) {
+            // the sound ends inside the packet, which the output has to tell as the input does
+            duration = Math.min(duration, sourceEnd - presentationStart);
+            done = true;
         }
         writeAudio(packet, duration);
     }
@@ -384,11 +475,16 @@ final class CopyStage implements Stage {
         var pts = packet.pts();
         var dts = packet.dts();
         if (start > 0) {
-            pts = pts == Packet.NO_TIMESTAMP ? pts : pts - priming - start;
-            dts = dts == Packet.NO_TIMESTAMP ? dts : dts - priming - start;
+            if (cutPriming == Long.MIN_VALUE && pts != Packet.NO_TIMESTAMP) {
+                // Opus that starts at zero or later counts its pre-skip from there, and so does a late start here
+                cutPriming = source.codec() == Codec.OPUS && pts - priming - start >= 0 ? 0 : priming;
+            }
+            var taken = cutPriming == Long.MIN_VALUE ? priming : cutPriming;
+            pts = pts == Packet.NO_TIMESTAMP ? pts : pts - taken - start;
+            dts = dts == Packet.NO_TIMESTAMP ? dts : dts - taken - start;
         }
         if (pts != Packet.NO_TIMESTAMP) {
-            var presentation = start > 0 ? pts : pts - Math.max(0, priming);
+            var presentation = start > 0 ? pts - priming + cutPriming : pts - Math.max(0, priming);
             position = Math.max(position, presentation + Math.max(0, duration));
         }
         output.write(new Packet(declared.id(), packet.data(), pts, dts, duration, packet.flags(), packet.sideData()));
@@ -398,9 +494,8 @@ final class CopyStage implements Stage {
      * Returns the encoder priming of an audio track, the offset between its packet timestamps and
      * its presentation times.
      *
-     * <p>The priming is the track's {@link AudioTrack#skipSamples()}; an Opus track that declares
-     * none and whose first packet starts at or after zero carries it in its {@code OpusHead}
-     * pre-skip instead, while an Opus track whose packets start before zero (as Ogg Opus does)
+     * <p>The priming is the track's {@link AudioTrack#skipSamples()}; an Opus track whose first packet
+     * starts at or after zero has the pre-skip of its {@code OpusHead} besides, while an Opus track whose packets start before zero (as Ogg Opus does)
      * already presents its first sample at time zero.
      *
      * @param track the copied audio track
@@ -409,16 +504,13 @@ final class CopyStage implements Stage {
      */
     private static long priming(AudioTrack track, Packet first) {
         var timeBase = track.timeBase();
-        if (track.skipSamples() > 0) {
-            return track.sampleRate() > 0
-                    ? Rational.timeBaseOf(track.sampleRate()).rescale(track.skipSamples(), timeBase)
-                    : track.skipSamples();
-        }
+        var skip = track.skipSamples() <= 0 ? 0 : track.sampleRate() > 0
+                ? Rational.timeBaseOf(track.sampleRate()).rescale(track.skipSamples(), timeBase) : track.skipSamples();
         var preSkip = track.codec() == Codec.OPUS ? AudioConfigs.opusPreSkip(track.codecConfig().orElse(null)) : -1;
         if (preSkip >= 0 && first.pts() >= 0) {
-            return Rational.timeBaseOf(48_000).rescale(preSkip, timeBase);
+            return skip + Rational.timeBaseOf(48_000).rescale(preSkip, timeBase);
         }
-        return 0;
+        return skip;
     }
 
     @Override
@@ -427,7 +519,10 @@ final class CopyStage implements Stage {
         if (video) {
             if (!started && !done) {
                 started = true;
-                flushGroup();
+                // a group that ends before the start shows nothing of the kept range
+                if (reachesStart()) {
+                    flushGroup();
+                }
             }
             return;
         }
